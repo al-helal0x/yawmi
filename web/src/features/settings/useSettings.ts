@@ -1,0 +1,44 @@
+// OWNER: Member 2 — user_settings access (single row per user; `unique (user_id)` in the schema).
+import { useCallback } from 'react';
+import { useRows, useUpsertRow } from '@/shared/lib/useTable';
+import type { UserSettings } from '@/shared/types/entities';
+
+const deviceTimezone = () => {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; }
+};
+
+/** Used until the user saves a row (Demo mode, or while onboarding is pending). Location = Makkah. */
+export function defaultSettings(): UserSettings {
+  return {
+    id: '', user_id: '', created_at: '', updated_at: '', deleted_at: null,
+    display_name: null, locale: 'ar', timezone: deviceTimezone(),
+    city: 'مكة المكرمة', latitude: 21.4225, longitude: 39.8262,
+    prayer_method: 3, theme: 'system', week_start_day: 6, bedtime_after_isha_min: 90, safety_margin_pct: 10,
+  };
+}
+
+export type SettingsPatch = Partial<Omit<UserSettings, 'id' | 'user_id' | 'created_at' | 'updated_at' | 'deleted_at'>>;
+
+export function useUserSettings() {
+  const q = useRows('user_settings');
+  const row = q.data?.[0];
+  const settings: UserSettings = row ?? defaultSettings();
+  const isConfigured = !!row && row.latitude != null && row.longitude != null;
+  return { settings, row, isConfigured, isLoading: q.isLoading, isError: q.isError, refetch: q.refetch };
+}
+
+/** Saves settings, always reusing the existing row id so the unique(user_id) constraint holds. */
+export function useSaveSettings() {
+  const { row } = useUserSettings();
+  const upsert = useUpsertRow('user_settings');
+  const save = useCallback(
+    (patch: SettingsPatch) => {
+      if (row) return upsert.mutateAsync({ id: row.id, ...patch });
+      // First save: start from the defaults, but never send server-owned columns.
+      const { id: _id, user_id: _u, created_at: _c, updated_at: _up, deleted_at: _d, ...defaults } = defaultSettings();
+      return upsert.mutateAsync({ ...defaults, ...patch });
+    },
+    [row, upsert],
+  );
+  return { save, isPending: upsert.isPending, error: upsert.error };
+}

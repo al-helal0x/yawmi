@@ -1,0 +1,85 @@
+# OWNER: Member 1 — التكامل المستمر: قاعدة البيانات + الدوال + الويب + الهاتف.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  database:
+    name: Supabase (migrations + seed + SQL tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start local Supabase
+        run: supabase start
+      - name: Reset DB (migrations + seed)
+        run: supabase db reset
+      - name: RLS tests
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_test.sql
+      - name: Sync tests
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/sync_test.sql
+      - name: Constraint tests
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/constraints_test.sql
+      - name: Seed is re-runnable
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/seed/seed.sql
+      - name: Stop
+        if: always()
+        run: supabase stop --no-backup
+
+  functions:
+    name: Edge Functions (deno check + test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check
+        run: deno check supabase/functions/*/index.ts supabase/functions/*/index.test.ts
+      - name: Tests
+        run: deno test supabase/functions/
+
+  web:
+    name: Web (typecheck)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: ${{ hashFiles('web/package.json') != '' }}
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-audit --no-fund
+      - run: npm run typecheck
+
+  mobile:
+    name: Mobile (flutter analyze)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: ${{ hashFiles('mobile/pubspec.yaml') != '' }}
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze

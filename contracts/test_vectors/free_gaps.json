@@ -1,0 +1,114 @@
+{
+  "description": "Sunday example: Fajr-relative start, commute, university, commute, evening free time.",
+  "date": "2026-11-15",
+  "settings": {
+    "safety_margin_pct": 10,
+    "bedtime_after_isha_min": 90
+  },
+  "prayer": {
+    "fajr": "05:10",
+    "sunrise": "06:30",
+    "dhuhr": "11:40",
+    "asr": "14:30",
+    "maghrib": "16:55",
+    "isha": "18:20"
+  },
+  "routines": [
+    {
+      "id": "r1",
+      "title": "قهوة",
+      "kind": "other",
+      "day_of_week": 7,
+      "sort_order": 1,
+      "start_mode": "prayer_relative",
+      "start_prayer": "fajr",
+      "start_offset_min": 20,
+      "end_mode": "duration",
+      "duration_min": 5
+    },
+    {
+      "id": "r2",
+      "title": "ارتداء الملابس",
+      "kind": "other",
+      "day_of_week": 7,
+      "sort_order": 2,
+      "start_mode": "after_previous",
+      "end_mode": "duration",
+      "duration_min": 20
+    },
+    {
+      "id": "r3",
+      "title": "مواصلات للجامعة",
+      "kind": "commute",
+      "day_of_week": 7,
+      "sort_order": 3,
+      "start_mode": "after_previous",
+      "end_mode": "duration",
+      "duration_min": 120,
+      "companion_goal_id": "g1"
+    },
+    {
+      "id": "r4",
+      "title": "دوام الجامعة",
+      "kind": "university",
+      "day_of_week": 7,
+      "sort_order": 4,
+      "start_mode": "after_previous",
+      "end_mode": "fixed",
+      "end_time": "13:30"
+    },
+    {
+      "id": "r5",
+      "title": "مواصلات للبيت",
+      "kind": "commute",
+      "day_of_week": 7,
+      "sort_order": 5,
+      "start_mode": "after_previous",
+      "end_mode": "duration",
+      "duration_min": 120
+    }
+  ],
+  "events": [],
+  "expected_blocks": [
+    {
+      "title": "قهوة",
+      "start": "05:30",
+      "end": "05:35"
+    },
+    {
+      "title": "ارتداء الملابس",
+      "start": "05:35",
+      "end": "05:55"
+    },
+    {
+      "title": "مواصلات للجامعة",
+      "start": "05:55",
+      "end": "07:55"
+    },
+    {
+      "title": "دوام الجامعة",
+      "start": "07:55",
+      "end": "13:30"
+    },
+    {
+      "title": "مواصلات للبيت",
+      "start": "13:30",
+      "end": "15:30"
+    }
+  ],
+  "expected_gaps": [
+    {
+      "start": "05:10",
+      "end": "05:30",
+      "minutes": 20,
+      "usableMinutes": 18
+    },
+    {
+      "start": "15:30",
+      "end": "19:50",
+      "minutes": 260,
+      "usableMinutes": 234
+    }
+  ],
+  "notes": "dayStart = fajr (05:10); dayEnd = isha (18:20) + 90min = 19:50. Both gaps must be asserted. Times are local HH:MM on `date`."
+}

@@ -1,0 +1,286 @@
+// OWNER: Member 4. /today — prayer strip, timeline of blocks, free-gap cards with suggestions, today's activities.
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../shared/engine_types.dart';
+import '../../shared/enums.dart';
+import '../../shared/models/models.dart';
+import '../../shared/repo.dart';
+import '../../shared/theme.dart';
+import '../../shared/time_utils.dart';
+import '../goals/suggest_for_gap.dart'; // Member 5 owns the logic; we only call it
+import '../prayer/prayer_providers.dart';
+import '../prayer/prayer_strip.dart';
+import '../settings/settings_providers.dart';
+import 'engine/compute_gaps.dart';
+import 'event_form.dart';
+import 'schedule_providers.dart';
+import 'schedule_strings.dart';
+
+String _hhmm(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+class TodayPage extends ConsumerWidget {
+  const TodayPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final date = ref.watch(selectedDateProvider);
+    final iso = toIsoDate(date);
+    final plan = ref.watch(dayPlanProvider(iso));
+    final tomorrowPrayer = ref.watch(prayerDayProvider(toIsoDate(DateTime(date.year, date.month, date.day + 1)))).valueOrNull;
+    final now = DateTime.now();
+    final isToday = toIsoDate(now) == iso;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(isToday ? ScheduleStrings.today : ScheduleStrings.dateLabel(date)),
+        actions: [
+          IconButton(tooltip: 'اليوم السابق', icon: const Icon(Icons.chevron_right), onPressed: () => ref.read(selectedDateProvider.notifier).state = DateTime(date.year, date.month, date.day - 1)),
+          IconButton(tooltip: 'اليوم التالي', icon: const Icon(Icons.chevron_left), onPressed: () => ref.read(selectedDateProvider.notifier).state = DateTime(date.year, date.month, date.day + 1)),
+          IconButton(tooltip: ScheduleStrings.addEvent, icon: const Icon(Icons.add), onPressed: () => showEventForm(context, date: date)),
+        ],
+      ),
+      body: plan.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(child: Text('$e')),
+        data: (p) => _Body(plan: p, tomorrowPrayer: tomorrowPrayer, isToday: isToday),
+      ),
+    );
+  }
+}
+
+class _Body extends ConsumerWidget {
+  const _Body({required this.plan, required this.tomorrowPrayer, required this.isToday});
+  final DayPlan plan;
+  final PrayerDay? tomorrowPrayer;
+  final bool isToday;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(effectiveSettingsProvider);
+    final goals = ref.watch(scheduleGoalsProvider).valueOrNull ?? const <Goal>[];
+    final activities = ref.watch(scheduleActivitiesProvider).valueOrNull ?? const <Activity>[];
+    final weekStart = weekStartFor(plan.date, settings.weekStartDay);
+    final activeGoals = goals.where((g) => g.active && g.deletedAt == null).toList();
+
+    // Timeline = blocks + gaps ordered by start.
+    final items = <({DateTime start, Widget w})>[
+      for (final b in plan.blocks) (start: b.start, w: _BlockTile(block: b, date: plan.date, goals: activeGoals, activities: activities, weekStart: weekStart, margin: settings.safetyMarginPct)),
+      for (final g in plan.gaps) (start: g.start, w: _GapCard(gap: g, goals: activeGoals, activities: activities, weekStart: weekStart)),
+    ]..sort((a, b) => a.start.compareTo(b.start));
+
+    final dayActs = activities.where((a) => a.deletedAt == null && toIsoDate(a.startedAt.toLocal()) == toIsoDate(plan.date)).toList()..sort((a, b) => a.startedAt.compareTo(b.startedAt));
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+      children: [
+        PrayerStrip(day: plan.prayer, tomorrow: tomorrowPrayer),
+        const SizedBox(height: 14),
+        Row(children: [
+          _Chip(icon: Icons.hourglass_empty, text: '${ScheduleStrings.free}: ${ScheduleStrings.duration2(plan.freeUsableMin)}', color: kBlockColors[BlockKind.free]!),
+          const SizedBox(width: 8),
+          if (plan.commuteMin > 0) _Chip(icon: Icons.directions_bus_outlined, text: '${ScheduleStrings.commute}: ${ScheduleStrings.duration2(plan.commuteMin)}', color: kBlockColors[BlockKind.commute]!),
+        ]),
+        const SizedBox(height: 14),
+        if (plan.blocks.isEmpty)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(children: [
+                const Icon(Icons.event_available_outlined, size: 40),
+                const SizedBox(height: 8),
+                const Text(ScheduleStrings.noBlocks, style: TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 4),
+                const Text(ScheduleStrings.noBlocksHint, textAlign: TextAlign.center),
+                const SizedBox(height: 12),
+                FilledButton.tonal(onPressed: () => context.go('/routines'), child: const Text(ScheduleStrings.addRoutine)),
+              ]),
+            ),
+          ),
+        for (final it in items) it.w,
+        if (dayActs.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Text(ScheduleStrings.todayActivities, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+          for (final a in dayActs)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(a.status == ActivityStatus.done ? Icons.check_circle : Icons.play_circle_outline, color: kBrand),
+              title: Text(a.title),
+              subtitle: Text('${a.domain.labelAr} · ${ScheduleStrings.duration2(a.durationMin)}'),
+              trailing: a.status == ActivityStatus.done
+                  ? null
+                  : TextButton(onPressed: () => repoOf<Activity>().upsert(a.copyWithJson({'status': ActivityStatus.done.wire})), child: const Text(ScheduleStrings.markDone)),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+class _Chip extends StatelessWidget {
+  const _Chip({required this.icon, required this.text, required this.color});
+  final IconData icon;
+  final String text;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => Chip(avatar: Icon(icon, size: 16, color: color), label: Text(text), visualDensity: VisualDensity.compact);
+}
+
+class _BlockTile extends StatelessWidget {
+  const _BlockTile({required this.block, required this.date, required this.goals, required this.activities, required this.weekStart, required this.margin});
+  final ResolvedBlock block;
+  final DateTime date;
+  final List<Goal> goals;
+  final List<Activity> activities;
+  final DateTime weekStart;
+  final int margin;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = kBlockColors[block.kind] ?? kBlockColors[BlockKind.other]!;
+    final isCommute = block.kind == BlockKind.commute;
+    final minutes = block.end.difference(block.start).inMinutes;
+    final usable = (minutes * (100 - margin)) ~/ 100;
+    // Commute companion goal first, otherwise any active goal.
+    final companion = goals.where((g) => g.id == block.companionGoalId).toList();
+    final suggestions = isCommute && usable >= 15
+        ? suggestForGap(gapMin: usable, goals: companion.isNotEmpty ? companion : goals, activities: activities, weekStart: weekStart)
+        : const <Suggestion>[];
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      clipBehavior: Clip.antiAlias,
+      child: IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(width: 6, color: color),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Expanded(child: Text(block.title, style: const TextStyle(fontWeight: FontWeight.w700))),
+                  PopupMenuButton<String>(
+                    onSelected: (v) => _onMenu(context, v),
+                    itemBuilder: (_) => [
+                      if (block.routineId != null && block.eventId == null) ...const [
+                        PopupMenuItem(value: 'edit', child: Text(ScheduleStrings.editToday)),
+                        PopupMenuItem(value: 'skip', child: Text(ScheduleStrings.skipToday)),
+                      ],
+                      if (block.eventId != null) ...const [
+                        PopupMenuItem(value: 'done', child: Text(ScheduleStrings.markDone)),
+                        PopupMenuItem(value: 'delete', child: Text(ScheduleStrings.delete)),
+                      ],
+                    ],
+                  ),
+                ]),
+                Text('${_hhmm(block.start)} – ${_hhmm(block.end)} · ${block.kind.labelAr} · ${ScheduleStrings.duration2(minutes)}', style: Theme.of(context).textTheme.bodySmall),
+                if (isCommute && usable >= 15) ...[
+                  const SizedBox(height: 6),
+                  Text(ScheduleStrings.investableCommute, style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 12)),
+                  for (final s in suggestions) _SuggestionRow(s: s),
+                ],
+              ]),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Future<void> _onMenu(BuildContext context, String v) async {
+    switch (v) {
+      case 'edit':
+        await showEventForm(context, date: date, exceptionFor: block);
+        break;
+      case 'skip':
+        await repoOf<CalEvent>().upsert(CalEvent.create(
+          title: block.title,
+          kind: block.kind,
+          startsAt: block.start,
+          endsAt: block.end,
+          status: EventStatus.skipped,
+          routineId: block.routineId,
+          isException: true,
+        ));
+        break;
+      case 'done':
+        final e = await repoOf<CalEvent>().get(block.eventId!);
+        if (e != null) await repoOf<CalEvent>().upsert(e.copyWithJson({'status': EventStatus.done.wire}));
+        break;
+      case 'delete':
+        await repoOf<CalEvent>().softDelete(block.eventId!);
+        break;
+    }
+  }
+}
+
+class _GapCard extends StatelessWidget {
+  const _GapCard({required this.gap, required this.goals, required this.activities, required this.weekStart});
+  final Gap gap;
+  final List<Goal> goals;
+  final List<Activity> activities;
+  final DateTime weekStart;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = kBlockColors[BlockKind.free]!;
+    final suggestions = suggestForGap(gapMin: gap.usableMinutes, goals: goals, activities: activities, weekStart: weekStart);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      color: color.withAlpha(28),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: color.withAlpha(110))),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(Icons.hourglass_bottom, size: 18, color: color),
+            const SizedBox(width: 6),
+            Text(ScheduleStrings.freeTime, style: TextStyle(fontWeight: FontWeight.w700, color: color)),
+            const Spacer(),
+            Text('${_hhmm(gap.start)} – ${_hhmm(gap.end)}', style: Theme.of(context).textTheme.bodySmall),
+          ]),
+          const SizedBox(height: 2),
+          Text(ScheduleStrings.gapMinutes(gap.usableMinutes, gap.minutes), style: Theme.of(context).textTheme.bodySmall),
+          if (suggestions.isEmpty)
+            Padding(padding: const EdgeInsets.only(top: 8), child: Text(ScheduleStrings.noSuggestions, style: Theme.of(context).textTheme.bodySmall))
+          else
+            for (final s in suggestions) _SuggestionRow(s: s),
+        ]),
+      ),
+    );
+  }
+}
+
+class _SuggestionRow extends StatelessWidget {
+  const _SuggestionRow({required this.s});
+  final Suggestion s;
+
+  Future<void> _start(BuildContext context) async {
+    await repoOf<Activity>().upsert(Activity.create(
+      goalId: s.goalId,
+      title: s.title,
+      domain: s.domain,
+      startedAt: DateTime.now(),
+      durationMin: s.minutes,
+      status: ActivityStatus.planned,
+    ));
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(ScheduleStrings.started)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${s.title} · ${ScheduleStrings.duration2(s.minutes)}', style: const TextStyle(fontWeight: FontWeight.w600)),
+            Text(s.reason, style: Theme.of(context).textTheme.bodySmall),
+          ]),
+        ),
+        FilledButton.tonal(onPressed: () => _start(context), child: const Text(ScheduleStrings.start)),
+      ]),
+    );
+  }
+}

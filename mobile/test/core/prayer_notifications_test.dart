@@ -1,0 +1,134 @@
+// OWNER: Member 4. Pure logic around prayer times and reminder planning.
+import 'package:flutter_test/flutter_test.dart';
+import 'package:yawmi/core/notifications/notification_ids.dart';
+import 'package:yawmi/core/prayer/prayer_logic.dart';
+import 'package:yawmi/shared/engine_types.dart';
+import 'package:yawmi/shared/enums.dart';
+import 'package:yawmi/shared/models/models.dart';
+
+PrayerDay _day(String date) => PrayerDay.fromJson({
+      'id': 'p-$date',
+      'created_at': '2026-01-01T00:00:00Z',
+      'updated_at': '2026-01-01T00:00:00Z',
+      'date': date,
+      'latitude': 48.58,
+      'longitude': 7.75,
+      'method': 3,
+      'fajr': '05:10',
+      'sunrise': '06:30',
+      'dhuhr': '11:40',
+      'asr': '14:30',
+      'maghrib': '16:55',
+      'isha': '18:20',
+    });
+
+void main() {
+  group('normalizeHhmm', () {
+    test('strips the timezone suffix and pads', () {
+      expect(normalizeHhmm('05:10 (CET)'), '05:10');
+      expect(normalizeHhmm('5:07'), '05:07');
+      expect(normalizeHhmm('18:20 (+03)'), '18:20');
+    });
+    test('rejects garbage', () {
+      expect(normalizeHhmm(null), isNull);
+      expect(normalizeHhmm('soon'), isNull);
+      expect(normalizeHhmm('25:00'), isNull);
+    });
+  });
+
+  group('Aladhan', () {
+    test('date format', () => expect(aladhanDate('2026-11-15'), '15-11-2026'));
+
+    test('parses data.timings', () {
+      final d = prayerDayFromAladhan({
+        'data': {
+          'timings': {'Fajr': '05:10 (CET)', 'Sunrise': '06:30 (CET)', 'Dhuhr': '11:40', 'Asr': '14:30', 'Maghrib': '16:55', 'Isha': '18:20', 'Imsak': '05:00'}
+        }
+      }, date: '2026-11-15', latitude: 48.58, longitude: 7.75, method: 3)!;
+      expect(d.fajr, '05:10');
+      expect(d.isha, '18:20');
+      expect(d.date, '2026-11-15');
+    });
+
+    test('missing time => null (caller falls back)', () {
+      expect(prayerDayFromAladhan({'data': {'timings': {'Fajr': '05:10'}}}, date: '2026-11-15', latitude: 0, longitude: 0, method: 3), isNull);
+      expect(prayerDayFromAladhan({'oops': 1}, date: '2026-11-15', latitude: 0, longitude: 0, method: 3), isNull);
+    });
+  });
+
+  group('cache + fallback', () {
+    test('cache matches only same date/method and nearby coordinates (< 0.05°)', () {
+      final d = _day('2026-11-15');
+      bool m({String date = '2026-11-15', int method = 3, double lat = 48.58, double lng = 7.75}) =>
+          prayerCacheMatches(d, date: date, method: method, latitude: lat, longitude: lng);
+      expect(m(), true);
+      expect(m(lat: 48.62), true);
+      expect(m(lat: 48.70), false);
+      expect(m(method: 4), false);
+      expect(m(date: '2026-11-16'), false);
+    });
+
+    test('fallback day is recognisable and complete', () {
+      final f = fallbackPrayerDay('2026-11-15');
+      expect(isFallbackPrayer(f), true);
+      expect(isFallbackPrayer(_day('2026-11-15')), false);
+      expect(f.fajr, '05:10');
+    });
+  });
+
+  group('nextPrayer', () {
+    final today = _day('2026-11-15');
+    final tomorrow = _day('2026-11-16');
+    test('before Fajr -> Fajr', () => expect(nextPrayer(today, DateTime(2026, 11, 15, 4), tomorrow: tomorrow)!.name, PrayerName.fajr));
+    test('after Fajr, sunrise is skipped -> Dhuhr', () => expect(nextPrayer(today, DateTime(2026, 11, 15, 6), tomorrow: tomorrow)!.name, PrayerName.dhuhr));
+    test('between Asr and Maghrib', () => expect(nextPrayer(today, DateTime(2026, 11, 15, 15), tomorrow: tomorrow)!.name, PrayerName.maghrib));
+    test('after Isha -> tomorrow Fajr', () {
+      final n = nextPrayer(today, DateTime(2026, 11, 15, 22), tomorrow: tomorrow)!;
+      expect(n.name, PrayerName.fajr);
+      expect(n.at, DateTime(2026, 11, 16, 5, 10));
+    });
+    test('after Isha without tomorrow -> null', () => expect(nextPrayer(today, DateTime(2026, 11, 15, 22)), isNull));
+    test('exactly at the adhan the NEXT one is returned', () => expect(nextPrayer(today, DateTime(2026, 11, 15, 11, 40), tomorrow: tomorrow)!.name, PrayerName.asr));
+  });
+
+  group('notification ids', () {
+    test('stable, positive, 31-bit', () {
+      final a = notificationIdFor('prayer:2026-11-15:fajr');
+      expect(a, notificationIdFor('prayer:2026-11-15:fajr'));
+      expect(a >= 0 && a <= 0x7fffffff, true);
+      expect(a == notificationIdFor('prayer:2026-11-15:dhuhr'), false);
+    });
+  });
+
+  group('reminder planning', () {
+    test('prayer reminders: only future ones, sorted, 5 per day', () {
+      final now = DateTime(2026, 11, 15, 12);
+      final r = planPrayerReminders([_day('2026-11-15'), _day('2026-11-16')], now);
+      expect(r.length, 3 + 5); // asr, maghrib, isha today + 5 tomorrow
+      expect(r.first.id, 'prayer:2026-11-15:asr');
+      for (var i = 1; i < r.length; i++) {
+        expect(r[i].at.isBefore(r[i - 1].at), false);
+      }
+      expect(r.first.title, 'حان وقت صلاة العصر');
+    });
+
+    test('lead time shifts the reminder and changes the title', () {
+      final r = planPrayerReminders([_day('2026-11-15')], DateTime(2026, 11, 15, 12), leadMin: 10);
+      expect(r.first.at, DateTime(2026, 11, 15, 14, 20));
+      expect(r.first.title, 'صلاة العصر بعد 10 دقيقة');
+    });
+
+    test('block reminders: only university/course/work, only if the lead time is still ahead', () {
+      DateTime t(int h, int m) => DateTime(2026, 11, 15, h, m);
+      final blocks = [
+        ResolvedBlock(title: 'جامعة', kind: BlockKind.university, start: t(8, 0), end: t(10, 0), routineId: 'r1'),
+        ResolvedBlock(title: 'قهوة', kind: BlockKind.other, start: t(9, 0), end: t(9, 10), routineId: 'r2'),
+        ResolvedBlock(title: 'كورس', kind: BlockKind.course, start: t(12, 10), end: t(13, 0), routineId: 'r3'),
+      ];
+      final r = planBlockReminders(blocks, t(7, 45)); // 08:00 - 30 = 07:30 already passed
+      expect(r.length, 1);
+      expect(r.single.title, 'استعد: كورس');
+      expect(r.single.at, t(11, 40));
+    });
+  });
+}

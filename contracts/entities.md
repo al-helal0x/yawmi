@@ -1,0 +1,160 @@
+# Entities — the single source of truth for names
+
+> GENERATED. Every table also has: `id uuid`, `user_id uuid`, `created_at`, `updated_at`, `deleted_at` (soft delete).
+
+Conventions: `day_of_week` is ISO (1=Mon … 7=Sun). Times of day are `'HH:MM'` strings (24h, in the user's timezone). `date` = `'YYYY-MM-DD'`. Prayer offsets are minutes (negative = before).
+
+## `user_settings`  (TS: `UserSettings`, Dart: `UserSettings`)
+| column | type | default | Dart field |
+|---|---|---|---|
+| `display_name` | text? | — | `displayName` |
+| `locale` | text | 'ar' | `locale` |
+| `timezone` | text | 'UTC' | `timezone` |
+| `city` | text? | — | `city` |
+| `latitude` | float? | — | `latitude` |
+| `longitude` | float? | — | `longitude` |
+| `prayer_method` | int | 3 | `prayerMethod` |
+| `theme` | enum:theme_pref | 'system' | `theme` |
+| `week_start_day` | int | 6 | `weekStartDay` |
+| `bedtime_after_isha_min` | int | 90 | `bedtimeAfterIshaMin` |
+| `safety_margin_pct` | int | 10 | `safetyMarginPct` |
+
+## `places`  (TS: `Place`, Dart: `Place`)
+| column | type | default | Dart field |
+|---|---|---|---|
+| `name` | text | required | `name` |
+| `kind` | enum:place_kind | 'other' | `kind` |
+| `latitude` | float | required | `latitude` |
+| `longitude` | float | required | `longitude` |
+| `radius_m` | int | 150 | `radiusM` |
+| `note` | text? | — | `note` |
+
+## `goals`  (TS: `Goal`, Dart: `Goal`)
+| column | type | default | Dart field |
+|---|---|---|---|
+| `title` | text | required | `title` |
+| `domain` | enum:goal_domain | 'other' | `domain` |
+| `weekly_target_min` | int | 0 | `weeklyTargetMin` |
+| `color` | text? | — | `color` |
+| `active` | bool | true | `active` |
+
+## `routines`  (TS: `Routine`, Dart: `Routine`)
+| column | type | default | Dart field |
+|---|---|---|---|
+| `title` | text | required | `title` |
+| `kind` | enum:block_kind | 'other' | `kind` |
+| `day_of_week` | int | required | `dayOfWeek` |
+| `sort_order` | int | 0 | `sortOrder` |
+| `start_mode` | enum:start_mode | 'fixed' | `startMode` |
+| `start_time` | text? | — | `startTime` |
+| `start_prayer` | enum:prayer_name? | — | `startPrayer` |
+| `start_offset_min` | int | 0 | `startOffsetMin` |
+| `end_mode` | enum:end_mode | 'fixed' | `endMode` |
+| `end_time` | text? | — | `endTime` |
+| `end_prayer` | enum:prayer_name? | — | `endPrayer` |
+| `end_offset_min` | int | 0 | `endOffsetMin` |
+| `duration_min` | int? | — | `durationMin` |
+| `place_id` | uuid? | — | `placeId` |
+| `companion_goal_id` | uuid? | — | `companionGoalId` |
+| `color` | text? | — | `color` |
+| `active` | bool | true | `active` |
+
+## `events`  (TS: `CalEvent`, Dart: `CalEvent`)
+| column | type | default | Dart field |
+|---|---|---|---|
+| `title` | text | required | `title` |
+| `kind` | enum:block_kind | 'other' | `kind` |
+| `starts_at` | timestamptz | required | `startsAt` |
+| `ends_at` | timestamptz | required | `endsAt` |
+| `status` | enum:event_status | 'planned' | `status` |
+| `place_id` | uuid? | — | `placeId` |
+| `routine_id` | uuid? | — | `routineId` |
+| `notes` | text? | — | `notes` |
+| `is_exception` | bool | false | `isException` |
+
+## `trips`  (TS: `Trip`, Dart: `Trip`)
+| column | type | default | Dart field |
+|---|---|---|---|
+| `from_place_id` | uuid? | — | `fromPlaceId` |
+| `to_place_id` | uuid? | — | `toPlaceId` |
+| `started_at` | timestamptz | required | `startedAt` |
+| `ended_at` | timestamptz? | — | `endedAt` |
+| `duration_min` | int? | — | `durationMin` |
+| `distance_m` | int? | — | `distanceM` |
+| `source` | enum:trip_source | 'manual' | `source` |
+| `notes` | text? | — | `notes` |
+
+## `sleep_logs`  (TS: `SleepLog`, Dart: `SleepLog`)
+| column | type | default | Dart field |
+|---|---|---|---|
+| `sleep_start` | timestamptz | required | `sleepStart` |
+| `sleep_end` | timestamptz | required | `sleepEnd` |
+| `source` | enum:sleep_source | 'manual' | `source` |
+| `quality` | int? | — | `quality` |
+| `notes` | text? | — | `notes` |
+
+## `activities`  (TS: `Activity`, Dart: `Activity`)
+| column | type | default | Dart field |
+|---|---|---|---|
+| `goal_id` | uuid? | — | `goalId` |
+| `title` | text | required | `title` |
+| `domain` | enum:goal_domain | 'other' | `domain` |
+| `started_at` | timestamptz | required | `startedAt` |
+| `duration_min` | int | 0 | `durationMin` |
+| `status` | enum:activity_status | 'done' | `status` |
+| `event_id` | uuid? | — | `eventId` |
+| `notes` | text? | — | `notes` |
+
+## `journal_entries`  (TS: `JournalEntry`, Dart: `JournalEntry`)
+| column | type | default | Dart field |
+|---|---|---|---|
+| `entry_date` | date | required | `entryDate` |
+| `body` | text | '' | `body` |
+| `mood` | int? | — | `mood` |
+| `energy` | int? | — | `energy` |
+| `audio_path` | text? | — | `audioPath` |
+
+## `ideas`  (TS: `Idea`, Dart: `Idea`)
+| column | type | default | Dart field |
+|---|---|---|---|
+| `title` | text | required | `title` |
+| `body` | text? | — | `body` |
+| `kind` | enum:idea_kind | 'other' | `kind` |
+| `status` | enum:idea_status | 'inbox' | `status` |
+| `priority` | int | 0 | `priority` |
+| `tags` | text[] | '{}' | `tags` |
+| `source` | enum:idea_source | 'typed' | `source` |
+| `remind_at` | timestamptz? | — | `remindAt` |
+| `link_url` | text? | — | `linkUrl` |
+| `meta` | jsonb | '{}' | `meta` |
+| `pinned` | bool | false | `pinned` |
+
+## `prayer_cache`  (TS: `PrayerDay`, Dart: `PrayerDay`)
+| column | type | default | Dart field |
+|---|---|---|---|
+| `date` | date | required | `date` |
+| `latitude` | float | required | `latitude` |
+| `longitude` | float | required | `longitude` |
+| `method` | int | required | `method` |
+| `fajr` | text | required | `fajr` |
+| `sunrise` | text | required | `sunrise` |
+| `dhuhr` | text | required | `dhuhr` |
+| `asr` | text | required | `asr` |
+| `maghrib` | text | required | `maghrib` |
+| `isha` | text | required | `isha` |
+
+## Enums
+- **block_kind** (TS `BlockKind`, Dart `BlockKind`): `university`, `course`, `commute`, `prayer`, `sleep`, `free`, `work`, `other`
+- **start_mode** (TS `StartMode`, Dart `StartMode`): `fixed`, `prayer_relative`, `after_previous`
+- **end_mode** (TS `EndMode`, Dart `EndMode`): `fixed`, `prayer_relative`, `duration`
+- **prayer_name** (TS `PrayerName`, Dart `PrayerName`): `fajr`, `sunrise`, `dhuhr`, `asr`, `maghrib`, `isha`
+- **place_kind** (TS `PlaceKind`, Dart `PlaceKind`): `home`, `university`, `institute`, `work`, `other`
+- **event_status** (TS `EventStatus`, Dart `EventStatus`): `planned`, `done`, `skipped`
+- **goal_domain** (TS `GoalDomain`, Dart `GoalDomain`): `reading`, `skill`, `quran`, `study`, `course`, `other`
+- **activity_status** (TS `ActivityStatus`, Dart `ActivityStatus`): `planned`, `done`, `postponed`
+- **idea_kind** (TS `IdeaKind`, Dart `IdeaKind`): `project`, `book`, `plan`, `skill`, `task`, `other`
+- **idea_status** (TS `IdeaStatus`, Dart `IdeaStatus`): `inbox`, `active`, `done`, `archived`
+- **idea_source** (TS `IdeaSource`, Dart `IdeaSource`): `typed`, `voice`, `share`
+- **trip_source** (TS `TripSource`, Dart `TripSource`): `auto`, `manual`
+- **sleep_source** (TS `SleepSource`, Dart `SleepSource`): `watch`, `manual`
+- **theme_pref** (TS `ThemePref`, Dart `ThemePref`): `light`, `dark`, `system`

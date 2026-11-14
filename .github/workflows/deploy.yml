@@ -1,0 +1,47 @@
+# OWNER: Member 1 — نشر migrations والدوال إلى الإنتاج عند الدمج في main (أو يدوياً).
+# الأسرار المطلوبة في GitHub → Settings → Secrets and variables → Actions:
+#   SUPABASE_ACCESS_TOKEN  رمز وصول شخصي من لوحة Supabase (Account → Access Tokens)
+#   SUPABASE_PROJECT_ID    معرّف مشروع الإنتاج (Project ref)
+#   SUPABASE_DB_PASSWORD   كلمة مرور قاعدة بيانات الإنتاج
+# لا يُشغَّل seed.sql هنا إطلاقاً (db push يطبّق migrations فقط).
+name: deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/**'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch: {}
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production   # فعّل «Required reviewers» على هذه البيئة للموافقة قبل النشر
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Function tests (gate)
+        run: deno test supabase/functions/
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Link production project
+        run: supabase link --project-ref "$SUPABASE_PROJECT_ID"
+      - name: Pending migrations (dry run)
+        run: supabase db push --dry-run
+      - name: Apply migrations
+        run: supabase db push
+      - name: Deploy Edge Functions
+        run: supabase functions deploy --project-ref "$SUPABASE_PROJECT_ID"

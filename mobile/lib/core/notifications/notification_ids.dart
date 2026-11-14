@@ -1,0 +1,70 @@
+// OWNER: Member 4. Pure helpers for local notifications (no plugin imports => unit-testable).
+import '../../shared/engine_types.dart';
+import '../../shared/enums.dart';
+import '../../shared/models/models.dart';
+import '../../shared/time_utils.dart';
+import '../prayer/prayer_logic.dart';
+
+/// flutter_local_notifications needs a 31-bit int id; derive it from the string id (FNV-1a, stable across runs).
+int notificationIdFor(String id) {
+  var h = 0x811c9dc5;
+  for (final c in id.codeUnits) {
+    h ^= c;
+    h = (h * 0x01000193) & 0xffffffff;
+  }
+  return h & 0x7fffffff;
+}
+
+class PlannedReminder {
+  const PlannedReminder({required this.id, required this.title, required this.body, required this.at});
+  final String id;
+  final String title;
+  final String body;
+  final DateTime at;
+}
+
+/// One reminder per obligatory prayer that is still in the future, [leadMin] minutes before the adhan.
+List<PlannedReminder> planPrayerReminders(List<PrayerDay> days, DateTime now, {int leadMin = 0}) {
+  final out = <PlannedReminder>[];
+  for (final d in days) {
+    for (final p in kObligatoryPrayers) {
+      final adhan = prayerInstant(d, p);
+      final at = adhan.subtract(Duration(minutes: leadMin));
+      if (!at.isAfter(now)) continue;
+      out.add(PlannedReminder(
+        id: 'prayer:${d.date}:${p.wire}',
+        title: leadMin == 0 ? 'حان وقت صلاة ${p.labelAr}' : 'صلاة ${p.labelAr} بعد $leadMin دقيقة',
+        body: 'الأذان ${_hhmm(adhan)}',
+        at: at,
+      ));
+    }
+  }
+  out.sort((a, b) => a.at.compareTo(b.at));
+  return out;
+}
+
+/// Heads-up [leadMin] minutes before blocks of the given [kinds] (default: university, course, work).
+List<PlannedReminder> planBlockReminders(
+  List<ResolvedBlock> blocks,
+  DateTime now, {
+  int leadMin = 30,
+  Set<BlockKind> kinds = const {BlockKind.university, BlockKind.course, BlockKind.work},
+}) {
+  final out = <PlannedReminder>[];
+  for (final b in blocks) {
+    if (!kinds.contains(b.kind)) continue;
+    final at = b.start.subtract(Duration(minutes: leadMin));
+    if (!at.isAfter(now)) continue;
+    final key = b.eventId ?? b.routineId ?? b.title;
+    out.add(PlannedReminder(
+      id: 'prep:${toIsoDate(b.start)}:$key:${_hhmm(b.start)}',
+      title: 'استعد: ${b.title}',
+      body: 'يبدأ ${b.title} الساعة ${_hhmm(b.start)} (بعد $leadMin دقيقة)',
+      at: at,
+    ));
+  }
+  out.sort((a, b) => a.at.compareTo(b.at));
+  return out;
+}
+
+String _hhmm(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';

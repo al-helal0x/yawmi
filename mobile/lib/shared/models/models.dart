@@ -1,0 +1,821 @@
+// GENERATED from build/spec.py. DO NOT EDIT. Owner: Manager.
+// JSON keys are the Postgres column names (snake_case); Dart fields are camelCase.
+import 'package:uuid/uuid.dart';
+import '../enums.dart';
+import '../entity.dart';
+
+class UserSettings implements Entity {
+  static const table = 'user_settings';
+  final String id;
+  final String userId;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final String? displayName;
+  final String locale;
+  final String timezone;
+  final String? city;
+  final double? latitude;
+  final double? longitude;
+  final int prayerMethod;
+  final ThemePref theme;
+  final int weekStartDay;
+  final int bedtimeAfterIshaMin;
+  final int safetyMarginPct;
+  const UserSettings({required this.id, required this.userId, required this.createdAt, required this.updatedAt, this.deletedAt,
+    this.displayName,
+    this.locale = 'ar',
+    this.timezone = 'UTC',
+    this.city,
+    this.latitude,
+    this.longitude,
+    this.prayerMethod = 3,
+    this.theme = ThemePref.system,
+    this.weekStartDay = 6,
+    this.bedtimeAfterIshaMin = 90,
+    this.safetyMarginPct = 10,
+  });
+  /// New local row: id generated here, userId empty (server fills it from auth.uid()).
+  factory UserSettings.create({
+    String? displayName,
+    String locale = 'ar',
+    String timezone = 'UTC',
+    String? city,
+    double? latitude,
+    double? longitude,
+    int prayerMethod = 3,
+    ThemePref theme = ThemePref.system,
+    int weekStartDay = 6,
+    int bedtimeAfterIshaMin = 90,
+    int safetyMarginPct = 10,
+  }) {
+    final now = DateTime.now().toUtc();
+    return UserSettings(id: const Uuid().v4(), userId: '', createdAt: now, updatedAt: now,
+      displayName: displayName, locale: locale, timezone: timezone, city: city, latitude: latitude, longitude: longitude, prayerMethod: prayerMethod, theme: theme, weekStartDay: weekStartDay, bedtimeAfterIshaMin: bedtimeAfterIshaMin, safetyMarginPct: safetyMarginPct);
+  }
+  factory UserSettings.fromJson(Map<String, dynamic> j) => UserSettings(
+    id: j['id'] as String, userId: (j['user_id'] as String?) ?? '',
+    createdAt: DateTime.parse(j['created_at'] as String).toUtc(), updatedAt: DateTime.parse(j['updated_at'] as String).toUtc(),
+    deletedAt: j['deleted_at'] == null ? null : DateTime.parse(j['deleted_at'] as String).toUtc(),
+    displayName: j['display_name'] as String?,
+    locale: j['locale'] == null ? 'ar' : j['locale'] as String,
+    timezone: j['timezone'] == null ? 'UTC' : j['timezone'] as String,
+    city: j['city'] as String?,
+    latitude: (j['latitude'] as num?)?.toDouble(),
+    longitude: (j['longitude'] as num?)?.toDouble(),
+    prayerMethod: j['prayer_method'] == null ? 3 : (j['prayer_method'] as num).toInt(),
+    theme: j['theme'] == null ? ThemePref.system : ThemePref.fromWire(j['theme'] as String),
+    weekStartDay: j['week_start_day'] == null ? 6 : (j['week_start_day'] as num).toInt(),
+    bedtimeAfterIshaMin: j['bedtime_after_isha_min'] == null ? 90 : (j['bedtime_after_isha_min'] as num).toInt(),
+    safetyMarginPct: j['safety_margin_pct'] == null ? 10 : (j['safety_margin_pct'] as num).toInt(),
+  );
+  @override
+  Map<String, dynamic> toJson() => {
+    'id': id, if (userId.isNotEmpty) 'user_id': userId,
+    'created_at': createdAt.toUtc().toIso8601String(), 'updated_at': updatedAt.toUtc().toIso8601String(),
+    'deleted_at': deletedAt?.toUtc().toIso8601String(),
+    'display_name': displayName,
+    'locale': locale,
+    'timezone': timezone,
+    'city': city,
+    'latitude': latitude,
+    'longitude': longitude,
+    'prayer_method': prayerMethod,
+    'theme': theme.wire,
+    'week_start_day': weekStartDay,
+    'bedtime_after_isha_min': bedtimeAfterIshaMin,
+    'safety_margin_pct': safetyMarginPct,
+  };
+  /// Patch with JSON keys (snake_case), e.g. item.copyWithJson({'status': 'done'}).
+  UserSettings copyWithJson(Map<String, dynamic> patch) => UserSettings.fromJson({...toJson(), ...patch});
+}
+
+class Place implements Entity {
+  static const table = 'places';
+  final String id;
+  final String userId;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final String name;
+  final PlaceKind kind;
+  final double latitude;
+  final double longitude;
+  final int radiusM;
+  final String? note;
+  const Place({required this.id, required this.userId, required this.createdAt, required this.updatedAt, this.deletedAt,
+    required this.name,
+    this.kind = PlaceKind.other,
+    required this.latitude,
+    required this.longitude,
+    this.radiusM = 150,
+    this.note,
+  });
+  /// New local row: id generated here, userId empty (server fills it from auth.uid()).
+  factory Place.create({
+    required String name,
+    PlaceKind kind = PlaceKind.other,
+    required double latitude,
+    required double longitude,
+    int radiusM = 150,
+    String? note,
+  }) {
+    final now = DateTime.now().toUtc();
+    return Place(id: const Uuid().v4(), userId: '', createdAt: now, updatedAt: now,
+      name: name, kind: kind, latitude: latitude, longitude: longitude, radiusM: radiusM, note: note);
+  }
+  factory Place.fromJson(Map<String, dynamic> j) => Place(
+    id: j['id'] as String, userId: (j['user_id'] as String?) ?? '',
+    createdAt: DateTime.parse(j['created_at'] as String).toUtc(), updatedAt: DateTime.parse(j['updated_at'] as String).toUtc(),
+    deletedAt: j['deleted_at'] == null ? null : DateTime.parse(j['deleted_at'] as String).toUtc(),
+    name: j['name'] as String,
+    kind: j['kind'] == null ? PlaceKind.other : PlaceKind.fromWire(j['kind'] as String),
+    latitude: (j['latitude'] as num).toDouble(),
+    longitude: (j['longitude'] as num).toDouble(),
+    radiusM: j['radius_m'] == null ? 150 : (j['radius_m'] as num).toInt(),
+    note: j['note'] as String?,
+  );
+  @override
+  Map<String, dynamic> toJson() => {
+    'id': id, if (userId.isNotEmpty) 'user_id': userId,
+    'created_at': createdAt.toUtc().toIso8601String(), 'updated_at': updatedAt.toUtc().toIso8601String(),
+    'deleted_at': deletedAt?.toUtc().toIso8601String(),
+    'name': name,
+    'kind': kind.wire,
+    'latitude': latitude,
+    'longitude': longitude,
+    'radius_m': radiusM,
+    'note': note,
+  };
+  /// Patch with JSON keys (snake_case), e.g. item.copyWithJson({'status': 'done'}).
+  Place copyWithJson(Map<String, dynamic> patch) => Place.fromJson({...toJson(), ...patch});
+}
+
+class Goal implements Entity {
+  static const table = 'goals';
+  final String id;
+  final String userId;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final String title;
+  final GoalDomain domain;
+  final int weeklyTargetMin;
+  final String? color;
+  final bool active;
+  const Goal({required this.id, required this.userId, required this.createdAt, required this.updatedAt, this.deletedAt,
+    required this.title,
+    this.domain = GoalDomain.other,
+    this.weeklyTargetMin = 0,
+    this.color,
+    this.active = true,
+  });
+  /// New local row: id generated here, userId empty (server fills it from auth.uid()).
+  factory Goal.create({
+    required String title,
+    GoalDomain domain = GoalDomain.other,
+    int weeklyTargetMin = 0,
+    String? color,
+    bool active = true,
+  }) {
+    final now = DateTime.now().toUtc();
+    return Goal(id: const Uuid().v4(), userId: '', createdAt: now, updatedAt: now,
+      title: title, domain: domain, weeklyTargetMin: weeklyTargetMin, color: color, active: active);
+  }
+  factory Goal.fromJson(Map<String, dynamic> j) => Goal(
+    id: j['id'] as String, userId: (j['user_id'] as String?) ?? '',
+    createdAt: DateTime.parse(j['created_at'] as String).toUtc(), updatedAt: DateTime.parse(j['updated_at'] as String).toUtc(),
+    deletedAt: j['deleted_at'] == null ? null : DateTime.parse(j['deleted_at'] as String).toUtc(),
+    title: j['title'] as String,
+    domain: j['domain'] == null ? GoalDomain.other : GoalDomain.fromWire(j['domain'] as String),
+    weeklyTargetMin: j['weekly_target_min'] == null ? 0 : (j['weekly_target_min'] as num).toInt(),
+    color: j['color'] as String?,
+    active: j['active'] == null ? true : j['active'] as bool,
+  );
+  @override
+  Map<String, dynamic> toJson() => {
+    'id': id, if (userId.isNotEmpty) 'user_id': userId,
+    'created_at': createdAt.toUtc().toIso8601String(), 'updated_at': updatedAt.toUtc().toIso8601String(),
+    'deleted_at': deletedAt?.toUtc().toIso8601String(),
+    'title': title,
+    'domain': domain.wire,
+    'weekly_target_min': weeklyTargetMin,
+    'color': color,
+    'active': active,
+  };
+  /// Patch with JSON keys (snake_case), e.g. item.copyWithJson({'status': 'done'}).
+  Goal copyWithJson(Map<String, dynamic> patch) => Goal.fromJson({...toJson(), ...patch});
+}
+
+class Routine implements Entity {
+  static const table = 'routines';
+  final String id;
+  final String userId;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final String title;
+  final BlockKind kind;
+  final int dayOfWeek;
+  final int sortOrder;
+  final StartMode startMode;
+  final String? startTime;
+  final PrayerName? startPrayer;
+  final int startOffsetMin;
+  final EndMode endMode;
+  final String? endTime;
+  final PrayerName? endPrayer;
+  final int endOffsetMin;
+  final int? durationMin;
+  final String? placeId;
+  final String? companionGoalId;
+  final String? color;
+  final bool active;
+  const Routine({required this.id, required this.userId, required this.createdAt, required this.updatedAt, this.deletedAt,
+    required this.title,
+    this.kind = BlockKind.other,
+    required this.dayOfWeek,
+    this.sortOrder = 0,
+    this.startMode = StartMode.fixed,
+    this.startTime,
+    this.startPrayer,
+    this.startOffsetMin = 0,
+    this.endMode = EndMode.fixed,
+    this.endTime,
+    this.endPrayer,
+    this.endOffsetMin = 0,
+    this.durationMin,
+    this.placeId,
+    this.companionGoalId,
+    this.color,
+    this.active = true,
+  });
+  /// New local row: id generated here, userId empty (server fills it from auth.uid()).
+  factory Routine.create({
+    required String title,
+    BlockKind kind = BlockKind.other,
+    required int dayOfWeek,
+    int sortOrder = 0,
+    StartMode startMode = StartMode.fixed,
+    String? startTime,
+    PrayerName? startPrayer,
+    int startOffsetMin = 0,
+    EndMode endMode = EndMode.fixed,
+    String? endTime,
+    PrayerName? endPrayer,
+    int endOffsetMin = 0,
+    int? durationMin,
+    String? placeId,
+    String? companionGoalId,
+    String? color,
+    bool active = true,
+  }) {
+    final now = DateTime.now().toUtc();
+    return Routine(id: const Uuid().v4(), userId: '', createdAt: now, updatedAt: now,
+      title: title, kind: kind, dayOfWeek: dayOfWeek, sortOrder: sortOrder, startMode: startMode, startTime: startTime, startPrayer: startPrayer, startOffsetMin: startOffsetMin, endMode: endMode, endTime: endTime, endPrayer: endPrayer, endOffsetMin: endOffsetMin, durationMin: durationMin, placeId: placeId, companionGoalId: companionGoalId, color: color, active: active);
+  }
+  factory Routine.fromJson(Map<String, dynamic> j) => Routine(
+    id: j['id'] as String, userId: (j['user_id'] as String?) ?? '',
+    createdAt: DateTime.parse(j['created_at'] as String).toUtc(), updatedAt: DateTime.parse(j['updated_at'] as String).toUtc(),
+    deletedAt: j['deleted_at'] == null ? null : DateTime.parse(j['deleted_at'] as String).toUtc(),
+    title: j['title'] as String,
+    kind: j['kind'] == null ? BlockKind.other : BlockKind.fromWire(j['kind'] as String),
+    dayOfWeek: (j['day_of_week'] as num).toInt(),
+    sortOrder: j['sort_order'] == null ? 0 : (j['sort_order'] as num).toInt(),
+    startMode: j['start_mode'] == null ? StartMode.fixed : StartMode.fromWire(j['start_mode'] as String),
+    startTime: j['start_time'] as String?,
+    startPrayer: j['start_prayer'] == null ? null : PrayerName.fromWire(j['start_prayer'] as String),
+    startOffsetMin: j['start_offset_min'] == null ? 0 : (j['start_offset_min'] as num).toInt(),
+    endMode: j['end_mode'] == null ? EndMode.fixed : EndMode.fromWire(j['end_mode'] as String),
+    endTime: j['end_time'] as String?,
+    endPrayer: j['end_prayer'] == null ? null : PrayerName.fromWire(j['end_prayer'] as String),
+    endOffsetMin: j['end_offset_min'] == null ? 0 : (j['end_offset_min'] as num).toInt(),
+    durationMin: (j['duration_min'] as num?)?.toInt(),
+    placeId: j['place_id'] as String?,
+    companionGoalId: j['companion_goal_id'] as String?,
+    color: j['color'] as String?,
+    active: j['active'] == null ? true : j['active'] as bool,
+  );
+  @override
+  Map<String, dynamic> toJson() => {
+    'id': id, if (userId.isNotEmpty) 'user_id': userId,
+    'created_at': createdAt.toUtc().toIso8601String(), 'updated_at': updatedAt.toUtc().toIso8601String(),
+    'deleted_at': deletedAt?.toUtc().toIso8601String(),
+    'title': title,
+    'kind': kind.wire,
+    'day_of_week': dayOfWeek,
+    'sort_order': sortOrder,
+    'start_mode': startMode.wire,
+    'start_time': startTime,
+    'start_prayer': startPrayer?.wire,
+    'start_offset_min': startOffsetMin,
+    'end_mode': endMode.wire,
+    'end_time': endTime,
+    'end_prayer': endPrayer?.wire,
+    'end_offset_min': endOffsetMin,
+    'duration_min': durationMin,
+    'place_id': placeId,
+    'companion_goal_id': companionGoalId,
+    'color': color,
+    'active': active,
+  };
+  /// Patch with JSON keys (snake_case), e.g. item.copyWithJson({'status': 'done'}).
+  Routine copyWithJson(Map<String, dynamic> patch) => Routine.fromJson({...toJson(), ...patch});
+}
+
+class CalEvent implements Entity {
+  static const table = 'events';
+  final String id;
+  final String userId;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final String title;
+  final BlockKind kind;
+  final DateTime startsAt;
+  final DateTime endsAt;
+  final EventStatus status;
+  final String? placeId;
+  final String? routineId;
+  final String? notes;
+  final bool isException;
+  const CalEvent({required this.id, required this.userId, required this.createdAt, required this.updatedAt, this.deletedAt,
+    required this.title,
+    this.kind = BlockKind.other,
+    required this.startsAt,
+    required this.endsAt,
+    this.status = EventStatus.planned,
+    this.placeId,
+    this.routineId,
+    this.notes,
+    this.isException = false,
+  });
+  /// New local row: id generated here, userId empty (server fills it from auth.uid()).
+  factory CalEvent.create({
+    required String title,
+    BlockKind kind = BlockKind.other,
+    required DateTime startsAt,
+    required DateTime endsAt,
+    EventStatus status = EventStatus.planned,
+    String? placeId,
+    String? routineId,
+    String? notes,
+    bool isException = false,
+  }) {
+    final now = DateTime.now().toUtc();
+    return CalEvent(id: const Uuid().v4(), userId: '', createdAt: now, updatedAt: now,
+      title: title, kind: kind, startsAt: startsAt, endsAt: endsAt, status: status, placeId: placeId, routineId: routineId, notes: notes, isException: isException);
+  }
+  factory CalEvent.fromJson(Map<String, dynamic> j) => CalEvent(
+    id: j['id'] as String, userId: (j['user_id'] as String?) ?? '',
+    createdAt: DateTime.parse(j['created_at'] as String).toUtc(), updatedAt: DateTime.parse(j['updated_at'] as String).toUtc(),
+    deletedAt: j['deleted_at'] == null ? null : DateTime.parse(j['deleted_at'] as String).toUtc(),
+    title: j['title'] as String,
+    kind: j['kind'] == null ? BlockKind.other : BlockKind.fromWire(j['kind'] as String),
+    startsAt: DateTime.parse(j['starts_at'] as String).toUtc(),
+    endsAt: DateTime.parse(j['ends_at'] as String).toUtc(),
+    status: j['status'] == null ? EventStatus.planned : EventStatus.fromWire(j['status'] as String),
+    placeId: j['place_id'] as String?,
+    routineId: j['routine_id'] as String?,
+    notes: j['notes'] as String?,
+    isException: j['is_exception'] == null ? false : j['is_exception'] as bool,
+  );
+  @override
+  Map<String, dynamic> toJson() => {
+    'id': id, if (userId.isNotEmpty) 'user_id': userId,
+    'created_at': createdAt.toUtc().toIso8601String(), 'updated_at': updatedAt.toUtc().toIso8601String(),
+    'deleted_at': deletedAt?.toUtc().toIso8601String(),
+    'title': title,
+    'kind': kind.wire,
+    'starts_at': startsAt.toUtc().toIso8601String(),
+    'ends_at': endsAt.toUtc().toIso8601String(),
+    'status': status.wire,
+    'place_id': placeId,
+    'routine_id': routineId,
+    'notes': notes,
+    'is_exception': isException,
+  };
+  /// Patch with JSON keys (snake_case), e.g. item.copyWithJson({'status': 'done'}).
+  CalEvent copyWithJson(Map<String, dynamic> patch) => CalEvent.fromJson({...toJson(), ...patch});
+}
+
+class Trip implements Entity {
+  static const table = 'trips';
+  final String id;
+  final String userId;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final String? fromPlaceId;
+  final String? toPlaceId;
+  final DateTime startedAt;
+  final DateTime? endedAt;
+  final int? durationMin;
+  final int? distanceM;
+  final TripSource source;
+  final String? notes;
+  const Trip({required this.id, required this.userId, required this.createdAt, required this.updatedAt, this.deletedAt,
+    this.fromPlaceId,
+    this.toPlaceId,
+    required this.startedAt,
+    this.endedAt,
+    this.durationMin,
+    this.distanceM,
+    this.source = TripSource.manual,
+    this.notes,
+  });
+  /// New local row: id generated here, userId empty (server fills it from auth.uid()).
+  factory Trip.create({
+    String? fromPlaceId,
+    String? toPlaceId,
+    required DateTime startedAt,
+    DateTime? endedAt,
+    int? durationMin,
+    int? distanceM,
+    TripSource source = TripSource.manual,
+    String? notes,
+  }) {
+    final now = DateTime.now().toUtc();
+    return Trip(id: const Uuid().v4(), userId: '', createdAt: now, updatedAt: now,
+      fromPlaceId: fromPlaceId, toPlaceId: toPlaceId, startedAt: startedAt, endedAt: endedAt, durationMin: durationMin, distanceM: distanceM, source: source, notes: notes);
+  }
+  factory Trip.fromJson(Map<String, dynamic> j) => Trip(
+    id: j['id'] as String, userId: (j['user_id'] as String?) ?? '',
+    createdAt: DateTime.parse(j['created_at'] as String).toUtc(), updatedAt: DateTime.parse(j['updated_at'] as String).toUtc(),
+    deletedAt: j['deleted_at'] == null ? null : DateTime.parse(j['deleted_at'] as String).toUtc(),
+    fromPlaceId: j['from_place_id'] as String?,
+    toPlaceId: j['to_place_id'] as String?,
+    startedAt: DateTime.parse(j['started_at'] as String).toUtc(),
+    endedAt: j['ended_at'] == null ? null : DateTime.parse(j['ended_at'] as String).toUtc(),
+    durationMin: (j['duration_min'] as num?)?.toInt(),
+    distanceM: (j['distance_m'] as num?)?.toInt(),
+    source: j['source'] == null ? TripSource.manual : TripSource.fromWire(j['source'] as String),
+    notes: j['notes'] as String?,
+  );
+  @override
+  Map<String, dynamic> toJson() => {
+    'id': id, if (userId.isNotEmpty) 'user_id': userId,
+    'created_at': createdAt.toUtc().toIso8601String(), 'updated_at': updatedAt.toUtc().toIso8601String(),
+    'deleted_at': deletedAt?.toUtc().toIso8601String(),
+    'from_place_id': fromPlaceId,
+    'to_place_id': toPlaceId,
+    'started_at': startedAt.toUtc().toIso8601String(),
+    'ended_at': endedAt?.toUtc().toIso8601String(),
+    'duration_min': durationMin,
+    'distance_m': distanceM,
+    'source': source.wire,
+    'notes': notes,
+  };
+  /// Patch with JSON keys (snake_case), e.g. item.copyWithJson({'status': 'done'}).
+  Trip copyWithJson(Map<String, dynamic> patch) => Trip.fromJson({...toJson(), ...patch});
+}
+
+class SleepLog implements Entity {
+  static const table = 'sleep_logs';
+  final String id;
+  final String userId;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final DateTime sleepStart;
+  final DateTime sleepEnd;
+  final SleepSource source;
+  final int? quality;
+  final String? notes;
+  const SleepLog({required this.id, required this.userId, required this.createdAt, required this.updatedAt, this.deletedAt,
+    required this.sleepStart,
+    required this.sleepEnd,
+    this.source = SleepSource.manual,
+    this.quality,
+    this.notes,
+  });
+  /// New local row: id generated here, userId empty (server fills it from auth.uid()).
+  factory SleepLog.create({
+    required DateTime sleepStart,
+    required DateTime sleepEnd,
+    SleepSource source = SleepSource.manual,
+    int? quality,
+    String? notes,
+  }) {
+    final now = DateTime.now().toUtc();
+    return SleepLog(id: const Uuid().v4(), userId: '', createdAt: now, updatedAt: now,
+      sleepStart: sleepStart, sleepEnd: sleepEnd, source: source, quality: quality, notes: notes);
+  }
+  factory SleepLog.fromJson(Map<String, dynamic> j) => SleepLog(
+    id: j['id'] as String, userId: (j['user_id'] as String?) ?? '',
+    createdAt: DateTime.parse(j['created_at'] as String).toUtc(), updatedAt: DateTime.parse(j['updated_at'] as String).toUtc(),
+    deletedAt: j['deleted_at'] == null ? null : DateTime.parse(j['deleted_at'] as String).toUtc(),
+    sleepStart: DateTime.parse(j['sleep_start'] as String).toUtc(),
+    sleepEnd: DateTime.parse(j['sleep_end'] as String).toUtc(),
+    source: j['source'] == null ? SleepSource.manual : SleepSource.fromWire(j['source'] as String),
+    quality: (j['quality'] as num?)?.toInt(),
+    notes: j['notes'] as String?,
+  );
+  @override
+  Map<String, dynamic> toJson() => {
+    'id': id, if (userId.isNotEmpty) 'user_id': userId,
+    'created_at': createdAt.toUtc().toIso8601String(), 'updated_at': updatedAt.toUtc().toIso8601String(),
+    'deleted_at': deletedAt?.toUtc().toIso8601String(),
+    'sleep_start': sleepStart.toUtc().toIso8601String(),
+    'sleep_end': sleepEnd.toUtc().toIso8601String(),
+    'source': source.wire,
+    'quality': quality,
+    'notes': notes,
+  };
+  /// Patch with JSON keys (snake_case), e.g. item.copyWithJson({'status': 'done'}).
+  SleepLog copyWithJson(Map<String, dynamic> patch) => SleepLog.fromJson({...toJson(), ...patch});
+}
+
+class Activity implements Entity {
+  static const table = 'activities';
+  final String id;
+  final String userId;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final String? goalId;
+  final String title;
+  final GoalDomain domain;
+  final DateTime startedAt;
+  final int durationMin;
+  final ActivityStatus status;
+  final String? eventId;
+  final String? notes;
+  const Activity({required this.id, required this.userId, required this.createdAt, required this.updatedAt, this.deletedAt,
+    this.goalId,
+    required this.title,
+    this.domain = GoalDomain.other,
+    required this.startedAt,
+    this.durationMin = 0,
+    this.status = ActivityStatus.done,
+    this.eventId,
+    this.notes,
+  });
+  /// New local row: id generated here, userId empty (server fills it from auth.uid()).
+  factory Activity.create({
+    String? goalId,
+    required String title,
+    GoalDomain domain = GoalDomain.other,
+    required DateTime startedAt,
+    int durationMin = 0,
+    ActivityStatus status = ActivityStatus.done,
+    String? eventId,
+    String? notes,
+  }) {
+    final now = DateTime.now().toUtc();
+    return Activity(id: const Uuid().v4(), userId: '', createdAt: now, updatedAt: now,
+      goalId: goalId, title: title, domain: domain, startedAt: startedAt, durationMin: durationMin, status: status, eventId: eventId, notes: notes);
+  }
+  factory Activity.fromJson(Map<String, dynamic> j) => Activity(
+    id: j['id'] as String, userId: (j['user_id'] as String?) ?? '',
+    createdAt: DateTime.parse(j['created_at'] as String).toUtc(), updatedAt: DateTime.parse(j['updated_at'] as String).toUtc(),
+    deletedAt: j['deleted_at'] == null ? null : DateTime.parse(j['deleted_at'] as String).toUtc(),
+    goalId: j['goal_id'] as String?,
+    title: j['title'] as String,
+    domain: j['domain'] == null ? GoalDomain.other : GoalDomain.fromWire(j['domain'] as String),
+    startedAt: DateTime.parse(j['started_at'] as String).toUtc(),
+    durationMin: j['duration_min'] == null ? 0 : (j['duration_min'] as num).toInt(),
+    status: j['status'] == null ? ActivityStatus.done : ActivityStatus.fromWire(j['status'] as String),
+    eventId: j['event_id'] as String?,
+    notes: j['notes'] as String?,
+  );
+  @override
+  Map<String, dynamic> toJson() => {
+    'id': id, if (userId.isNotEmpty) 'user_id': userId,
+    'created_at': createdAt.toUtc().toIso8601String(), 'updated_at': updatedAt.toUtc().toIso8601String(),
+    'deleted_at': deletedAt?.toUtc().toIso8601String(),
+    'goal_id': goalId,
+    'title': title,
+    'domain': domain.wire,
+    'started_at': startedAt.toUtc().toIso8601String(),
+    'duration_min': durationMin,
+    'status': status.wire,
+    'event_id': eventId,
+    'notes': notes,
+  };
+  /// Patch with JSON keys (snake_case), e.g. item.copyWithJson({'status': 'done'}).
+  Activity copyWithJson(Map<String, dynamic> patch) => Activity.fromJson({...toJson(), ...patch});
+}
+
+class JournalEntry implements Entity {
+  static const table = 'journal_entries';
+  final String id;
+  final String userId;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final String entryDate;
+  final String body;
+  final int? mood;
+  final int? energy;
+  final String? audioPath;
+  const JournalEntry({required this.id, required this.userId, required this.createdAt, required this.updatedAt, this.deletedAt,
+    required this.entryDate,
+    this.body = '',
+    this.mood,
+    this.energy,
+    this.audioPath,
+  });
+  /// New local row: id generated here, userId empty (server fills it from auth.uid()).
+  factory JournalEntry.create({
+    required String entryDate,
+    String body = '',
+    int? mood,
+    int? energy,
+    String? audioPath,
+  }) {
+    final now = DateTime.now().toUtc();
+    return JournalEntry(id: const Uuid().v4(), userId: '', createdAt: now, updatedAt: now,
+      entryDate: entryDate, body: body, mood: mood, energy: energy, audioPath: audioPath);
+  }
+  factory JournalEntry.fromJson(Map<String, dynamic> j) => JournalEntry(
+    id: j['id'] as String, userId: (j['user_id'] as String?) ?? '',
+    createdAt: DateTime.parse(j['created_at'] as String).toUtc(), updatedAt: DateTime.parse(j['updated_at'] as String).toUtc(),
+    deletedAt: j['deleted_at'] == null ? null : DateTime.parse(j['deleted_at'] as String).toUtc(),
+    entryDate: j['entry_date'] as String,
+    body: j['body'] == null ? '' : j['body'] as String,
+    mood: (j['mood'] as num?)?.toInt(),
+    energy: (j['energy'] as num?)?.toInt(),
+    audioPath: j['audio_path'] as String?,
+  );
+  @override
+  Map<String, dynamic> toJson() => {
+    'id': id, if (userId.isNotEmpty) 'user_id': userId,
+    'created_at': createdAt.toUtc().toIso8601String(), 'updated_at': updatedAt.toUtc().toIso8601String(),
+    'deleted_at': deletedAt?.toUtc().toIso8601String(),
+    'entry_date': entryDate,
+    'body': body,
+    'mood': mood,
+    'energy': energy,
+    'audio_path': audioPath,
+  };
+  /// Patch with JSON keys (snake_case), e.g. item.copyWithJson({'status': 'done'}).
+  JournalEntry copyWithJson(Map<String, dynamic> patch) => JournalEntry.fromJson({...toJson(), ...patch});
+}
+
+class Idea implements Entity {
+  static const table = 'ideas';
+  final String id;
+  final String userId;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final String title;
+  final String? body;
+  final IdeaKind kind;
+  final IdeaStatus status;
+  final int priority;
+  final List<String> tags;
+  final IdeaSource source;
+  final DateTime? remindAt;
+  final String? linkUrl;
+  final Map<String, dynamic> meta;
+  final bool pinned;
+  const Idea({required this.id, required this.userId, required this.createdAt, required this.updatedAt, this.deletedAt,
+    required this.title,
+    this.body,
+    this.kind = IdeaKind.other,
+    this.status = IdeaStatus.inbox,
+    this.priority = 0,
+    this.tags = const [],
+    this.source = IdeaSource.typed,
+    this.remindAt,
+    this.linkUrl,
+    this.meta = const {},
+    this.pinned = false,
+  });
+  /// New local row: id generated here, userId empty (server fills it from auth.uid()).
+  factory Idea.create({
+    required String title,
+    String? body,
+    IdeaKind kind = IdeaKind.other,
+    IdeaStatus status = IdeaStatus.inbox,
+    int priority = 0,
+    List<String> tags = const [],
+    IdeaSource source = IdeaSource.typed,
+    DateTime? remindAt,
+    String? linkUrl,
+    Map<String, dynamic> meta = const {},
+    bool pinned = false,
+  }) {
+    final now = DateTime.now().toUtc();
+    return Idea(id: const Uuid().v4(), userId: '', createdAt: now, updatedAt: now,
+      title: title, body: body, kind: kind, status: status, priority: priority, tags: tags, source: source, remindAt: remindAt, linkUrl: linkUrl, meta: meta, pinned: pinned);
+  }
+  factory Idea.fromJson(Map<String, dynamic> j) => Idea(
+    id: j['id'] as String, userId: (j['user_id'] as String?) ?? '',
+    createdAt: DateTime.parse(j['created_at'] as String).toUtc(), updatedAt: DateTime.parse(j['updated_at'] as String).toUtc(),
+    deletedAt: j['deleted_at'] == null ? null : DateTime.parse(j['deleted_at'] as String).toUtc(),
+    title: j['title'] as String,
+    body: j['body'] as String?,
+    kind: j['kind'] == null ? IdeaKind.other : IdeaKind.fromWire(j['kind'] as String),
+    status: j['status'] == null ? IdeaStatus.inbox : IdeaStatus.fromWire(j['status'] as String),
+    priority: j['priority'] == null ? 0 : (j['priority'] as num).toInt(),
+    tags: j['tags'] == null ? const [] : ((j['tags'] as List?) ?? const []).map((e) => e as String).toList(),
+    source: j['source'] == null ? IdeaSource.typed : IdeaSource.fromWire(j['source'] as String),
+    remindAt: j['remind_at'] == null ? null : DateTime.parse(j['remind_at'] as String).toUtc(),
+    linkUrl: j['link_url'] as String?,
+    meta: j['meta'] == null ? const {} : Map<String, dynamic>.from((j['meta'] as Map?) ?? const {}),
+    pinned: j['pinned'] == null ? false : j['pinned'] as bool,
+  );
+  @override
+  Map<String, dynamic> toJson() => {
+    'id': id, if (userId.isNotEmpty) 'user_id': userId,
+    'created_at': createdAt.toUtc().toIso8601String(), 'updated_at': updatedAt.toUtc().toIso8601String(),
+    'deleted_at': deletedAt?.toUtc().toIso8601String(),
+    'title': title,
+    'body': body,
+    'kind': kind.wire,
+    'status': status.wire,
+    'priority': priority,
+    'tags': tags,
+    'source': source.wire,
+    'remind_at': remindAt?.toUtc().toIso8601String(),
+    'link_url': linkUrl,
+    'meta': meta,
+    'pinned': pinned,
+  };
+  /// Patch with JSON keys (snake_case), e.g. item.copyWithJson({'status': 'done'}).
+  Idea copyWithJson(Map<String, dynamic> patch) => Idea.fromJson({...toJson(), ...patch});
+}
+
+class PrayerDay implements Entity {
+  static const table = 'prayer_cache';
+  final String id;
+  final String userId;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final String date;
+  final double latitude;
+  final double longitude;
+  final int method;
+  final String fajr;
+  final String sunrise;
+  final String dhuhr;
+  final String asr;
+  final String maghrib;
+  final String isha;
+  const PrayerDay({required this.id, required this.userId, required this.createdAt, required this.updatedAt, this.deletedAt,
+    required this.date,
+    required this.latitude,
+    required this.longitude,
+    required this.method,
+    required this.fajr,
+    required this.sunrise,
+    required this.dhuhr,
+    required this.asr,
+    required this.maghrib,
+    required this.isha,
+  });
+  /// New local row: id generated here, userId empty (server fills it from auth.uid()).
+  factory PrayerDay.create({
+    required String date,
+    required double latitude,
+    required double longitude,
+    required int method,
+    required String fajr,
+    required String sunrise,
+    required String dhuhr,
+    required String asr,
+    required String maghrib,
+    required String isha,
+  }) {
+    final now = DateTime.now().toUtc();
+    return PrayerDay(id: const Uuid().v4(), userId: '', createdAt: now, updatedAt: now,
+      date: date, latitude: latitude, longitude: longitude, method: method, fajr: fajr, sunrise: sunrise, dhuhr: dhuhr, asr: asr, maghrib: maghrib, isha: isha);
+  }
+  factory PrayerDay.fromJson(Map<String, dynamic> j) => PrayerDay(
+    id: j['id'] as String, userId: (j['user_id'] as String?) ?? '',
+    createdAt: DateTime.parse(j['created_at'] as String).toUtc(), updatedAt: DateTime.parse(j['updated_at'] as String).toUtc(),
+    deletedAt: j['deleted_at'] == null ? null : DateTime.parse(j['deleted_at'] as String).toUtc(),
+    date: j['date'] as String,
+    latitude: (j['latitude'] as num).toDouble(),
+    longitude: (j['longitude'] as num).toDouble(),
+    method: (j['method'] as num).toInt(),
+    fajr: j['fajr'] as String,
+    sunrise: j['sunrise'] as String,
+    dhuhr: j['dhuhr'] as String,
+    asr: j['asr'] as String,
+    maghrib: j['maghrib'] as String,
+    isha: j['isha'] as String,
+  );
+  @override
+  Map<String, dynamic> toJson() => {
+    'id': id, if (userId.isNotEmpty) 'user_id': userId,
+    'created_at': createdAt.toUtc().toIso8601String(), 'updated_at': updatedAt.toUtc().toIso8601String(),
+    'deleted_at': deletedAt?.toUtc().toIso8601String(),
+    'date': date,
+    'latitude': latitude,
+    'longitude': longitude,
+    'method': method,
+    'fajr': fajr,
+    'sunrise': sunrise,
+    'dhuhr': dhuhr,
+    'asr': asr,
+    'maghrib': maghrib,
+    'isha': isha,
+  };
+  /// Patch with JSON keys (snake_case), e.g. item.copyWithJson({'status': 'done'}).
+  PrayerDay copyWithJson(Map<String, dynamic> patch) => PrayerDay.fromJson({...toJson(), ...patch});
+}

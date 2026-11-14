@@ -1,0 +1,86 @@
+// OWNER: Member 4. Arabic strings for settings and onboarding.
+class SettingsStrings {
+  SettingsStrings._();
+  static const title = 'الإعدادات';
+  static const onboardingTitle = 'مرحباً بك في يومي';
+  static const onboardingIntro = 'أخبرنا بموقعك لنحسب مواقيت الصلاة ونرتّب يومك حولها.';
+  static const start = 'ابدأ';
+  static const save = 'حفظ';
+  static const saved = 'تم الحفظ';
+
+  static const profile = 'الملف الشخصي';
+  static const displayName = 'الاسم';
+  static const location = 'الموقع';
+  static const city = 'المدينة';
+  static const latitude = 'خط العرض';
+  static const longitude = 'خط الطول';
+  static const useMyLocation = 'استخدام موقعي الحالي';
+  static const locationDenied = 'لم يُسمح بالوصول إلى الموقع، أدخل الإحداثيات يدوياً';
+  static const locationFailed = 'تعذّر تحديد الموقع، أدخل الإحداثيات يدوياً';
+  static const locationRequired = 'أدخل خط العرض والطول (أو استخدم موقعك الحالي)';
+  static const invalidNumber = 'قيمة غير صحيحة';
+
+  static const prayer = 'مواقيت الصلاة';
+  static const prayerMethod = 'طريقة الحساب';
+  static const timezone = 'المنطقة الزمنية';
+
+  static const schedule = 'الجدول';
+  static const weekStartDay = 'بداية الأسبوع';
+  static const bedtimeAfterIsha = 'النوم بعد العشاء (دقيقة)';
+  static const safetyMargin = 'هامش الأمان للفراغات (%)';
+  static const theme = 'المظهر';
+  static const themeLight = 'فاتح';
+  static const themeDark = 'داكن';
+  static const themeSystem = 'حسب النظام';
+
+  static const reminders = 'التذكيرات';
+  static const prayerReminders = 'تذكير بالصلاة';
+  static const prepReminders = 'تنبيه قبل المواعيد بـ 30 دقيقة';
+
+  static const trips = 'الرحلات';
+  static const tracking = 'تتبع الرحلات تلقائياً';
+  static const trackingHint = 'يسجّل رحلاتك بين أماكنك المعرّفة، ويمكن إيقافه في أي وقت';
+
+  static const data = 'البيانات';
+  static const export = 'تصدير بياناتي';
+  static const exporting = 'جارٍ التصدير…';
+  static String exported(String path) => 'تم حفظ الملف في:\n$path';
+  static const exportFailed = 'تعذّر التصدير';
+
+  static const account = 'الحساب';
+  static const signedInAs = 'مسجّل الدخول باسم';
+  static const signOut = 'تسجيل الخروج';
+  static const signOutTitle = 'تسجيل الخروج';
+  static String signOutWarnUnsynced(int n) => 'يوجد $n تغيير لم تتم مزامنته وسيُحذف من هذا الجهاز عند الخروج. هل تريد المتابعة؟';
+  static const signOutWarn = 'ستُحذف البيانات المحلية من هذا الجهاز (تبقى نسختك في الحساب). هل تريد المتابعة؟';
+  static const cancel = 'إلغاء';
+  static const confirm = 'تأكيد';
+  static const demo = 'وضع العرض: البيانات مؤقتة ولا يوجد تسجيل دخول';
+
+  static const sync = 'المزامنة';
+  static const lastSync = 'آخر مزامنة';
+  static const never = 'لم تتم بعد';
+
+  static const weekDays = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد']; // ISO 1..7
+
+  /// Aladhan calculation methods.
+  static const Map<int, String> prayerMethods = {
+    3: 'رابطة العالم الإسلامي',
+    4: 'أم القرى (مكة)',
+    5: 'الهيئة المصرية',
+    2: 'أمريكا الشمالية (ISNA)',
+    1: 'جامعة العلوم الإسلامية بكراتشي',
+    8: 'منطقة الخليج',
+    9: 'الكويت',
+    10: 'قطر',
+    11: 'سنغافورة',
+    12: 'اتحاد المنظمات الإسلامية في فرنسا',
+    13: 'رئاسة الشؤون الدينية التركية',
+  };
+
+  static const List<String> timezones = [
+    'UTC', 'Asia/Riyadh', 'Asia/Dubai', 'Asia/Baghdad', 'Asia/Amman', 'Asia/Kuwait', 'Asia/Qatar', 'Africa/Cairo',
+    'Africa/Casablanca', 'Africa/Algiers', 'Africa/Tunis', 'Europe/Istanbul', 'Europe/London', 'Europe/Paris',
+    'Europe/Berlin', 'America/New_York',
+  ];
+}

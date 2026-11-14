@@ -1,0 +1,54 @@
+{
+  "members": {
+    "1": [
+      "supabase/",
+      ".github/",
+      "docs/deploy/"
+    ],
+    "2": [
+      "web/src/app/App.tsx",
+      "web/src/app/providers.tsx",
+      "web/src/app/layout/",
+      "web/src/features/auth/",
+      "web/src/features/schedule/",
+      "web/src/features/prayer/",
+      "web/src/features/settings/",
+      "web/public/"
+    ],
+    "3": [
+      "web/src/features/ideas/",
+      "web/src/features/goals/",
+      "web/src/features/journal/",
+      "web/src/features/reports/",
+      "web/src/features/places/",
+      "web/src/features/sleep/"
+    ],
+    "4": [
+      "mobile/lib/core/",
+      "mobile/lib/app/app_shell.dart",
+      "mobile/lib/features/auth/",
+      "mobile/lib/features/schedule/",
+      "mobile/lib/features/prayer/",
+      "mobile/lib/features/settings/",
+      "mobile/test/core/",
+      "mobile/test/schedule/"
+    ],
+    "5": [
+      "mobile/lib/features/ideas/",
+      "mobile/lib/features/goals/",
+      "mobile/lib/features/journal/",
+      "mobile/lib/features/places/",
+      "mobile/lib/features/trips/",
+      "mobile/lib/features/sleep/",
+      "mobile/test/ideas/",
+      "mobile/test/goals/",
+      "mobile/test/places/",
+      "mobile/test/trips/",
+      "mobile/test/sleep/"
+    ]
+  },
+  "readonly": [
+    "supabase/migrations/0001_init.sql"
+  ],
+  "note": "Everything not listed belongs to the Manager (member 0)."
+}

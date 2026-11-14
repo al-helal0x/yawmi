@@ -1,0 +1,38 @@
+// OWNER: Member 4. Pure helpers for the settings form (no Flutter imports).
+
+/// Converts Arabic-Indic / Persian digits and the Arabic decimal separator to ASCII.
+String normalizeDigits(String s) {
+  const arabic = '٠١٢٣٤٥٦٧٨٩';
+  const persian = '۰۱۲۳۴۵۶۷۸۹';
+  final b = StringBuffer();
+  for (final ch in s.runes) {
+    final c = String.fromCharCode(ch);
+    final a = arabic.indexOf(c);
+    final p = persian.indexOf(c);
+    if (a >= 0) {
+      b.write(a);
+    } else if (p >= 0) {
+      b.write(p);
+    } else if (c == '٫' || c == ',' || c == '،') {
+      b.write('.');
+    } else {
+      b.write(c);
+    }
+  }
+  return b.toString().trim();
+}
+
+/// Parses a number within [min]..[max]; null when empty/invalid/out of range.
+double? parseBounded(String? raw, {required double min, required double max}) {
+  if (raw == null) return null;
+  final v = double.tryParse(normalizeDigits(raw));
+  if (v == null || v.isNaN || v < min || v > max) return null;
+  return v;
+}
+
+int? parseIntBounded(String? raw, {required int min, required int max}) {
+  if (raw == null) return null;
+  final v = int.tryParse(normalizeDigits(raw));
+  if (v == null || v < min || v > max) return null;
+  return v;
+}

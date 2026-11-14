@@ -1,0 +1,382 @@
+# -*- coding: utf-8 -*-
+"""Single source of truth for the Yawmi contracts. Generates SQL / TS / Dart / Markdown."""
+import re
+
+ENUMS = {
+    "block_kind": ["university", "course", "commute", "prayer", "sleep", "free", "work", "other"],
+    "start_mode": ["fixed", "prayer_relative", "after_previous"],
+    "end_mode": ["fixed", "prayer_relative", "duration"],
+    "prayer_name": ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"],
+    "place_kind": ["home", "university", "institute", "work", "other"],
+    "event_status": ["planned", "done", "skipped"],
+    "goal_domain": ["reading", "skill", "quran", "study", "course", "other"],
+    "activity_status": ["planned", "done", "postponed"],
+    "idea_kind": ["project", "book", "plan", "skill", "task", "other"],
+    "idea_status": ["inbox", "active", "done", "archived"],
+    "idea_source": ["typed", "voice", "share"],
+    "trip_source": ["auto", "manual"],
+    "sleep_source": ["watch", "manual"],
+    "theme_pref": ["light", "dark", "system"],
+}
+
+AR = {
+    "block_kind": ["جامعة", "كورس", "مواصلات", "صلاة", "نوم", "فراغ", "عمل", "أخرى"],
+    "prayer_name": ["الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء"],
+    "place_kind": ["البيت", "الجامعة", "المعهد", "العمل", "أخرى"],
+    "event_status": ["مخطط", "منجز", "متخطى"],
+    "goal_domain": ["قراءة", "مهارة", "قرآن", "دراسة", "كورس", "أخرى"],
+    "activity_status": ["مخطط", "منجز", "مؤجل"],
+    "idea_kind": ["مشروع", "كتاب", "خطة", "مهارة", "مهمة", "أخرى"],
+    "idea_status": ["وارد", "قيد العمل", "منجز", "مؤرشف"],
+}
+
+# (name, type, sql_default)   type: uuid text int float bool timestamptz date jsonb text[] enum:<name>  (+ '?' = nullable)
+E = {
+    "user_settings": [
+        ("display_name", "text?", None), ("locale", "text", "'ar'"), ("timezone", "text", "'UTC'"),
+        ("city", "text?", None), ("latitude", "float?", None), ("longitude", "float?", None),
+        ("prayer_method", "int", "3"), ("theme", "enum:theme_pref", "'system'"),
+        ("week_start_day", "int", "6"), ("bedtime_after_isha_min", "int", "90"),
+        ("safety_margin_pct", "int", "10"),
+    ],
+    "places": [
+        ("name", "text", None), ("kind", "enum:place_kind", "'other'"),
+        ("latitude", "float", None), ("longitude", "float", None),
+        ("radius_m", "int", "150"), ("note", "text?", None),
+    ],
+    "routines": [
+        ("title", "text", None), ("kind", "enum:block_kind", "'other'"),
+        ("day_of_week", "int", None), ("sort_order", "int", "0"),
+        ("start_mode", "enum:start_mode", "'fixed'"), ("start_time", "text?", None),
+        ("start_prayer", "enum:prayer_name?", None), ("start_offset_min", "int", "0"),
+        ("end_mode", "enum:end_mode", "'fixed'"), ("end_time", "text?", None),
+        ("end_prayer", "enum:prayer_name?", None), ("end_offset_min", "int", "0"),
+        ("duration_min", "int?", None), ("place_id", "uuid?", None),
+        ("companion_goal_id", "uuid?", None), ("color", "text?", None), ("active", "bool", "true"),
+    ],
+    "events": [
+        ("title", "text", None), ("kind", "enum:block_kind", "'other'"),
+        ("starts_at", "timestamptz", None), ("ends_at", "timestamptz", None),
+        ("status", "enum:event_status", "'planned'"), ("place_id", "uuid?", None),
+        ("routine_id", "uuid?", None), ("notes", "text?", None), ("is_exception", "bool", "false"),
+    ],
+    "trips": [
+        ("from_place_id", "uuid?", None), ("to_place_id", "uuid?", None),
+        ("started_at", "timestamptz", None), ("ended_at", "timestamptz?", None),
+        ("duration_min", "int?", None), ("distance_m", "int?", None),
+        ("source", "enum:trip_source", "'manual'"), ("notes", "text?", None),
+    ],
+    "sleep_logs": [
+        ("sleep_start", "timestamptz", None), ("sleep_end", "timestamptz", None),
+        ("source", "enum:sleep_source", "'manual'"), ("quality", "int?", None), ("notes", "text?", None),
+    ],
+    "goals": [
+        ("title", "text", None), ("domain", "enum:goal_domain", "'other'"),
+        ("weekly_target_min", "int", "0"), ("color", "text?", None), ("active", "bool", "true"),
+    ],
+    "activities": [
+        ("goal_id", "uuid?", None), ("title", "text", None), ("domain", "enum:goal_domain", "'other'"),
+        ("started_at", "timestamptz", None), ("duration_min", "int", "0"),
+        ("status", "enum:activity_status", "'done'"), ("event_id", "uuid?", None), ("notes", "text?", None),
+    ],
+    "journal_entries": [
+        ("entry_date", "date", None), ("body", "text", "''"), ("mood", "int?", None),
+        ("energy", "int?", None), ("audio_path", "text?", None),
+    ],
+    "ideas": [
+        ("title", "text", None), ("body", "text?", None), ("kind", "enum:idea_kind", "'other'"),
+        ("status", "enum:idea_status", "'inbox'"), ("priority", "int", "0"),
+        ("tags", "text[]", "'{}'"), ("source", "enum:idea_source", "'typed'"),
+        ("remind_at", "timestamptz?", None), ("link_url", "text?", None),
+        ("meta", "jsonb", "'{}'"), ("pinned", "bool", "false"),
+    ],
+    "prayer_cache": [
+        ("date", "date", None), ("latitude", "float", None), ("longitude", "float", None),
+        ("method", "int", None), ("fajr", "text", None), ("sunrise", "text", None),
+        ("dhuhr", "text", None), ("asr", "text", None), ("maghrib", "text", None), ("isha", "text", None),
+    ],
+}
+
+COMMON = [("id", "uuid"), ("user_id", "uuid"), ("created_at", "timestamptz"),
+          ("updated_at", "timestamptz"), ("deleted_at", "timestamptz?")]
+
+EXTRA_SQL = {
+    "user_settings": "  unique (user_id)",
+    "prayer_cache": "  unique (user_id, date, method)",
+}
+FK = {("routines", "place_id"): "places", ("routines", "companion_goal_id"): "goals",
+      ("events", "place_id"): "places", ("events", "routine_id"): "routines",
+      ("trips", "from_place_id"): "places", ("trips", "to_place_id"): "places",
+      ("activities", "goal_id"): "goals", ("activities", "event_id"): "events"}
+ORDER = ["user_settings", "places", "goals", "routines", "events", "trips", "sleep_logs",
+         "activities", "journal_entries", "ideas", "prayer_cache"]
+
+
+def camel(s):
+    p = s.split("_")
+    return p[0] + "".join(x.title() for x in p[1:])
+
+
+def pascal(s):
+    return "".join(x.title() for x in s.split("_"))
+
+
+CLASS = {"user_settings": "UserSettings", "places": "Place", "routines": "Routine", "events": "CalEvent",
+         "trips": "Trip", "sleep_logs": "SleepLog", "goals": "Goal", "activities": "Activity",
+         "journal_entries": "JournalEntry", "ideas": "Idea", "prayer_cache": "PrayerDay"}
+
+
+def split_type(t):
+    nullable = t.endswith("?")
+    t = t.rstrip("?")
+    return t, nullable
+
+
+def sql_type(t):
+    if t.startswith("enum:"):
+        return t[5:]
+    return {"uuid": "uuid", "text": "text", "int": "integer", "float": "double precision", "bool": "boolean",
+            "timestamptz": "timestamptz", "date": "date", "jsonb": "jsonb", "text[]": "text[]"}[t]
+
+
+def gen_sql():
+    o = ["-- GENERATED from build/spec.py. DO NOT EDIT. Owner: Manager. (Member 1 adds 0002+ migrations.)",
+         "create extension if not exists pgcrypto;", ""]
+    for n, vals in ENUMS.items():
+        o.append("create type %s as enum (%s);" % (n, ", ".join("'%s'" % v for v in vals)))
+    o += ["", "create or replace function set_updated_at() returns trigger language plpgsql as $$",
+          "begin new.updated_at = now(); return new; end $$;", ""]
+    for tb in ORDER:
+        cols = ["  id uuid primary key default gen_random_uuid()",
+                "  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade",
+                "  created_at timestamptz not null default now()",
+                "  updated_at timestamptz not null default now()",
+                "  deleted_at timestamptz"]
+        for (n, t, d) in E[tb]:
+            bt, nl = split_type(t)
+            line = "  %s %s" % (n, sql_type(bt))
+            if not nl:
+                line += " not null"
+            if d is not None:
+                line += " default %s" % d
+            if (tb, n) in FK:
+                line += " references %s(id) on delete set null" % FK[(tb, n)]
+            cols.append(line)
+        if tb in EXTRA_SQL:
+            cols.append(EXTRA_SQL[tb])
+        o.append("create table %s (\n%s\n);" % (tb, ",\n".join(cols)))
+        o.append("create index %s_user_updated_idx on %s (user_id, updated_at);" % (tb, tb))
+        o.append("create trigger %s_set_updated before update on %s for each row execute function set_updated_at();" % (tb, tb))
+        o.append("alter table %s enable row level security;" % tb)
+        for op, clause in (("select", "using"), ("insert", "with check"), ("update", "using"), ("delete", "using")):
+            o.append('create policy "%s_%s_own" on %s for %s to authenticated %s (user_id = auth.uid());' % (tb, op, tb, op, clause))
+        o.append("")
+    o.append("-- full-text search for the ideas inbox (used by rpc search_ideas, implemented by Member 1)")
+    o.append("alter table ideas add column search tsvector generated always as (to_tsvector('simple', coalesce(title,'') || ' ' || coalesce(body,''))) stored;")
+    o.append("create index ideas_search_idx on ideas using gin (search);")
+    o.append("alter publication supabase_realtime add table %s;" % ", ".join(ORDER))
+    return "\n".join(o) + "\n"
+
+
+def ts_type(t):
+    bt, nl = split_type(t)
+    if bt.startswith("enum:"):
+        r = pascal(bt[5:])
+    else:
+        r = {"uuid": "string", "text": "string", "int": "number", "float": "number", "bool": "boolean",
+             "timestamptz": "string", "date": "string", "jsonb": "Record<string, unknown>", "text[]": "string[]"}[bt]
+    return r + (" | null" if nl else "")
+
+
+def gen_ts_enums():
+    o = ["// GENERATED from build/spec.py. DO NOT EDIT. Owner: Manager.", ""]
+    for n, vals in ENUMS.items():
+        P = pascal(n)
+        o.append("export const %sValues = [%s] as const;" % (P, ", ".join("'%s'" % v for v in vals)))
+        o.append("export type %s = (typeof %sValues)[number];" % (P, P))
+        if n in AR:
+            o.append("export const %sLabelAr: Record<%s, string> = { %s };" % (
+                P, P, ", ".join("%s: '%s'" % (v, a) for v, a in zip(vals, AR[n]))))
+        o.append("")
+    o.append("export const BLOCK_KIND_COLORS: Record<BlockKind, string> = { university: '#2563eb', course: '#7c3aed', commute: '#64748b', prayer: '#0f766e', sleep: '#334155', free: '#16a34a', work: '#ea580c', other: '#94a3b8' };")
+    return "\n".join(o) + "\n"
+
+
+def gen_ts_entities():
+    o = ["// GENERATED from build/spec.py. DO NOT EDIT. Owner: Manager.",
+         "// Field names are EXACTLY the Postgres column names (snake_case). Timestamps are ISO strings, dates 'YYYY-MM-DD', times 'HH:MM'.",
+         "import type { %s } from './enums';" % ", ".join(pascal(n) for n in ENUMS), "",
+         "export interface BaseRow { id: string; user_id: string; created_at: string; updated_at: string; deleted_at: string | null; }",
+         "export type NewRow<T extends BaseRow> = Partial<Pick<T, 'id'>> & Omit<T, keyof BaseRow>;", ""]
+    for tb in ORDER:
+        o.append("export interface %s extends BaseRow {" % CLASS[tb])
+        for (n, t, d) in E[tb]:
+            o.append("  %s: %s;" % (n, ts_type(t)))
+        o.append("}")
+        o.append("")
+    o.append("export type TableName = %s;" % " | ".join("'%s'" % t for t in ORDER))
+    o.append("export const TABLES: TableName[] = [%s];" % ", ".join("'%s'" % t for t in ORDER))
+    o.append("export interface TableMap { %s }" % " ".join("%s: %s;" % (t, CLASS[t]) for t in ORDER))
+    return "\n".join(o) + "\n"
+
+
+def gen_dart_enums():
+    o = ["// GENERATED from build/spec.py. DO NOT EDIT. Owner: Manager.", ""]
+    for n, vals in ENUMS.items():
+        P = pascal(n)
+        items = []
+        for i, v in enumerate(vals):
+            ar = AR[n][i] if n in AR else v
+            items.append("  %s('%s', '%s')" % (camel(v), v, ar))
+        o.append("enum %s {\n%s;\n  const %s(this.wire, this.labelAr);\n  final String wire;\n  final String labelAr;\n  static %s fromWire(String s) => values.firstWhere((e) => e.wire == s);\n}\n" % (P, ",\n".join(items), P, P))
+    return "\n".join(o)
+
+
+def dart_type(t):
+    bt, nl = split_type(t)
+    if bt.startswith("enum:"):
+        r = pascal(bt[5:])
+    else:
+        r = {"uuid": "String", "text": "String", "int": "int", "float": "double", "bool": "bool",
+             "timestamptz": "DateTime", "date": "String", "jsonb": "Map<String, dynamic>", "text[]": "List<String>"}[bt]
+    return r + ("?" if nl else "")
+
+
+def dart_default(t, d):
+    bt, _ = split_type(t)
+    if d is None:
+        return None
+    if bt.startswith("enum:"):
+        return "%s.%s" % (pascal(bt[5:]), camel(d.strip("'")))
+    if bt == "text[]":
+        return "const []"
+    if bt == "jsonb":
+        return "const {}"
+    return d
+
+
+def from_json_expr(t, key):
+    bt, nl = split_type(t)
+    v = "j['%s']" % key
+    if bt.startswith("enum:"):
+        P = pascal(bt[5:])
+        return "%s == null ? null : %s.fromWire(%s as String)" % (v, P, v) if nl else "%s.fromWire(%s as String)" % (P, v)
+    if bt == "timestamptz":
+        return "%s == null ? null : DateTime.parse(%s as String).toUtc()" % (v, v) if nl else "DateTime.parse(%s as String).toUtc()" % v
+    if bt == "float":
+        return "(%s as num?)?.toDouble()" % v if nl else "(%s as num).toDouble()" % v
+    if bt == "int":
+        return "(%s as num?)?.toInt()" % v if nl else "(%s as num).toInt()" % v
+    if bt == "text[]":
+        return "((%s as List?) ?? const []).map((e) => e as String).toList()" % v
+    if bt == "jsonb":
+        return "Map<String, dynamic>.from((%s as Map?) ?? const {})" % v
+    return "%s as %s" % (v, dart_type(t))
+
+
+def to_json_expr(t, field):
+    bt, nl = split_type(t)
+    if bt.startswith("enum:"):
+        return "%s%s.wire" % (field, "?" if nl else "")
+    if bt == "timestamptz":
+        return "%s%s.toUtc().toIso8601String()" % (field, "?" if nl else "")
+    return field
+
+
+def gen_dart_models():
+    o = ["// GENERATED from build/spec.py. DO NOT EDIT. Owner: Manager.",
+         "// JSON keys are the Postgres column names (snake_case); Dart fields are camelCase.",
+         "import 'package:uuid/uuid.dart';", "import '../enums.dart';", "import '../entity.dart';", ""]
+    for tb in ORDER:
+        C = CLASS[tb]
+        fields = [(camel(n), t, n, d) for (n, t, d) in E[tb]]
+        o.append("class %s implements Entity {" % C)
+        o.append("  static const table = '%s';" % tb)
+        for f, t in (("id", "uuid"), ("userId", "uuid"), ("createdAt", "timestamptz"), ("updatedAt", "timestamptz"), ("deletedAt", "timestamptz?")):
+            o.append("  final %s %s;" % (dart_type(t), f))
+        for f, t, n, d in fields:
+            o.append("  final %s %s;" % (dart_type(t), f))
+        # full ctor
+        o.append("  const %s({required this.id, required this.userId, required this.createdAt, required this.updatedAt, this.deletedAt," % C)
+        for f, t, n, d in fields:
+            dd = dart_default(t, d)
+            if t.endswith("?"):
+                o.append("    this.%s," % f)
+            elif dd is not None:
+                o.append("    this.%s = %s," % (f, dd))
+            else:
+                o.append("    required this.%s," % f)
+        o.append("  });")
+        # create factory
+        o.append("  /// New local row: id generated here, userId empty (server fills it from auth.uid()).")
+        o.append("  factory %s.create({" % C)
+        for f, t, n, d in fields:
+            dd = dart_default(t, d)
+            if t.endswith("?"):
+                o.append("    %s %s," % (dart_type(t), f))
+            elif dd is not None:
+                o.append("    %s %s = %s," % (dart_type(t), f, dd))
+            else:
+                o.append("    required %s %s," % (dart_type(t), f))
+        o.append("  }) {")
+        o.append("    final now = DateTime.now().toUtc();")
+        o.append("    return %s(id: const Uuid().v4(), userId: '', createdAt: now, updatedAt: now," % C)
+        o.append("      %s);" % ", ".join("%s: %s" % (f, f) for f, t, n, d in fields))
+        o.append("  }")
+        o.append("  factory %s.fromJson(Map<String, dynamic> j) => %s(" % (C, C))
+        o.append("    id: j['id'] as String, userId: (j['user_id'] as String?) ?? '',")
+        o.append("    createdAt: DateTime.parse(j['created_at'] as String).toUtc(), updatedAt: DateTime.parse(j['updated_at'] as String).toUtc(),")
+        o.append("    deletedAt: j['deleted_at'] == null ? null : DateTime.parse(j['deleted_at'] as String).toUtc(),")
+        for f, t, n, d in fields:
+            if d is not None and not t.endswith("?"):
+                dd = dart_default(t, d)
+                o.append("    %s: j['%s'] == null ? %s : %s," % (f, n, dd, from_json_expr(t, n)))
+            else:
+                o.append("    %s: %s," % (f, from_json_expr(t, n)))
+        o.append("  );")
+        o.append("  @override")
+        o.append("  Map<String, dynamic> toJson() => {")
+        o.append("    'id': id, if (userId.isNotEmpty) 'user_id': userId,")
+        o.append("    'created_at': createdAt.toUtc().toIso8601String(), 'updated_at': updatedAt.toUtc().toIso8601String(),")
+        o.append("    'deleted_at': deletedAt?.toUtc().toIso8601String(),")
+        for f, t, n, d in fields:
+            o.append("    '%s': %s," % (n, to_json_expr(t, f)))
+        o.append("  };")
+        o.append("  /// Patch with JSON keys (snake_case), e.g. item.copyWithJson({'status': 'done'}).")
+        o.append("  %s copyWithJson(Map<String, dynamic> patch) => %s.fromJson({...toJson(), ...patch});" % (C, C))
+        o.append("}")
+        o.append("")
+    return "\n".join(o)
+
+
+def gen_dart_registry():
+    o = ["// GENERATED from build/spec.py. DO NOT EDIT. Owner: Manager.",
+         "import 'entity.dart';"]
+    for tb in ORDER:
+        o.append("import 'models/%s.dart';" % tb) if False else None
+    o = ["// GENERATED from build/spec.py. DO NOT EDIT. Owner: Manager.",
+         "import 'entity.dart';", "import 'models/models.dart';", "",
+         "const kSyncTables = [%s];" % ", ".join("'%s'" % t for t in ORDER), "",
+         "/// table name -> fromJson. Used by the sync engine and repo bootstrap.",
+         "final Map<String, Entity Function(Map<String, dynamic>)> kEntityFactories = {"]
+    for tb in ORDER:
+        o.append("  '%s': %s.fromJson," % (tb, CLASS[tb]))
+    o.append("};")
+    return "\n".join(o) + "\n"
+
+
+def gen_entities_md():
+    o = ["# Entities — the single source of truth for names", "",
+         "> GENERATED. Every table also has: `id uuid`, `user_id uuid`, `created_at`, `updated_at`, `deleted_at` (soft delete).", "",
+         "Conventions: `day_of_week` is ISO (1=Mon … 7=Sun). Times of day are `'HH:MM'` strings (24h, in the user's timezone). `date` = `'YYYY-MM-DD'`. Prayer offsets are minutes (negative = before).", ""]
+    for tb in ORDER:
+        o.append("## `%s`  (TS: `%s`, Dart: `%s`)" % (tb, CLASS[tb], CLASS[tb]))
+        o.append("| column | type | default | Dart field |")
+        o.append("|---|---|---|---|")
+        for (n, t, d) in E[tb]:
+            o.append("| `%s` | %s | %s | `%s` |" % (n, t, d if d else ("—" if t.endswith("?") else "required"), camel(n)))
+        o.append("")
+    o.append("## Enums")
+    for n, vals in ENUMS.items():
+        o.append("- **%s** (TS `%s`, Dart `%s`): %s" % (n, pascal(n), pascal(n), ", ".join("`%s`" % v for v in vals)))
+    return "\n".join(o) + "\n"

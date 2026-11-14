@@ -1,0 +1,138 @@
+// GENERATED from build/spec.py. DO NOT EDIT. Owner: Manager.
+// Field names are EXACTLY the Postgres column names (snake_case). Timestamps are ISO strings, dates 'YYYY-MM-DD', times 'HH:MM'.
+import type { BlockKind, StartMode, EndMode, PrayerName, PlaceKind, EventStatus, GoalDomain, ActivityStatus, IdeaKind, IdeaStatus, IdeaSource, TripSource, SleepSource, ThemePref } from './enums';
+
+export interface BaseRow { id: string; user_id: string; created_at: string; updated_at: string; deleted_at: string | null; }
+export type NewRow<T extends BaseRow> = Partial<Pick<T, 'id'>> & Omit<T, keyof BaseRow>;
+
+export interface UserSettings extends BaseRow {
+  display_name: string | null;
+  locale: string;
+  timezone: string;
+  city: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  prayer_method: number;
+  theme: ThemePref;
+  week_start_day: number;
+  bedtime_after_isha_min: number;
+  safety_margin_pct: number;
+}
+
+export interface Place extends BaseRow {
+  name: string;
+  kind: PlaceKind;
+  latitude: number;
+  longitude: number;
+  radius_m: number;
+  note: string | null;
+}
+
+export interface Goal extends BaseRow {
+  title: string;
+  domain: GoalDomain;
+  weekly_target_min: number;
+  color: string | null;
+  active: boolean;
+}
+
+export interface Routine extends BaseRow {
+  title: string;
+  kind: BlockKind;
+  day_of_week: number;
+  sort_order: number;
+  start_mode: StartMode;
+  start_time: string | null;
+  start_prayer: PrayerName | null;
+  start_offset_min: number;
+  end_mode: EndMode;
+  end_time: string | null;
+  end_prayer: PrayerName | null;
+  end_offset_min: number;
+  duration_min: number | null;
+  place_id: string | null;
+  companion_goal_id: string | null;
+  color: string | null;
+  active: boolean;
+}
+
+export interface CalEvent extends BaseRow {
+  title: string;
+  kind: BlockKind;
+  starts_at: string;
+  ends_at: string;
+  status: EventStatus;
+  place_id: string | null;
+  routine_id: string | null;
+  notes: string | null;
+  is_exception: boolean;
+}
+
+export interface Trip extends BaseRow {
+  from_place_id: string | null;
+  to_place_id: string | null;
+  started_at: string;
+  ended_at: string | null;
+  duration_min: number | null;
+  distance_m: number | null;
+  source: TripSource;
+  notes: string | null;
+}
+
+export interface SleepLog extends BaseRow {
+  sleep_start: string;
+  sleep_end: string;
+  source: SleepSource;
+  quality: number | null;
+  notes: string | null;
+}
+
+export interface Activity extends BaseRow {
+  goal_id: string | null;
+  title: string;
+  domain: GoalDomain;
+  started_at: string;
+  duration_min: number;
+  status: ActivityStatus;
+  event_id: string | null;
+  notes: string | null;
+}
+
+export interface JournalEntry extends BaseRow {
+  entry_date: string;
+  body: string;
+  mood: number | null;
+  energy: number | null;
+  audio_path: string | null;
+}
+
+export interface Idea extends BaseRow {
+  title: string;
+  body: string | null;
+  kind: IdeaKind;
+  status: IdeaStatus;
+  priority: number;
+  tags: string[];
+  source: IdeaSource;
+  remind_at: string | null;
+  link_url: string | null;
+  meta: Record<string, unknown>;
+  pinned: boolean;
+}
+
+export interface PrayerDay extends BaseRow {
+  date: string;
+  latitude: number;
+  longitude: number;
+  method: number;
+  fajr: string;
+  sunrise: string;
+  dhuhr: string;
+  asr: string;
+  maghrib: string;
+  isha: string;
+}
+
+export type TableName = 'user_settings' | 'places' | 'goals' | 'routines' | 'events' | 'trips' | 'sleep_logs' | 'activities' | 'journal_entries' | 'ideas' | 'prayer_cache';
+export const TABLES: TableName[] = ['user_settings', 'places', 'goals', 'routines', 'events', 'trips', 'sleep_logs', 'activities', 'journal_entries', 'ideas', 'prayer_cache'];
+export interface TableMap { user_settings: UserSettings; places: Place; goals: Goal; routines: Routine; events: CalEvent; trips: Trip; sleep_logs: SleepLog; activities: Activity; journal_entries: JournalEntry; ideas: Idea; prayer_cache: PrayerDay; }

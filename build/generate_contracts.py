@@ -1,0 +1,16 @@
+# -*- coding: utf-8 -*-
+"""MANAGER ONLY. Regenerates every contract file from spec.py:  python build/generate_contracts.py"""
+import pathlib, sys
+sys.path.insert(0, str(pathlib.Path(__file__).parent))
+import spec
+root = pathlib.Path(__file__).resolve().parent.parent
+def w(p, s):
+    f = root / p; f.parent.mkdir(parents=True, exist_ok=True); f.write_text(s, encoding="utf-8"); print("wrote", p)
+w("contracts/schema.sql", spec.gen_sql())
+w("supabase/migrations/0001_init.sql", spec.gen_sql())
+w("contracts/entities.md", spec.gen_entities_md())
+w("web/src/shared/types/entities.ts", spec.gen_ts_entities())
+w("web/src/shared/types/enums.ts", spec.gen_ts_enums())
+w("mobile/lib/shared/enums.dart", spec.gen_dart_enums())
+w("mobile/lib/shared/models/models.dart", spec.gen_dart_models())
+w("mobile/lib/shared/registry.dart", spec.gen_dart_registry())

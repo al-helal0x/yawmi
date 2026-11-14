@@ -1,0 +1,14 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.dart_tool/
+build/outputs/
+.flutter-plugins*
+.env
+.env.*
+!.env.example
+mobile/android/
+mobile/ios/
+mobile/.metadata
+mobile/pubspec.lock
+.DS_Store
