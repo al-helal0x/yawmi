@@ -14,6 +14,11 @@
 2. `web/.../QuickCapture.tsx`: رفع الزر العائم فوق الشريط السفلي على الجوال (`bottom-20 md:bottom-6`).
 3. `mobile/lib/app/app.dart`: تطبيق `themeMode` من `user_settings.theme` (CONTRACT_REQUEST للعضو 4).
 
+## بعد المراجعة (تنفيذ ملاحظات المراجع)
+- حُذف `web/tsconfig.tsbuildinfo` وأُضيف `.gitignore`.
+- الحالة مثبّتة في Git: الوسم `merged-1-4` (المجلد `.git` داخل الحزمة).
+- حزمة العضو 5 مبنية من هذه الحالة مع `START_HERE.md` محدَّث (انظر `yawmi-member-5-mobile-b.zip`).
+
 ## تحقق مُنفَّذ فعلاً (الويب)
 - `npm run typecheck` نظيف · `npm test` 112/112 (بما فيها `free_gaps.json`) · `npm run build` ينجح (PWA).
 
