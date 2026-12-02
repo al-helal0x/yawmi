@@ -1,4 +1,4 @@
-# تقرير الدمج — الأعضاء 1–5 (2 ديسمبر 2026)
+# تقرير الدمج — الأعضاء 1–5 (2 ديسمبر 2026) — النسخة بعد التحقق على Flutter
 
 ## الحالة
 | العضو | الدور | الدمج | ملاحظات |
@@ -9,7 +9,7 @@
 | 4 | الهاتف أ | ✅ 49 ملفاً | لم يُشغَّل `flutter analyze` |
 | 5 | الهاتف ب | ✅ 54 ملفاً | **صُحّح `suggestForGap`** (انظر أدناه)؛ لم يُشغَّل `flutter analyze` |
 
-Git: `merged-1-4` (الأعضاء 1–4) ← `merged-1-5` (الكل). تصحيح المدير في commit منفصل للمراجعة.
+Git: `merged-1-4` (الأعضاء 1–4) ← `merged-1-5` (الكل) ← `verified-analyze` (بعد تشغيل `flutter analyze/test` الحقيقيين). تصحيحات المدير في commits منفصلة للمراجعة.
 
 ## تصحيحات المدير (إجمالاً)
 1. `tools/merge.py`: خطأ `lstrip("./")` يحذف نقطة `.github`.
@@ -20,7 +20,9 @@ Git: `merged-1-4` (الأعضاء 1–4) ← `merged-1-5` (الكل). تصحيح
    - نص السبب: كان دائماً «هدف «العنوان»»؛ العقد والويب: «هدف القراءة» للمجالات المعروفة، والعنوان لـ `other` فقط.
    - التعادل الكامل: بلا ترتيب ثانوي (غير ثابت)؛ أُضيف الترتيب بـ `id` كالويب.
    واختبارا الهاتف نفسه كانا يثبّتان السلوك الخاطئ فعُدّلا.
-5. أُضيفت `tools/crosscheck/`: اختبار تفاضلي (400 حالة) بين TS وDart.
+5. **`pubspec.yaml`** (بعد أول `flutter pub get` حقيقي، Flutter 3.35.4): `intl ^0.19.0 → ^0.20.2` (تثبّته flutter_localizations)، و`health ^10.2.0 → ^13.3.1` (10–11 تتطلبان intl < 0.20). لم يكسر رفع health كود النوم.
+6. **أخطاء المحلل** (7 أخطاء): `places_page.dart` (العضو 5): `pending.lng → pending.lon`؛ `settings_providers.dart` (العضو 4): مفاتيح `double` في خريطة ثابتة ← مفاتيح دقائق `int` (النتيجة نفسها).
+7. أُضيفت `tools/crosscheck/`: اختبار تفاضلي (400 حالة) بين TS وDart.
 
 ## تحقق مُنفَّذ فعلاً
 - **الويب**: typecheck نظيف · 112/112 اختباراً · build ينجح.
@@ -28,9 +30,16 @@ Git: `merged-1-4` (الأعضاء 1–4) ← `merged-1-5` (الكل). تصحيح
 - **تطابق suggestForGap ويب ↔ هاتف**: 400 حالة، **0 اختلاف** في `Asia/Riyadh` و`America/New_York`. (النسخة الأصلية للعضو 5: 276/400 اختلاف.)
 - **فحص ساكن للهاتف**: كل الاستيرادات تُحل؛ كل الحزم موجودة في `pubspec.yaml`؛ استدعاء Supabase عند العضو 5 في `journal_audio.dart` فقط؛ كل `init*` الأربع داخل try/catch.
 
-## لم يُتحقق منه (يتطلب Flutter/Docker)
-- `flutter analyze` و`flutter test` الحقيقيان — خصوصاً الواجهات، وافتراضات العضو 5 على واجهات الحزم (`health` 10، `receive_sharing_intent` 1.8، `speech_to_text` 7، `fl_chart` 0.69، `flutter_map` 7) واختبار `quick_capture_test.dart`.
-- الخلفية على Supabase حقيقي: `db reset`، اختبارات RLS/sync/constraints، دوال Deno، CI.
+## تحقق على Flutter حقيقي (Windows، Flutter 3.35.4 / Dart 3.9.2)
+- `flutter pub get` ينجح (146 اعتمادية).
+- `flutter analyze`: **0 أخطاء**، 29 تنبيهاً غير مانع (24 `annotate_overrides` في `models.dart` المولَّد، `anonKey` و`localeId` deprecated، استيرادان غير مستعملين).
+- `flutter test`: **117/117 ناجحاً** (يشمل `quick_capture_test.dart` واختبار `free_gaps.json` على محرك الهاتف).
+
+## لم يُتحقق منه بعد (يتطلب جهازاً/Docker)
+- تشغيل التطبيق نفسه (`flutter run`): لا Android متاح بعد؛ المتاح Windows/Chrome/Edge (يحتاج `flutter create --platforms web|windows .` محلياً، ولا يُسلَّم).
+- أذونات المنصات (`mobile/PLATFORM_SETUP.md`) لم تُضف بعد إلى android/ios.
+- iOS لا يُبنى من Windows.
+- الخلفية على Supabase حقيقي (Docker Desktop لا يشغّل المحرك على جهاز التطوير حتى الآن): `db reset`، اختبارات RLS/sync/constraints، دوال Deno، CI.
 - التكامل الحي: مزامنة ويب↔هاتف، وضع الطيران، الجيوفنس والنوم على جهاز حقيقي.
 
 ## قرارات معلّقة / متابعة
