@@ -11,15 +11,28 @@ const double _kPreferredBoost = 1.5;
 const Set<GoalDomain> _shortGapDomains = {GoalDomain.quran, GoalDomain.reading};
 const Set<GoalDomain> _longGapDomains = {GoalDomain.course, GoalDomain.study, GoalDomain.skill};
 
-/// Rounds to the nearest 5 minutes, never exceeding [cap] (so a 17-min gap never yields 20).
-int _roundTo5(int minutes, int cap) {
-  var r = ((minutes / 5).round()) * 5;
-  if (r > cap) r -= 5;
+/// Nearest 5 minutes (half rounds up), minimum 5 — identical to the web twin (`Math.round(x/5)*5`).
+/// The result may exceed the gap by up to 2 minutes (gap 18 -> 20), exactly as contracts/algorithms.md §3 states.
+int _roundTo5(int minutes) {
+  final r = ((minutes / 5).round()) * 5;
   return r < 5 ? 5 : r;
 }
 
-String _reasonAr(Goal g, int remaining) =>
-    'متبقي لك $remaining دقيقة من هدف «${g.title}» هذا الأسبوع';
+/// Domain name with the Arabic definite article, for the sentence «هدف القراءة».
+const Map<GoalDomain, String> _domainWithArticle = {
+  GoalDomain.reading: 'القراءة',
+  GoalDomain.skill: 'المهارة',
+  GoalDomain.quran: 'القرآن',
+  GoalDomain.study: 'الدراسة',
+  GoalDomain.course: 'الكورس',
+  GoalDomain.other: '',
+};
+
+String _reasonAr(Goal g, int remaining) {
+  final art = _domainWithArticle[g.domain] ?? '';
+  final what = art.isNotEmpty ? 'هدف $art' : 'هدف «${g.title}»';
+  return 'متبقي لك $remaining دقيقة من $what هذا الأسبوع';
+}
 
 class _Scored {
   _Scored(this.goal, this.remaining, this.score, this.lastActivity);
@@ -68,11 +81,15 @@ List<Suggestion> suggestForGap({
   scored.sort((a, b) {
     final c = b.score.compareTo(a.score);
     if (c != 0) return c;
-    // tie: the goal with the oldest (or no) activity first
-    if (a.lastActivity == null && b.lastActivity == null) return 0;
-    if (a.lastActivity == null) return -1;
-    if (b.lastActivity == null) return 1;
-    return a.lastActivity!.compareTo(b.lastActivity!);
+    // tie: the goal with the oldest (or no) activity first, then by id (same as the web twin)
+    final la = a.lastActivity, lb = b.lastActivity;
+    if (la == null && lb != null) return -1;
+    if (la != null && lb == null) return 1;
+    if (la != null && lb != null) {
+      final t = la.compareTo(lb);
+      if (t != 0) return t;
+    }
+    return a.goal.id.compareTo(b.goal.id);
   });
 
   return scored.take(_kMaxResults).map((s) {
@@ -81,7 +98,7 @@ List<Suggestion> suggestForGap({
       goalId: s.goal.id,
       title: s.goal.title,
       domain: s.goal.domain,
-      minutes: _roundTo5(raw, gapMin),
+      minutes: _roundTo5(raw),
       reason: _reasonAr(s.goal, s.remaining),
     );
   }).toList();
