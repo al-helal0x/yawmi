@@ -1,42 +1,42 @@
-# تقرير الدمج — 14 نوفمبر 2026 (دمج جزئي: الأعضاء 1–4)
+# تقرير الدمج — الأعضاء 1–5 (2 ديسمبر 2026)
 
 ## الحالة
 | العضو | الدور | الدمج | ملاحظات |
 |---|---|---|---|
-| 1 | الخلفية | ✅ 30 ملفاً | لم يُشغَّل على Supabase حقيقي (انظر أدناه) |
+| 1 | الخلفية | ✅ 30 ملفاً | لم يُشغَّل على Supabase حقيقي بعد |
 | 2 | الويب أ | ✅ 51 ملفاً | |
 | 3 | الويب ب | ✅ 51 ملفاً | |
 | 4 | الهاتف أ | ✅ 49 ملفاً | لم يُشغَّل `flutter analyze` |
-| 5 | الهاتف ب | ⛔ **لم يُستلم** | stubs المدير باقية مكانه |
+| 5 | الهاتف ب | ✅ 54 ملفاً | **صُحّح `suggestForGap`** (انظر أدناه)؛ لم يُشغَّل `flutter analyze` |
 
-## إصلاحات المدير
-1. `tools/merge.py`: `lstrip("./")` كان يحذف النقطة من `.github` فيرفض workflows العضو 1 خطأً. صُحّح.
-2. `web/.../QuickCapture.tsx`: رفع الزر العائم فوق الشريط السفلي على الجوال (`bottom-20 md:bottom-6`).
-3. `mobile/lib/app/app.dart`: تطبيق `themeMode` من `user_settings.theme` (CONTRACT_REQUEST للعضو 4).
+Git: `merged-1-4` (الأعضاء 1–4) ← `merged-1-5` (الكل). تصحيح المدير في commit منفصل للمراجعة.
 
-## بعد المراجعة (تنفيذ ملاحظات المراجع)
-- حُذف `web/tsconfig.tsbuildinfo` وأُضيف `.gitignore`.
-- الحالة مثبّتة في Git: الوسم `merged-1-4` (المجلد `.git` داخل الحزمة).
-- حزمة العضو 5 مبنية من هذه الحالة مع `START_HERE.md` محدَّث (انظر `yawmi-member-5-mobile-b.zip`).
+## تصحيحات المدير (إجمالاً)
+1. `tools/merge.py`: خطأ `lstrip("./")` يحذف نقطة `.github`.
+2. `QuickCapture.tsx`: رفع الزر العائم فوق الشريط السفلي على الجوال.
+3. `app.dart`: تطبيق `themeMode` (طلب العضو 4).
+4. **`suggest_for_gap.dart` + `suggest_test.dart` (العضو 5)** — خالف نسخة الويب والعقد في ثلاثة أمور:
+   - التقريب: كان «لا يتجاوز الفراغ» (18→15)؛ العقد والويب: `round(x/5)*5` (18→20).
+   - نص السبب: كان دائماً «هدف «العنوان»»؛ العقد والويب: «هدف القراءة» للمجالات المعروفة، والعنوان لـ `other` فقط.
+   - التعادل الكامل: بلا ترتيب ثانوي (غير ثابت)؛ أُضيف الترتيب بـ `id` كالويب.
+   واختبارا الهاتف نفسه كانا يثبّتان السلوك الخاطئ فعُدّلا.
+5. أُضيفت `tools/crosscheck/`: اختبار تفاضلي (400 حالة) بين TS وDart.
 
-## تحقق مُنفَّذ فعلاً (الويب)
-- `npm run typecheck` نظيف · `npm test` 112/112 (بما فيها `free_gaps.json`) · `npm run build` ينجح (PWA).
+## تحقق مُنفَّذ فعلاً
+- **الويب**: typecheck نظيف · 112/112 اختباراً · build ينجح.
+- **منطق Dart النقي** (Dart SDK 3.14.2، مع بدائل محلية لـ flutter_test/uuid): **116 اختباراً ناجحاً** — suggest 18، goal_progress 4، idea_text 12، geofence 8، trips 7، sleep 12، المحرك 18 (يشمل `free_gaps.json`)، المزامنة 15، الصلاة/الإشعارات 17، التوجيه/الإعدادات 5.
+- **تطابق suggestForGap ويب ↔ هاتف**: 400 حالة، **0 اختلاف** في `Asia/Riyadh` و`America/New_York`. (النسخة الأصلية للعضو 5: 276/400 اختلاف.)
+- **فحص ساكن للهاتف**: كل الاستيرادات تُحل؛ كل الحزم موجودة في `pubspec.yaml`؛ استدعاء Supabase عند العضو 5 في `journal_audio.dart` فقط؛ كل `init*` الأربع داخل try/catch.
 
-## لم يُتحقق منه (بيئة بلا Flutter/Deno/Postgres/Docker)
-- الخلفية: `supabase db reset`، اختبارات RLS/sync/constraints، دوال Deno، CI.
-- الهاتف: `flutter analyze/test`، المزامنة على جهاز، الإشعارات.
-- التكامل الحي (ويب ↔ هاتف ↔ Supabase).
+## لم يُتحقق منه (يتطلب Flutter/Docker)
+- `flutter analyze` و`flutter test` الحقيقيان — خصوصاً الواجهات، وافتراضات العضو 5 على واجهات الحزم (`health` 10، `receive_sharing_intent` 1.8، `speech_to_text` 7، `fl_chart` 0.69، `flutter_map` 7) واختبار `quick_capture_test.dart`.
+- الخلفية على Supabase حقيقي: `db reset`، اختبارات RLS/sync/constraints، دوال Deno، CI.
+- التكامل الحي: مزامنة ويب↔هاتف، وضع الطيران، الجيوفنس والنوم على جهاز حقيقي.
 
-## فحوص تقاطع أُجريت ساكناً — سليمة
-- كل مسارات `routes.md` للويب مربوطة؛ `suggestForGap` (M3) مستدعاة من `TodayPage` (M2).
-- `prayer-times` (M1) تعيد صف `prayer_cache` كما يتوقعه الويب والهاتف.
-- `user_settings`: الويب والهاتف يعيدان استخدام `id` الصف الموجود (يتوافق مع مشغّل M1).
-- الجداول الـ11 ضمن `supabase_realtime` في 0001.
+## قرارات معلّقة / متابعة
+1. **workmanager للجيوفنس والنوم** (CONTRACT_REQUEST العضو 5): الـ dispatcher الوحيد عند العضو 4. لم أعدّله لأنه لا يمكن اختباره هنا وقد يكسر مزامنة الخلفية العاملة. الأثر: الجيوفنس ومزامنة النوم يعملان عند فتح التطبيق فقط. الإضافة المقترحة جاهزة في `docs/deliveries/member-5/CONTRACT_REQUEST.md` لتُضاف بعد نجاح `analyze` وتجربة على جهاز.
+2. **قرار منتجي**: العقد يسمح بأن تتجاوز مدة الاقتراح الفراغ بدقيقتين (فراغ 18 → 20). التزمنا بالعقد حرفياً للتطابق. إن رُئي غير مرغوب، يُغيَّر في النسختين معاً ثم يُعاد تشغيل `tools/crosscheck`.
+3. ملاحظات العضو 1: `major_version = 17` في `config.toml` (اخفضه إلى 15 إن رفضه الـ CLI)، و`PLATFORM_SETUP.md` للأذونات (الموقع/الخلفية، الميكروفون، التعرف على الكلام، Health Connect/HealthKit، intent `ACTION_SEND`).
+4. لا اختبارات في `test/journal/` (غير مملوك في `OWNERSHIP.json`) — ثغرة صغيرة يمكن أن يسدها المدير لاحقاً.
 
-## المتبقي (بالترتيب)
-1. استلام `yawmi-member-5-delivery.zip` ثم `merge.py` له.
-2. على جهاز فيه Docker: `supabase start && supabase db reset` + اختبارات SQL + `deno test`.
-3. على جهاز فيه Flutter: `flutter create ...` ثم `analyze/test` ثم أذونات `PLATFORM_SETUP.md`.
-4. تطابق `suggestForGap` بين `suggest.ts` و`suggest_for_gap.dart` (قرارات M3 الحدّية في DELIVERY_NOTES الخاص به: التعادل بأقدم نشاط، التقريب `round(x/5)*5`).
-5. نقاط تفاوت M2/M4 المتفقة أصلاً: `after_previous`، حدث `skipped`، نافذة اليوم الاحتياطية — راجع `free_gaps.json` على الجهتين.
-6. `major_version = 17` في `supabase/config.toml` — اخفضه إلى 15 إن رفضه الـ CLI.
+## الخطوة التالية: INTEGRATION_CHECKLIST.md §1→§4 بالترتيب
