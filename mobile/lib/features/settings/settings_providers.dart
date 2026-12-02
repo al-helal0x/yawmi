@@ -32,9 +32,10 @@ Future<UserSettings> saveSettings(Map<String, dynamic> patch) async {
 
 /// Device-offset based guess of the IANA zone (only a convenient default for onboarding).
 String guessTimezone([Duration? offset]) {
-  final h = (offset ?? DateTime.now().timeZoneOffset).inMinutes / 60.0;
-  const byHour = {0.0: 'UTC', 1.0: 'Europe/Paris', 2.0: 'Africa/Cairo', 3.0: 'Asia/Riyadh', 4.0: 'Asia/Dubai', -5.0: 'America/New_York'};
-  final z = byHour[h];
+  final minutes = (offset ?? DateTime.now().timeZoneOffset).inMinutes;
+  // Keys are int minutes: double keys are not allowed in const maps.
+  const byMinutes = {0: 'UTC', 60: 'Europe/Paris', 120: 'Africa/Cairo', 180: 'Asia/Riyadh', 240: 'Asia/Dubai', -300: 'America/New_York'};
+  final z = byMinutes[minutes];
   return z != null && SettingsStrings.timezones.contains(z) ? z : 'UTC';
 }
 

@@ -65,7 +65,7 @@ class _PlacesPageState extends ConsumerState<PlacesPage> {
                   actions: [
                     TextButton(
                       onPressed: () async {
-                        await showPlaceForm(context, lat: pending.lat, lng: pending.lng);
+                        await showPlaceForm(context, lat: pending.lat, lng: pending.lon);
                         ref.invalidate(pendingUnknownPlaceProvider);
                       },
                       child: const Text(PlacesStrings.unknownAction),
