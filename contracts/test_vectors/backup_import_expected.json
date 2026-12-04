@@ -1,0 +1,61 @@
+{
+  "local_state": {
+    "ideas": [
+      {
+        "id": "00000000-0000-4000-8000-0000000000a2",
+        "title": "فكرة معدّلة",
+        "updated_at": "2026-11-15T09:00:00Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-0000000000a3",
+        "title": "فكرة محلية أحدث",
+        "updated_at": "2026-11-30T09:00:00Z"
+      }
+    ]
+  },
+  "expected": {
+    "mode": "merge",
+    "include_settings": false,
+    "preview": {
+      "ideas": {
+        "new": 1,
+        "updated": 1,
+        "skipped": 1,
+        "invalid": 1
+      },
+      "places": {
+        "new": 1,
+        "updated": 0,
+        "skipped": 0,
+        "invalid": 0
+      },
+      "routines": {
+        "new": 1,
+        "updated": 0,
+        "skipped": 0,
+        "invalid": 0
+      },
+      "prayer_cache": {
+        "new": 0,
+        "updated": 0,
+        "skipped": 1,
+        "invalid": 0
+      },
+      "user_settings": {
+        "new": 0,
+        "updated": 0,
+        "skipped": 1,
+        "invalid": 0
+      }
+    },
+    "warnings": [
+      "unknown_table:mystery_table",
+      "fk_nulled:routines.place_id:1"
+    ],
+    "stripped_columns": [
+      "user_id",
+      "search"
+    ],
+    "notes": "Row a4 is invalid (title missing). Row a3: local copy is newer -> skipped. Routine c1 references a missing place -> place_id set to null (warning). prayer_cache is never imported. user_settings only when include_settings=true."
+  }
+}

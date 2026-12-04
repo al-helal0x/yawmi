@@ -1,0 +1,101 @@
+{
+  "format": "yawmi-backup",
+  "version": 2,
+  "exported_at": "2026-12-02T10:00:00Z",
+  "tables": {
+    "ideas": [
+      {
+        "id": "00000000-0000-4000-8000-0000000000a1",
+        "title": "فكرة جديدة",
+        "kind": "book",
+        "status": "inbox",
+        "updated_at": "2026-12-01T08:00:00Z",
+        "created_at": "2026-12-01T08:00:00Z",
+        "deleted_at": null,
+        "user_id": "OLD-USER",
+        "search": "x"
+      },
+      {
+        "id": "00000000-0000-4000-8000-0000000000a2",
+        "title": "فكرة معدّلة (أحدث)",
+        "kind": "plan",
+        "status": "active",
+        "updated_at": "2026-12-01T09:00:00Z",
+        "created_at": "2026-11-01T08:00:00Z",
+        "deleted_at": null
+      },
+      {
+        "id": "00000000-0000-4000-8000-0000000000a3",
+        "title": "فكرة قديمة (أقدم من المحلية)",
+        "kind": "other",
+        "status": "inbox",
+        "updated_at": "2026-10-01T09:00:00Z",
+        "created_at": "2026-10-01T08:00:00Z",
+        "deleted_at": null
+      },
+      {
+        "id": "00000000-0000-4000-8000-0000000000a4",
+        "kind": "other",
+        "status": "inbox",
+        "updated_at": "2026-12-01T09:00:00Z",
+        "created_at": "2026-10-01T08:00:00Z"
+      }
+    ],
+    "places": [
+      {
+        "id": "00000000-0000-4000-8000-0000000000b1",
+        "name": "البيت",
+        "kind": "home",
+        "latitude": 33.5,
+        "longitude": 36.3,
+        "radius_m": 150,
+        "updated_at": "2026-11-20T08:00:00Z",
+        "created_at": "2026-11-20T08:00:00Z",
+        "deleted_at": null
+      }
+    ],
+    "routines": [
+      {
+        "id": "00000000-0000-4000-8000-0000000000c1",
+        "title": "دوام",
+        "kind": "university",
+        "day_of_week": 7,
+        "place_id": "00000000-0000-4000-8000-0000000000ff",
+        "updated_at": "2026-11-20T08:00:00Z",
+        "created_at": "2026-11-20T08:00:00Z",
+        "deleted_at": null
+      }
+    ],
+    "prayer_cache": [
+      {
+        "id": "00000000-0000-4000-8000-0000000000d1",
+        "date": "2026-12-01",
+        "latitude": 33.5,
+        "longitude": 36.3,
+        "method": 3,
+        "fajr": "05:30",
+        "sunrise": "07:00",
+        "dhuhr": "11:40",
+        "asr": "14:20",
+        "maghrib": "16:45",
+        "isha": "18:10",
+        "updated_at": "2026-12-01T00:00:00Z",
+        "created_at": "2026-12-01T00:00:00Z"
+      }
+    ],
+    "user_settings": [
+      {
+        "id": "00000000-0000-4000-8000-0000000000e1",
+        "locale": "ar",
+        "timezone": "Asia/Damascus",
+        "updated_at": "2026-12-01T00:00:00Z",
+        "created_at": "2026-11-01T00:00:00Z"
+      }
+    ],
+    "mystery_table": [
+      {
+        "id": "x"
+      }
+    ]
+  }
+}

@@ -28,7 +28,7 @@
 `invested_min`: مجموع `activities.duration_min` ذات `status = done`.
 
 ## `GET /functions/v1/export-data`
-يعيد JSON: `{ "exported_at": "...", "tables": { "<table>": [rows...] } }` لكل الجداول الـ11 (بما فيها المحذوفة ناعماً).
+يعيد ملف النسخ الاحتياطي حسب `contracts/backup_format.md`: `{ "format": "yawmi-backup", "version": 2, "exported_at": "...", "tables": { "<table>": [rows...] } }` لكل الجداول الـ11 (بما فيها المحذوفة ناعماً). الإضافة في المرحلة 2: الحقلان `format` و`version`.
 
 ## RPC `search_ideas(q text) returns setof ideas`
 بحث نصي على عمود `search` (tsvector، `plainto_tsquery('simple', q)`)، مرتّب بـ `ts_rank` ثم `updated_at`، مع `deleted_at is null` و RLS.

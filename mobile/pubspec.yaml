@@ -34,6 +34,8 @@ dependencies:
   record: ^5.1.2
   receive_sharing_intent: ^1.8.0
   fl_chart: ^0.69.0
+  file_picker: ^8.1.2   # phase 2: pick a backup file to import
+  share_plus: ^10.0.2   # phase 2: share/export a backup file
 
 dev_dependencies:
   flutter_test:

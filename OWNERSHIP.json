@@ -44,11 +44,14 @@
       "mobile/test/goals/",
       "mobile/test/places/",
       "mobile/test/trips/",
-      "mobile/test/sleep/"
+      "mobile/test/sleep/",
+      "mobile/lib/features/stats/",
+      "mobile/test/stats/"
     ]
   },
   "readonly": [
-    "supabase/migrations/0001_init.sql"
+    "supabase/migrations/0001_init.sql",
+    "supabase/migrations/0007_phase2_columns.sql"
   ],
   "note": "Everything not listed belongs to the Manager (member 0)."
 }

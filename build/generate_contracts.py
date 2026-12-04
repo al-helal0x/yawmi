@@ -6,8 +6,9 @@ import spec
 root = pathlib.Path(__file__).resolve().parent.parent
 def w(p, s):
     f = root / p; f.parent.mkdir(parents=True, exist_ok=True); f.write_text(s, encoding="utf-8"); print("wrote", p)
-w("contracts/schema.sql", spec.gen_sql())
-w("supabase/migrations/0001_init.sql", spec.gen_sql())
+w("contracts/schema.sql", spec.gen_sql())                       # full reference
+w("supabase/migrations/0001_init.sql", spec.gen_sql(base=True))  # phase 1, never changes
+w("supabase/migrations/0007_phase2_columns.sql", spec.gen_migration_p2())
 w("contracts/entities.md", spec.gen_entities_md())
 w("web/src/shared/types/entities.ts", spec.gen_ts_entities())
 w("web/src/shared/types/enums.ts", spec.gen_ts_enums())

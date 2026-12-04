@@ -13,6 +13,7 @@ import '../features/journal/journal_routes.dart';
 import '../features/places/places_routes.dart';
 import '../features/trips/trips_routes.dart';
 import '../features/sleep/sleep_routes.dart';
+import '../features/stats/stats_routes.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
@@ -30,6 +31,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ...placesRoutes,
           ...tripsRoutes,
           ...sleepRoutes,
+          ...statsRoutes,
           ...settingsRoutes,
         ],
       ),

@@ -1,4 +1,4 @@
--- GENERATED from build/spec.py. DO NOT EDIT. Owner: Manager. (Member 1 adds 0002+ migrations.)
+-- GENERATED from build/spec.py. DO NOT EDIT. Owner: Manager. (REFERENCE: full schema = 0001 + 0007; apply migrations, not this file)
 create extension if not exists pgcrypto;
 
 create type block_kind as enum ('university', 'course', 'commute', 'prayer', 'sleep', 'free', 'work', 'other');
@@ -36,6 +36,10 @@ create table user_settings (
   week_start_day integer not null default 6,
   bedtime_after_isha_min integer not null default 90,
   safety_margin_pct integer not null default 10,
+  target_bedtime text,
+  bedtime_tolerance_min integer not null default 30,
+  target_wake_time text,
+  wake_tolerance_min integer not null default 30,
   unique (user_id)
 );
 create index user_settings_user_updated_idx on user_settings (user_id, updated_at);
@@ -133,7 +137,9 @@ create table events (
   place_id uuid references places(id) on delete set null,
   routine_id uuid references routines(id) on delete set null,
   notes text,
-  is_exception boolean not null default false
+  is_exception boolean not null default false,
+  anchor_prayer prayer_name,
+  anchor_offset_min integer not null default 0
 );
 create index events_user_updated_idx on events (user_id, updated_at);
 create trigger events_set_updated before update on events for each row execute function set_updated_at();
@@ -245,7 +251,10 @@ create table ideas (
   remind_at timestamptz,
   link_url text,
   meta jsonb not null default '{}',
-  pinned boolean not null default false
+  pinned boolean not null default false,
+  remind_prayer prayer_name,
+  remind_offset_min integer not null default 0,
+  remind_date date
 );
 create index ideas_user_updated_idx on ideas (user_id, updated_at);
 create trigger ideas_set_updated before update on ideas for each row execute function set_updated_at();

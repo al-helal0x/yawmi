@@ -1,0 +1,123 @@
+{
+  "cases": [
+    {
+      "description": "Sleep adherence. Night attribution: sleep_start hour >= 12 -> that date, else previous date. Naps (< 180 min) ignored; longest log per night wins. Times are local naive datetimes.",
+      "settings": {
+        "target_bedtime": "23:00",
+        "bedtime_tolerance_min": 30,
+        "target_wake_time": "05:30",
+        "wake_tolerance_min": 30
+      },
+      "logs": [
+        {
+          "sleep_start": "2026-11-09T23:10",
+          "sleep_end": "2026-11-10T05:20"
+        },
+        {
+          "sleep_start": "2026-11-10T23:45",
+          "sleep_end": "2026-11-11T05:40"
+        },
+        {
+          "sleep_start": "2026-11-12T00:20",
+          "sleep_end": "2026-11-12T06:10"
+        },
+        {
+          "sleep_start": "2026-11-12T22:40",
+          "sleep_end": "2026-11-13T04:10"
+        },
+        {
+          "sleep_start": "2026-11-13T15:00",
+          "sleep_end": "2026-11-13T16:00"
+        },
+        {
+          "sleep_start": "2026-11-13T23:00",
+          "sleep_end": "2026-11-13T23:50"
+        }
+      ],
+      "expected": {
+        "nights": [
+          {
+            "night_date": "2026-11-09",
+            "duration_min": 370,
+            "bedtime_dev_min": 10,
+            "bedtime_met": true,
+            "wake_dev_min": -10,
+            "wake_met": true
+          },
+          {
+            "night_date": "2026-11-10",
+            "duration_min": 355,
+            "bedtime_dev_min": 45,
+            "bedtime_met": false,
+            "wake_dev_min": 10,
+            "wake_met": true
+          },
+          {
+            "night_date": "2026-11-11",
+            "duration_min": 350,
+            "bedtime_dev_min": 80,
+            "bedtime_met": false,
+            "wake_dev_min": 40,
+            "wake_met": false
+          },
+          {
+            "night_date": "2026-11-12",
+            "duration_min": 330,
+            "bedtime_dev_min": -20,
+            "bedtime_met": true,
+            "wake_dev_min": -80,
+            "wake_met": false
+          }
+        ],
+        "tracked_nights": 4,
+        "bedtime_met_nights": 2,
+        "bedtime_rate_pct": 50,
+        "avg_bedtime_dev_min": 29,
+        "bedtime_streak": 1,
+        "wake_met_nights": 2
+      }
+    },
+    {
+      "description": "Bedtime after midnight (target 00:30 -> next calendar day) and two logs in one night (longest wins).",
+      "settings": {
+        "target_bedtime": "00:30",
+        "bedtime_tolerance_min": 20
+      },
+      "logs": [
+        {
+          "sleep_start": "2026-11-14T00:50",
+          "sleep_end": "2026-11-14T07:00"
+        },
+        {
+          "sleep_start": "2026-11-14T03:00",
+          "sleep_end": "2026-11-14T03:40"
+        },
+        {
+          "sleep_start": "2026-11-15T01:30",
+          "sleep_end": "2026-11-15T08:00"
+        }
+      ],
+      "expected": {
+        "nights": [
+          {
+            "night_date": "2026-11-13",
+            "duration_min": 370,
+            "bedtime_dev_min": 20,
+            "bedtime_met": true
+          },
+          {
+            "night_date": "2026-11-14",
+            "duration_min": 390,
+            "bedtime_dev_min": 60,
+            "bedtime_met": false
+          }
+        ],
+        "tracked_nights": 2,
+        "bedtime_met_nights": 1,
+        "bedtime_rate_pct": 50,
+        "avg_bedtime_dev_min": 40,
+        "bedtime_streak": 0
+      }
+    }
+  ]
+}

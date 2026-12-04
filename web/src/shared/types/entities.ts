@@ -17,6 +17,10 @@ export interface UserSettings extends BaseRow {
   week_start_day: number;
   bedtime_after_isha_min: number;
   safety_margin_pct: number;
+  target_bedtime?: string | null;
+  bedtime_tolerance_min?: number;
+  target_wake_time?: string | null;
+  wake_tolerance_min?: number;
 }
 
 export interface Place extends BaseRow {
@@ -66,6 +70,8 @@ export interface CalEvent extends BaseRow {
   routine_id: string | null;
   notes: string | null;
   is_exception: boolean;
+  anchor_prayer?: PrayerName | null;
+  anchor_offset_min?: number;
 }
 
 export interface Trip extends BaseRow {
@@ -118,6 +124,9 @@ export interface Idea extends BaseRow {
   link_url: string | null;
   meta: Record<string, unknown>;
   pinned: boolean;
+  remind_prayer?: PrayerName | null;
+  remind_offset_min?: number;
+  remind_date?: string | null;
 }
 
 export interface PrayerDay extends BaseRow {

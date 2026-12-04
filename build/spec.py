@@ -97,6 +97,23 @@ E = {
     ],
 }
 
+E_BASE = {k: list(v) for k, v in E.items()}   # phase 1 (already deployed: migration 0001)
+# Phase 2 additions: ALL nullable or defaulted, so existing code and existing rows keep working.
+P2 = {
+    "user_settings": [
+        ("target_bedtime", "text?", None), ("bedtime_tolerance_min", "int", "30"),
+        ("target_wake_time", "text?", None), ("wake_tolerance_min", "int", "30"),
+    ],
+    "events": [
+        ("anchor_prayer", "enum:prayer_name?", None), ("anchor_offset_min", "int", "0"),
+    ],
+    "ideas": [
+        ("remind_prayer", "enum:prayer_name?", None), ("remind_offset_min", "int", "0"), ("remind_date", "date?", None),
+    ],
+}
+for _t, _f in P2.items():
+    E[_t] = E[_t] + _f
+
 COMMON = [("id", "uuid"), ("user_id", "uuid"), ("created_at", "timestamptz"),
           ("updated_at", "timestamptz"), ("deleted_at", "timestamptz?")]
 
@@ -139,8 +156,9 @@ def sql_type(t):
             "timestamptz": "timestamptz", "date": "date", "jsonb": "jsonb", "text[]": "text[]"}[t]
 
 
-def gen_sql():
-    o = ["-- GENERATED from build/spec.py. DO NOT EDIT. Owner: Manager. (Member 1 adds 0002+ migrations.)",
+def gen_sql(base=False):
+    E_ = E_BASE if base else E
+    o = ["-- GENERATED from build/spec.py. DO NOT EDIT. Owner: Manager. %s" % ("(Member 1 adds 0002+ migrations.)" if base else "(REFERENCE: full schema = 0001 + 0007; apply migrations, not this file)"),
          "create extension if not exists pgcrypto;", ""]
     for n, vals in ENUMS.items():
         o.append("create type %s as enum (%s);" % (n, ", ".join("'%s'" % v for v in vals)))
@@ -152,7 +170,7 @@ def gen_sql():
                 "  created_at timestamptz not null default now()",
                 "  updated_at timestamptz not null default now()",
                 "  deleted_at timestamptz"]
-        for (n, t, d) in E[tb]:
+        for (n, t, d) in E_[tb]:
             bt, nl = split_type(t)
             line = "  %s %s" % (n, sql_type(bt))
             if not nl:
@@ -210,8 +228,12 @@ def gen_ts_entities():
          "export type NewRow<T extends BaseRow> = Partial<Pick<T, 'id'>> & Omit<T, keyof BaseRow>;", ""]
     for tb in ORDER:
         o.append("export interface %s extends BaseRow {" % CLASS[tb])
+        p2names = {n for (n, _t, _d) in P2.get(tb, [])}
         for (n, t, d) in E[tb]:
-            o.append("  %s: %s;" % (n, ts_type(t)))
+            if n in p2names:  # phase 2: optional in TS so existing code/fixtures keep compiling; undefined = default
+                o.append("  %s?: %s;" % (n, ts_type(t)))
+            else:
+                o.append("  %s: %s;" % (n, ts_type(t)))
         o.append("}")
         o.append("")
     o.append("export type TableName = %s;" % " | ".join("'%s'" % t for t in ORDER))
@@ -380,3 +402,32 @@ def gen_entities_md():
     for n, vals in ENUMS.items():
         o.append("- **%s** (TS `%s`, Dart `%s`): %s" % (n, pascal(n), pascal(n), ", ".join("`%s`" % v for v in vals)))
     return "\n".join(o) + "\n"
+
+
+def gen_migration_p2():
+    o = ["-- GENERATED from build/spec.py (phase 2). DO NOT EDIT. Owner: Manager.",
+         "-- Additive only: every column is nullable or has a default. Safe to re-run.", ""]
+    for tb, fs in P2.items():
+        for (n, t, d) in fs:
+            bt, nl = split_type(t)
+            line = "alter table %s add column if not exists %s %s" % (tb, n, sql_type(bt))
+            if not nl:
+                line += " not null"
+            if d is not None:
+                line += " default %s" % d
+            o.append(line + ";")
+        o.append("")
+    o += [
+        "-- value checks",
+        "alter table user_settings drop constraint if exists user_settings_p2_check;",
+        "alter table user_settings add constraint user_settings_p2_check check (",
+        "  (target_bedtime is null or target_bedtime ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$')",
+        "  and (target_wake_time is null or target_wake_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$')",
+        "  and bedtime_tolerance_min between 5 and 180 and wake_tolerance_min between 5 and 180);",
+        "alter table events drop constraint if exists events_anchor_check;",
+        "alter table events add constraint events_anchor_check check (anchor_offset_min between -720 and 720);",
+        "alter table ideas drop constraint if exists ideas_remind_check;",
+        "alter table ideas add constraint ideas_remind_check check (remind_offset_min between -720 and 720);",
+        "",
+    ]
+    return "\n".join(o)

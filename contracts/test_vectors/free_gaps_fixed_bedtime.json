@@ -1,0 +1,136 @@
+{
+  "description": "Sunday vector + fixed bedtime 23:00 (dayEnd = target_bedtime) + an event anchored to maghrib-30 (start/end recomputed from prayer times; duration kept).",
+  "date": "2026-11-15",
+  "settings": {
+    "safety_margin_pct": 10,
+    "bedtime_after_isha_min": 90,
+    "target_bedtime": "23:00"
+  },
+  "prayer": {
+    "fajr": "05:10",
+    "sunrise": "06:30",
+    "dhuhr": "11:40",
+    "asr": "14:30",
+    "maghrib": "16:55",
+    "isha": "18:20"
+  },
+  "routines": [
+    {
+      "id": "r1",
+      "title": "قهوة",
+      "kind": "other",
+      "day_of_week": 7,
+      "sort_order": 1,
+      "start_mode": "prayer_relative",
+      "start_prayer": "fajr",
+      "start_offset_min": 20,
+      "end_mode": "duration",
+      "duration_min": 5
+    },
+    {
+      "id": "r2",
+      "title": "ارتداء الملابس",
+      "kind": "other",
+      "day_of_week": 7,
+      "sort_order": 2,
+      "start_mode": "after_previous",
+      "end_mode": "duration",
+      "duration_min": 20
+    },
+    {
+      "id": "r3",
+      "title": "مواصلات للجامعة",
+      "kind": "commute",
+      "day_of_week": 7,
+      "sort_order": 3,
+      "start_mode": "after_previous",
+      "end_mode": "duration",
+      "duration_min": 120,
+      "companion_goal_id": "g1"
+    },
+    {
+      "id": "r4",
+      "title": "دوام الجامعة",
+      "kind": "university",
+      "day_of_week": 7,
+      "sort_order": 4,
+      "start_mode": "after_previous",
+      "end_mode": "fixed",
+      "end_time": "13:30"
+    },
+    {
+      "id": "r5",
+      "title": "مواصلات للبيت",
+      "kind": "commute",
+      "day_of_week": 7,
+      "sort_order": 5,
+      "start_mode": "after_previous",
+      "end_mode": "duration",
+      "duration_min": 120
+    }
+  ],
+  "events": [
+    {
+      "id": "e1",
+      "title": "مراجعة",
+      "kind": "other",
+      "starts_at": "2026-11-15T16:00",
+      "ends_at": "2026-11-15T16:20",
+      "anchor_prayer": "maghrib",
+      "anchor_offset_min": -30
+    }
+  ],
+  "expected_blocks": [
+    {
+      "title": "قهوة",
+      "start": "05:30",
+      "end": "05:35"
+    },
+    {
+      "title": "ارتداء الملابس",
+      "start": "05:35",
+      "end": "05:55"
+    },
+    {
+      "title": "مواصلات للجامعة",
+      "start": "05:55",
+      "end": "07:55"
+    },
+    {
+      "title": "دوام الجامعة",
+      "start": "07:55",
+      "end": "13:30"
+    },
+    {
+      "title": "مواصلات للبيت",
+      "start": "13:30",
+      "end": "15:30"
+    },
+    {
+      "title": "مراجعة",
+      "start": "16:25",
+      "end": "16:45"
+    }
+  ],
+  "expected_gaps": [
+    {
+      "start": "05:10",
+      "end": "05:30",
+      "minutes": 20,
+      "usableMinutes": 18
+    },
+    {
+      "start": "15:30",
+      "end": "16:25",
+      "minutes": 55,
+      "usableMinutes": 49
+    },
+    {
+      "start": "16:45",
+      "end": "23:00",
+      "minutes": 375,
+      "usableMinutes": 337
+    }
+  ],
+  "notes": "dayEnd = target_bedtime on `date` when its hour >= 12, otherwise the next calendar day; falls back to isha + bedtime_after_isha_min when target_bedtime is null."
+}

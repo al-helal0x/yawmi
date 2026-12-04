@@ -18,6 +18,10 @@ Conventions: `day_of_week` is ISO (1=Mon … 7=Sun). Times of day are `'HH:MM'` 
 | `week_start_day` | int | 6 | `weekStartDay` |
 | `bedtime_after_isha_min` | int | 90 | `bedtimeAfterIshaMin` |
 | `safety_margin_pct` | int | 10 | `safetyMarginPct` |
+| `target_bedtime` | text? | — | `targetBedtime` |
+| `bedtime_tolerance_min` | int | 30 | `bedtimeToleranceMin` |
+| `target_wake_time` | text? | — | `targetWakeTime` |
+| `wake_tolerance_min` | int | 30 | `wakeToleranceMin` |
 
 ## `places`  (TS: `Place`, Dart: `Place`)
 | column | type | default | Dart field |
@@ -71,6 +75,8 @@ Conventions: `day_of_week` is ISO (1=Mon … 7=Sun). Times of day are `'HH:MM'` 
 | `routine_id` | uuid? | — | `routineId` |
 | `notes` | text? | — | `notes` |
 | `is_exception` | bool | false | `isException` |
+| `anchor_prayer` | enum:prayer_name? | — | `anchorPrayer` |
+| `anchor_offset_min` | int | 0 | `anchorOffsetMin` |
 
 ## `trips`  (TS: `Trip`, Dart: `Trip`)
 | column | type | default | Dart field |
@@ -128,6 +134,9 @@ Conventions: `day_of_week` is ISO (1=Mon … 7=Sun). Times of day are `'HH:MM'` 
 | `link_url` | text? | — | `linkUrl` |
 | `meta` | jsonb | '{}' | `meta` |
 | `pinned` | bool | false | `pinned` |
+| `remind_prayer` | enum:prayer_name? | — | `remindPrayer` |
+| `remind_offset_min` | int | 0 | `remindOffsetMin` |
+| `remind_date` | date? | — | `remindDate` |
 
 ## `prayer_cache`  (TS: `PrayerDay`, Dart: `PrayerDay`)
 | column | type | default | Dart field |
