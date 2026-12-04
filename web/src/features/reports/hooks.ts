@@ -4,12 +4,13 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/shared/lib/supabase';
 import { isDemo } from '@/shared/lib/env';
 import { useRows } from '@/shared/lib/useTable';
-import { computeWeeklyReport, type ReportData, type WeeklyReport } from './compute';
+import { buildDashboard, computeWeeklyReport, type EngineDay, type ReportData, type WeeklyReport } from './compute';
+import { dayBounds } from '../schedule/engine/computeGaps';
 import { useWeekDays } from '../schedule/hooks';
 import { usePrayerTimesMany } from '../prayer/usePrayerTimes';
-import { adherenceBetween, targetSleepMinutes } from '../sleep/sleepAdherence';
+import { targetSleepMinutes } from '../sleep/sleepAdherence';
 import { toISODate as isoOf } from '@/shared/lib/time';
-import { buildInsights, computeKpis, dailyDomainStack, elapsedDays, ganttRows, goalBars, ideasFunnel, timeByKind, weekTripRoutes, addDaysISO as addDays } from './compute';
+import { ganttRows, ideasFunnel, weekTripRoutes, addDaysISO as addDays } from './compute';
 import { strings as S } from './strings';
 
 export function useReportData(): { data: ReportData; loading: boolean } {
@@ -50,31 +51,22 @@ export function useWeeklyReport(weekStart: string, data: ReportData, dataLoading
 export function useDashboard(weekStart: string) {
   const { data, loading } = useReportData();
   const { days, isLoading: daysLoading, settings } = useWeekDays(weekStart);
+  const { days: prevDays } = useWeekDays(addDays(weekStart, -7)); // previous week: same commute source as the displayed week
   const prayers = usePrayerTimesMany(days.map((d) => d.dateISO)).data;
+  const prevPrayers = usePrayerTimesMany(prevDays.map((d) => d.dateISO)).data;
   const places = useRows('places');
 
   const model = useMemo(() => {
-    const prevStart = addDays(weekStart, -7), weekEnd = addDays(weekStart, 6), prevEnd = addDays(weekStart, -1), today = isoOf(new Date());
-    const cur = computeWeeklyReport(data, weekStart), prev = computeWeeklyReport(data, prevStart);
-    const adherence = adherenceBetween(settings, data.sleep, weekStart, weekEnd);
-    const prevAdherence = adherenceBetween(settings, data.sleep, prevStart, prevEnd);
-    const upto = adherenceBetween(settings, data.sleep, addDays(weekEnd, -400), weekEnd);   // chart window: last 14 nights ending this week
-    const last14 = { ...upto, nights: upto.nights.slice(-14) };
-    const hasBedtimeTarget = !!settings.target_bedtime;
-    const bars = goalBars(cur.goals, weekStart, today);
-    const freeMin = days.reduce((n, d) => n + d.totals.freeMin, 0);
-    const insights = buildInsights({
-      adherence, hasBedtimeTarget, goals: bars, elapsed: elapsedDays(weekStart, today), daily: cur.daily, freeMin, investedMin: cur.invested_min,
-      inboxCount: ideasFunnel(data.ideas).inbox, commuteMin: cur.commute_min, prevCommuteMin: prev.commute_min, dayName: S.weekday,
-    });
+    // engine days with their window [dayStart, dayEnd] (read-only use of the schedule engine), so blocks can be clipped like mobile does
+    const withBounds = (ds: typeof days, pr: typeof prayers): EngineDay[] => ds.map((d, k) => ({ dateISO: d.dateISO, blocks: d.blocks, gaps: d.gaps, ...dayBounds(d.dateISO, pr[k], settings) }));
+    const engineDays = withBounds(days, prayers), enginePrev = withBounds(prevDays, prevPrayers);
+    const m = buildDashboard({ settings, data, days: engineDays, prevDays: enginePrev, weekStart, today: isoOf(new Date()), dayName: S.weekday });
     return {
-      report: cur, prev, adherence, hasBedtimeTarget, last14, targetSleepMin: targetSleepMinutes(settings), bars, insights,
-      kpis: computeKpis(cur, prev, adherence, prevAdherence),
-      byKind: timeByKind(days), stack: dailyDomainStack(data.activities, weekStart),
+      ...m, targetSleepMin: targetSleepMinutes(settings),
       gantt: ganttRows(days.map((d) => d.dateISO), days, prayers), prayerMissing: days.some((d) => d.prayerMissing),
       funnel: ideasFunnel(data.ideas), tripRoutes: weekTripRoutes(data.trips, weekStart),
     };
-  }, [data, days, prayers, settings, weekStart]);
+  }, [data, days, prevDays, prayers, prevPrayers, settings, weekStart]);
 
   return { ...model, places: places.data ?? [], loading, daysLoading, settings };
 }

@@ -82,9 +82,12 @@ Future<void> exportBackupJson() async {
 
 /// One table as CSV (UTF-8 with BOM). Returns false when the table is empty (nothing shared).
 Future<bool> exportTableCsv(String table) async {
-  final rows = await localRows(table);
+  final rows = [
+    for (final r in await localRows(table))
+      if (r['deleted_at'] == null) r // a CSV is for reading: soft-deleted rows stay in the JSON backup only
+  ];
   if (rows.isEmpty) return false;
-  await _share(csvFileName(table, DateTime.now()), utf8.encode(toCsv(rows)), 'text/csv');
+  await _share(csvFileName(table, DateTime.now()), utf8.encode(tableToCsv(rows)), 'text/csv');
   return true;
 }
 
@@ -107,7 +110,7 @@ Future<PickedFile?> pickBackupFile() async {
 
 /// Dry run for a picked file (JSON backup or ideas CSV). Writes nothing.
 Future<ImportPlan> planFromFile(PickedFile f, {required bool includeSettings}) async {
-  if (f.isCsv) return planIdeasCsv(f.bytes);
+  if (f.isCsv) return planIdeasCsv(f.bytes, local: await localIndex());
   final parsed = parseBackup(f.bytes);
   return planImport(parsed, local: await localIndex(), includeSettings: includeSettings);
 }

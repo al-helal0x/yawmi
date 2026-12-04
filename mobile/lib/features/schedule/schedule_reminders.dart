@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/notifications/notification_service.dart';
 import '../../core/prayer/prayer_logic.dart';
 import '../../shared/time_utils.dart';
-import '../prayer/prayer_providers.dart';
 import '../settings/settings_providers.dart';
 import 'schedule_providers.dart';
 

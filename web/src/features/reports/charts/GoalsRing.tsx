@@ -7,7 +7,7 @@ import { strings as s } from '../strings';
 export default function GoalsRing({ report }: { report: WeeklyReport }) {
   const { done, target, pct } = goalsProgress(report.goals);
   if (target === 0) return <div className="p-4 text-center text-sm text-muted">{s.goalsEmpty}</div>;
-  const data = [{ name: s.done, v: done }, { name: s.remaining, v: Math.max(0, target - done) }];
+  const data = [{ name: s.done, v: Math.min(done, target) }, { name: s.remaining, v: Math.max(0, target - done) }]; // ring display only; pct itself is uncapped
   return (
     <div className="space-y-4">
       <div className="relative mx-auto" dir="ltr" style={{ height: 180, width: 180 }} role="img" aria-label={`${s.goalsRing}: ${pct}%`}>

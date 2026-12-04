@@ -81,7 +81,8 @@ export const strings = {
   insights: 'رؤى ذكية',
   insightsDesc: 'ملاحظات مبنية على بياناتك',
   insightsEmpty: 'ابدأ بتسجيل نشاطك ونومك لتظهر لك رؤى هنا.',
-  weekday: (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('ar', { weekday: 'long' }),
+  // fixed names (same spelling as mobile StatsStrings.weekdays), independent of the browser's ICU data
+  weekday: (d: string) => ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'][new Date(`${d}T12:00:00`).getDay()],
   weekdayShort: (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('ar', { weekday: 'short' }),
   night: 'ليلة',
   met: 'محققة',

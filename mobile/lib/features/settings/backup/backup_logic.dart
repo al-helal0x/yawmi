@@ -4,7 +4,6 @@ import 'dart:convert';
 
 import '../../../shared/entity.dart';
 import '../../../shared/enums.dart';
-import '../../../shared/models/models.dart';
 import '../../../shared/registry.dart';
 import 'csv.dart';
 
@@ -134,6 +133,7 @@ ImportPlan planImport(
   ParsedBackup backup, {
   required Map<String, Map<String, DateTime>> local,
   bool includeSettings = false,
+  bool existingWins = false, // CSV imports: a row that already exists locally is always skipped
   Map<String, Entity Function(Map<String, dynamic>)>? factories,
 }) {
   final f = factories ?? kEntityFactories;
@@ -204,7 +204,7 @@ ImportPlan planImport(
       accepted.putIfAbsent(table, () => <String>{}).add(id);
       final localTs = localRows[id];
       final bool isNew = localTs == null;
-      if (!isNew && !fileTs.isAfter(localTs)) {
+      if (!isNew && (existingWins || !fileTs.isAfter(localTs))) {
         counts.skipped++;
         continue;
       }
@@ -245,39 +245,25 @@ ImportPlan planImport(
 // ---------------------------------------------------------------- CSV (ideas only)
 
 const List<String> kIdeasCsvColumns = ['title', 'body', 'kind', 'status', 'tags', 'link_url'];
+const Set<String> _knownIdeaCsvColumns = {...kIdeasCsvColumns, 'id', 'created_at', 'updated_at', 'deleted_at', 'priority', 'pinned'};
 
-List<String> _splitTags(String s) {
-  final t = s.trim();
-  if (t.isEmpty) return const [];
-  if (t.startsWith('[')) {
-    try {
-      final d = jsonDecode(t);
-      if (d is List) return [for (final e in d) e.toString().trim()].where((e) => e.isNotEmpty).toList();
-    } catch (_) {}
+/// English wire value, or an Arabic label (mobile-only extension), -> wire value. Unknown text is kept as is
+/// (the shared pipeline then counts the row as invalid).
+String _enumText(String raw, Iterable<({String wire, String label})> options) {
+  final lower = raw.toLowerCase();
+  for (final o in options) {
+    if (o.label == raw) return o.wire;
   }
-  return t.split(RegExp(r'[;|،,]')).map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+  return lower;
 }
 
-IdeaKind? _kindOf(String s) {
-  final t = s.trim().toLowerCase();
-  if (t.isEmpty) return IdeaKind.other;
-  for (final k in IdeaKind.values) {
-    if (k.wire == t || k.labelAr == s.trim()) return k;
-  }
-  return null;
-}
-
-IdeaStatus? _statusOf(String s) {
-  final t = s.trim().toLowerCase();
-  if (t.isEmpty) return IdeaStatus.inbox;
-  for (final k in IdeaStatus.values) {
-    if (k.wire == t || k.labelAr == s.trim()) return k;
-  }
-  return null;
-}
-
-/// Plan for importing ideas from CSV (columns `title,body,kind,status,tags,link_url`). Every valid line becomes a NEW idea.
-ImportPlan planIdeasCsv(List<int> bytes) {
+/// Ideas CSV -> import plan, through the SAME pipeline as a JSON import (literal port of the web `csvToIdeasBackup`):
+///  * a row without `id` gets the derived id of (title + NUL + body), so re-importing never duplicates;
+///  * `id` / `created_at` / `updated_at` / `deleted_at` / `priority` / `pinned` are honoured when present;
+///  * `title` and `body` get their Excel guard apostrophe removed;
+///  * a row that already exists locally is skipped; `;` delimited files are detected.
+/// Columns: title (required), body, kind, status, tags, link_url.
+ImportPlan planIdeasCsv(List<int> bytes, {required Map<String, Map<String, DateTime>> local, DateTime? now}) {
   if (bytes.length > kMaxBackupBytes) {
     throw const BackupException('too_large', 'حجم الملف أكبر من 20 ميغابايت');
   }
@@ -287,43 +273,58 @@ ImportPlan planIdeasCsv(List<int> bytes) {
   } catch (_) {
     throw const BackupException('bad_csv', 'تعذّرت قراءة ملف CSV (يجب أن يكون بترميز UTF-8)');
   }
-  final rows = parseCsv(text);
-  if (rows.isEmpty) throw const BackupException('bad_csv', 'ملف CSV فارغ');
-  final header = [for (final h in rows.first) h.trim().toLowerCase()];
-  if (!header.contains('title')) {
-    throw const BackupException('bad_csv', 'يجب أن يحوي ملف CSV عمود «title» في السطر الأول');
-  }
-  final plan = ImportPlan(includeSettings: false);
-  for (final h in header) {
-    if (h.isNotEmpty && !kIdeasCsvColumns.contains(h)) plan.warnings.add('csv_unknown_column:$h');
-  }
-  final counts = plan.preview.putIfAbsent('ideas', () => TableCounts());
-  String cell(List<String> r, String col) {
-    final i = header.indexOf(col);
-    return i < 0 || i >= r.length ? '' : r[i];
+  ImportPlan empty(String warning) {
+    final p = ImportPlan(includeSettings: false);
+    p.preview['ideas'] = TableCounts();
+    p.warnings.add(warning);
+    return p;
   }
 
+  final rows = parseCsv(text, delimiter: detectDelimiter(text));
+  if (rows.isEmpty) return empty('csv_empty');
+  final header = [for (final h in rows.first) h.trim().toLowerCase()];
+  if (!header.contains('title')) return empty('csv_no_title_column');
+
+  final warnings = <String>[
+    for (final h in header)
+      if (h.isNotEmpty && !_knownIdeaCsvColumns.contains(h)) 'csv_ignored_column:$h',
+  ];
+  final nowIso = (now ?? DateTime.now()).toUtc().toIso8601String();
+  int idx(String n) => header.indexOf(n);
+  String get(List<String> r, String n) => idx(n) >= 0 && idx(n) < r.length ? r[idx(n)].trim() : '';
+
+  final out = <Map<String, dynamic>>[];
   for (final r in rows.skip(1)) {
-    final title = cell(r, 'title').trim();
-    final kind = _kindOf(cell(r, 'kind'));
-    final status = _statusOf(cell(r, 'status'));
-    if (title.isEmpty || kind == null || status == null) {
-      counts.invalid++;
-      continue;
-    }
-    final body = cell(r, 'body').trim();
-    final link = cell(r, 'link_url').trim();
-    final idea = Idea.create(
-      title: title,
-      body: body.isEmpty ? null : body,
-      kind: kind,
-      status: status,
-      tags: _splitTags(cell(r, 'tags')),
-      linkUrl: link.isEmpty ? null : link,
-    );
-    counts.created++;
-    plan.writes.add(PlannedWrite('ideas', idea, isNew: true));
+    if (r.every((c) => c.trim().isEmpty)) continue;
+    final title = unguardCell(get(r, 'title'));
+    final body = unguardCell(idx('body') >= 0 && idx('body') < r.length ? r[idx('body')] : '');
+    final row = <String, dynamic>{};
+    if (title.isNotEmpty) row['title'] = title; // a missing title stays missing -> counted invalid
+    row['body'] = body.trim().isNotEmpty ? body : null;
+    final kind = _enumText(get(r, 'kind'), [for (final k in IdeaKind.values) (wire: k.wire, label: k.labelAr)]);
+    final status = _enumText(get(r, 'status'), [for (final k in IdeaStatus.values) (wire: k.wire, label: k.labelAr)]);
+    if (kind.isNotEmpty) row['kind'] = kind;
+    if (status.isNotEmpty) row['status'] = status;
+    row['tags'] = parseTags(get(r, 'tags'));
+    row['link_url'] = get(r, 'link_url').isEmpty ? null : get(r, 'link_url');
+    row['source'] = 'typed';
+    final id = get(r, 'id');
+    row['id'] = _uuidRe.hasMatch(id) ? id : derivedId('$title\u0000$body');
+    row['created_at'] = get(r, 'created_at').isEmpty ? nowIso : get(r, 'created_at');
+    row['updated_at'] = get(r, 'updated_at').isEmpty ? nowIso : get(r, 'updated_at');
+    if (get(r, 'deleted_at').isNotEmpty) row['deleted_at'] = get(r, 'deleted_at');
+    if (get(r, 'priority').isNotEmpty) row['priority'] = num.tryParse(get(r, 'priority')) ?? 'NaN'; // non-number => invalid row
+    if (get(r, 'pinned').isNotEmpty) row['pinned'] = get(r, 'pinned').toLowerCase() == 'true';
+    out.add(row);
   }
+
+  final plan = planImport(
+    ParsedBackup(version: kBackupVersion, tables: {'ideas': out}),
+    local: local,
+    existingWins: true,
+  );
+  plan.preview.putIfAbsent('ideas', () => TableCounts());
+  plan.warnings.insertAll(0, warnings);
   return plan;
 }
 
@@ -337,8 +338,12 @@ String describeWarning(String code) {
       return 'بيانات الجدول ${p.last} بصيغة غير صحيحة وتم تجاهلها';
     case 'fk_nulled':
       return '${p.last} صف كان يشير إلى عنصر غير موجود، فأُزيل الربط (${p[1]})';
-    case 'csv_unknown_column':
+    case 'csv_ignored_column':
       return 'عمود غير معروف في CSV تم تجاهله: ${p.sublist(1).join(':')}';
+    case 'csv_empty':
+      return 'ملف CSV فارغ';
+    case 'csv_no_title_column':
+      return 'ملف CSV بلا عمود «title» في السطر الأول، فلا شيء يُستورد';
   }
   return code;
 }

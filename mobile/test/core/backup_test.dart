@@ -194,62 +194,175 @@ void main() {
     });
   });
 
-  group('CSV', () {
-    test('toCsv: BOM, header, quoting, lists, nulls', () {
-      final out = toCsv([
-        {'title': 'a, b', 'body': 'say "hi"', 'tags': ['x', 'y'], 'link_url': null, 'n': 3},
-        {'title': 'سطر\nجديد', 'body': null, 'tags': [], 'link_url': 'u', 'n': true},
-      ]);
-      expect(out.startsWith('\uFEFF'), true);
-      final back = parseCsv(out);
-      expect(back[0], ['title', 'body', 'tags', 'link_url', 'n']);
-      expect(back[1], ['a, b', 'say "hi"', 'x;y', '', '3']);
-      expect(back[2], ['سطر\nجديد', '', '', 'u', 'true']);
+  group('CSV — same behaviour as web/src/features/settings/backup/csv.ts', () {
+    const none = <String, Map<String, DateTime>>{};
+    ImportPlan plan(String csv, {Map<String, Map<String, DateTime>> local = none, DateTime? now}) => planIdeasCsv(utf8.encode(csv), local: local, now: now);
+    List<Idea> ideas(ImportPlan p) => [for (final w in p.writes) w.entity as Idea];
+
+    test('derivedId: literal values produced by the web JS implementation', () {
+      // computed with the JS function in csv.ts (Node): FNV-style, UTF-16 code units, 32-bit wrap-around
+      expect(derivedId('a'), 'e40c292c-2718-4d0f-8124-61b21e48f015');
+      expect(derivedId('b'), 'e70c2de5-2818-4ea2-8024-601f1b48eb5c');
+      expect(derivedId('x'), 'fd0c5087-1e17-4ee4-8a24-890d1548e1ea');
+      expect(derivedId('فكرة 1\u0000نص'), 'fc45cc69-56a3-420a-8573-1a9faf2697e8');
+      expect(derivedId('فكرة 2\u0000'), 'af0f60ff-0a87-44c4-8920-372dc08c5c42');
+      expect(derivedId('\u0000'), '050c5d1f-8618-429c-8224-30e53d4920e2');
+      expect(derivedId('عنوان طويل 😀\u0000سطر1\nسطر2'), 'c8dc0c9a-2c76-4285-8ab9-473cf4111b2f'); // surrogate pair
     });
 
-    test('parseCsv: CRLF/LF, empty lines, quotes', () {
-      expect(parseCsv('a,b\r\n1,"2,3"\n\n4,5'), [['a', 'b'], ['1', '2,3'], ['4', '5']]);
-      expect(parseCsv('x,"a""b"'), [['x', 'a"b']]);
+    test('derivedId is deterministic, distinguishes notes and is UUID-shaped', () {
+      expect(derivedId('a'), derivedId('a'));
+      expect(derivedId('a') == derivedId('b'), false);
+      expect(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$').hasMatch(derivedId('x')), true);
     });
 
-    test('ideas CSV import: valid, invalid (no title / bad kind), defaults, tags, unknown columns', () {
-      const csv = '\uFEFFtitle,body,kind,status,tags,link_url,extra\r\n'
-          'كتاب جيد,ملاحظات,book,active,"قراءة;تطوير",https://x.y,1\r\n'
-          ',بلا عنوان,other,inbox,,,\r\n'
-          'نوع خاطئ,,weird,,,,\r\n'
-          'بسيطة\r\n'
-          'بالعربية,,مشروع,منجز,a|b,,\r\n';
-      final plan = planIdeasCsv(utf8.encode(csv));
-      expect(plan.preview['ideas']!.toJson(), {'new': 3, 'updated': 0, 'skipped': 0, 'invalid': 2});
-      expect(plan.warnings, ['csv_unknown_column:extra']);
-      final ideas = plan.writes.map((w) => w.entity as Idea).toList();
-      expect(ideas[0].kind, IdeaKind.book);
-      expect(ideas[0].status, IdeaStatus.active);
-      expect(ideas[0].tags, ['قراءة', 'تطوير']);
-      expect(ideas[0].linkUrl, 'https://x.y');
-      expect(ideas[1].kind, IdeaKind.other);
-      expect(ideas[1].status, IdeaStatus.inbox);
-      expect(ideas[2].kind, IdeaKind.project);
-      expect(ideas[2].status, IdeaStatus.done);
-      expect(ideas[2].tags, ['a', 'b']);
+    test('toCsv: BOM, CRLF, header = columns', () {
+      expect(toCsv([{'a': 1, 'b': 'x'}], columns: ['a', 'b']), '\uFEFFa,b\r\n1,x\r\n');
     });
 
-    test('ideas CSV without a title column is rejected; ideas exported as CSV can be re-imported', () {
-      var code = '';
-      try {
-        planIdeasCsv(utf8.encode('name\nx'));
-      } on BackupException catch (e) {
-        code = e.code;
+    test('quoting, nulls, lists (a;b), objects (JSON), whole doubles print like JS', () {
+      final t = toCsv([
+        {'a': 'x, y', 'b': 'say "hi"', 'c': 'l1\nl2', 'd': ['t1', 't2'], 'e': {'k': 1}, 'f': 5.0, 'g': true},
+        {'a': null},
+      ], columns: ['a', 'b', 'c', 'd', 'e', 'f', 'g']);
+      final rows = parseCsv(t);
+      expect(rows[1], ['x, y', 'say "hi"', 'l1\nl2', 't1;t2', '{"k":1}', '5', 'true']);
+      expect(rows[2], ['', '', '', '', '', '', '']);
+    });
+
+    test('round-trips arbitrary text incl. Arabic, leading/trailing spaces and CRLF', () {
+      final vals = ['مرحبا، عالم', 'a"b', ' lead', 'trail ', '', 'line\r\nbreak'];
+      final rows = parseCsv(toCsv([for (final v in vals) {'v': v}], columns: ['v']));
+      expect(rows.skip(1).map((r) => r[0]).toList(), vals);
+    });
+
+    test('parseCsv: LF, CRLF, CR, no trailing newline, empty input', () {
+      expect(parseCsv('a,b\n1,2'), [['a', 'b'], ['1', '2']]);
+      expect(parseCsv('a,b\r\n1,2\r\n'), [['a', 'b'], ['1', '2']]);
+      expect(parseCsv('a,b\r1,2'), [['a', 'b'], ['1', '2']]);
+      expect(parseCsv(''), <List<String>>[]);
+      expect(parseCsv('a,b,c\n,"",x'), [['a', 'b', 'c'], ['', '', 'x']]);
+    });
+
+    test('; delimited files (Excel locales) are detected', () {
+      expect(detectDelimiter('title;body\n'), ';');
+      expect(detectDelimiter('title,body\n'), ',');
+      expect(parseCsv('title;body\nx;y', delimiter: ';'), [['title', 'body'], ['x', 'y']]);
+    });
+
+    test('Excel formula guard: neutralised on export, restored on import', () {
+      for (final s in ['=SUM(A1)', '+1+1', '@cmd', '- item', '-x', '\tTab', '\rCr']) {
+        expect(guardCell(s).startsWith("'"), true);
+        expect(unguardCell(guardCell(s)), s);
       }
-      expect(code, 'bad_csv');
-      final i = Idea.create(title: 'فكرة، فيها فاصلة', body: 'سطر1\nسطر2', kind: IdeaKind.task, tags: ['t1', 't2']);
-      final csv = toCsv([i.toJson()]);
-      final plan = planIdeasCsv(utf8.encode(csv));
-      final back = plan.writes.single.entity as Idea;
-      expect(back.title, 'فكرة، فيها فاصلة');
-      expect(back.body, 'سطر1\nسطر2');
-      expect(back.kind, IdeaKind.task);
-      expect(back.tags, ['t1', 't2']);
+      expect(guardCell('-5'), '-5'); // plain negative numbers are left alone
+      expect(guardCell('-1.5'), '-1.5');
+      expect(guardCell('hello'), 'hello');
+      expect(unguardCell("'hello"), "'hello"); // a normal leading apostrophe is data
+      final out = toCsv([{'t': '=1+1'}], columns: ['t']);
+      expect(parseCsv(out)[1][0], "'=1+1");
+    });
+
+    test('tableToCsv: no user_id/search, id/created_at/updated_at/deleted_at first, soft-deleted rows left out', () {
+      final t = tableToCsv([
+        {'title': 'a', 'user_id': 'u', 'search': 's', 'updated_at': 'u1', 'id': 'i1', 'created_at': 'c1', 'deleted_at': null},
+        {'title': 'b', 'id': 'i2', 'deleted_at': '2026-01-01T00:00:00Z'},
+      ]);
+      final rows = parseCsv(t);
+      expect(rows[0], ['id', 'created_at', 'updated_at', 'deleted_at', 'title']);
+      expect(rows.length, 2);
+      expect(rows[1][4], 'a');
+    });
+
+    test('maps the documented columns; defaults come from the model', () {
+      final p = plan('title,body,kind,status,tags,link_url\r\nفكرة 1,نص,book,active,"a;b",https://x.y\r\nفكرة 2,,,,,\r\n');
+      expect(p.preview['ideas']!.toJson(), {'new': 2, 'updated': 0, 'skipped': 0, 'invalid': 0});
+      final i = ideas(p);
+      expect(i[0].title, 'فكرة 1');
+      expect(i[0].body, 'نص');
+      expect(i[0].kind, IdeaKind.book);
+      expect(i[0].status, IdeaStatus.active);
+      expect(i[0].tags, ['a', 'b']);
+      expect(i[0].linkUrl, 'https://x.y');
+      expect(i[1].body, isNull);
+      expect(i[1].tags, isEmpty);
+      expect(i[1].kind, IdeaKind.other);
+      // the derived ids are the web ones
+      expect(i[0].id, derivedId('فكرة 1\u0000نص'));
+      expect(i[1].id, derivedId('فكرة 2\u0000'));
+      expect(i[1].id, 'af0f60ff-0a87-44c4-8920-372dc08c5c42');
+    });
+
+    test('BOM and ; delimiter', () {
+      final i = ideas(plan('\uFEFFtitle;body\nx;y'));
+      expect(i.single.title, 'x');
+      expect(i.single.body, 'y');
+    });
+
+    test('no title / unknown kind or status is invalid (counted, not written); Arabic labels are accepted', () {
+      final p = plan('title,kind,status\n,book,\nok,banana,\nok2,,zzz\nfine,plan,done\nعربي,مشروع,منجز\n');
+      expect(p.preview['ideas']!.toJson(), {'new': 2, 'updated': 0, 'skipped': 0, 'invalid': 3});
+      expect(ideas(p).map((e) => e.title).toList(), ['fine', 'عربي']);
+      expect(ideas(p)[1].kind, IdeaKind.project);
+    });
+
+    test('blank lines are ignored; unknown columns are reported (csv_ignored_column)', () {
+      final p = plan('title,mood\nx,5\n\n,\n');
+      expect(p.warnings, ['csv_ignored_column:mood']);
+      expect(p.writes.length, 1);
+      expect(p.preview['ideas']!.invalid, 0);
+    });
+
+    test('no title column / empty file => nothing to import, with the web warning codes', () {
+      expect(plan('name,body\nx,y').warnings, ['csv_no_title_column']);
+      expect(plan('name\nx').preview['ideas']!.toJson(), {'new': 0, 'updated': 0, 'skipped': 0, 'invalid': 0});
+      expect(plan('').warnings, ['csv_empty']);
+      expect(plan('name\nx').writes, isEmpty);
+    });
+
+    test('importing the same file twice does not duplicate: derived ids, existing rows skipped', () {
+      const csv = 'title,body,kind,status,tags,link_url\r\nفكرة 1,نص,book,active,"a;b",https://x.y\r\nفكرة 2,,,,,\r\n';
+      final first = plan(csv, now: DateTime.utc(2026, 12, 1));
+      final ids = ideas(first).map((e) => e.id).toList();
+      final second = plan(csv, now: DateTime.utc(2026, 12, 5), local: {'ideas': {for (final id in ids) id: DateTime.utc(2026, 12, 1)}});
+      expect(ideas(plan(csv, now: DateTime.utc(2026, 12, 5))).map((e) => e.id).toList(), ids);
+      expect(second.preview['ideas']!.toJson(), {'new': 0, 'updated': 0, 'skipped': 2, 'invalid': 0});
+      expect(second.writes, isEmpty);
+    });
+
+    test('an exported ideas.csv re-imports with its id, updated_at and extra columns', () {
+      final id = '00000000-0000-4000-8000-000000000007';
+      final exported = tableToCsv([
+        {'id': id, 'created_at': '2026-11-01T00:00:00Z', 'updated_at': '2026-11-02T00:00:00Z', 'title': 'x, y', 'body': 'b', 'kind': 'task', 'status': 'inbox', 'priority': 2, 'tags': ['t1', 't2'], 'source': 'voice', 'pinned': true, 'meta': {'a': 1}},
+      ]);
+      final p = plan(exported);
+      expect(p.preview['ideas']!.created, 1);
+      final e = ideas(p).single;
+      expect(e.id, id);
+      expect(e.title, 'x, y');
+      expect(e.kind, IdeaKind.task);
+      expect(e.tags, ['t1', 't2']);
+      expect(e.priority, 2);
+      expect(e.pinned, true);
+      expect(e.toJson()['updated_at'], '2026-11-02T00:00:00.000Z');
+      expect(p.warnings, ['csv_ignored_column:source', 'csv_ignored_column:meta']);
+      // a row that exists locally is skipped even if the file is newer (CSV never overwrites)
+      expect(plan(exported, local: {'ideas': {id: DateTime.utc(2026, 1, 1)}}).preview['ideas']!.skipped, 1);
+    });
+
+    test('guarded cells in title/body are restored on import and feed the same derived id as the web', () {
+      final exported = toCsv([{'title': '=cmd', 'body': '- item'}], columns: ['title', 'body']);
+      final e = ideas(plan(exported)).single;
+      expect(e.title, '=cmd');
+      expect(e.body, '- item');
+      expect(e.id, derivedId('=cmd\u0000- item'));
+    });
+
+    test('parseTags', () {
+      expect(parseTags('a; b ,c، d|e'), ['a', 'b', 'c', 'd', 'e']);
+      expect(parseTags('["x","y"]'), ['x', 'y']);
+      expect(parseTags('a;a'), ['a']);
+      expect(parseTags(''), <String>[]);
     });
   });
 
