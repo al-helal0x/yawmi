@@ -147,12 +147,14 @@ class _KpiGrid extends StatelessWidget {
         value: d.sleepKpi.value == null ? StatsStrings.kpiNoData : '${d.sleepKpi.value}%',
         hint: d.hasBedtimeTarget ? null : StatsStrings.kpiSetBedtime,
         change: d.sleepKpi.changePct,
+        inPoints: true,
         icon: Icons.bedtime_outlined,
       ),
       _KpiCard(
         label: StatsStrings.kpiGoals,
         value: d.goalsKpi.value == null ? StatsStrings.kpiNoData : '${d.goalsKpi.value}%',
         change: d.goalsKpi.changePct,
+        inPoints: true,
         icon: Icons.flag_outlined,
       ),
       _KpiCard(
@@ -180,12 +182,13 @@ class _KpiGrid extends StatelessWidget {
 }
 
 class _KpiCard extends StatelessWidget {
-  const _KpiCard({required this.label, required this.value, required this.icon, this.change, this.hint, this.higherIsBetter = true});
+  const _KpiCard({required this.label, required this.value, required this.icon, this.change, this.hint, this.inPoints = false, this.higherIsBetter = true});
   final String label;
   final String value;
   final IconData icon;
   final int? change;
   final String? hint;
+  final bool inPoints;
   final bool higherIsBetter;
 
   @override
@@ -212,7 +215,7 @@ class _KpiCard extends StatelessWidget {
             Row(children: [
               Icon(c >= 0 ? Icons.arrow_upward : Icons.arrow_downward, size: 14, color: isGood ? green : cs.error),
               const SizedBox(width: 2),
-              Text('${c.abs()}%', style: TextStyle(fontSize: 12, color: isGood ? green : cs.error)),
+              Text(inPoints ? '${c.abs()} ${StatsStrings.points}' : '${c.abs()}%', style: TextStyle(fontSize: 12, color: isGood ? green : cs.error)),
               const SizedBox(width: 4),
               Expanded(child: Text(StatsStrings.vsPrev, style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10), overflow: TextOverflow.ellipsis)),
             ])

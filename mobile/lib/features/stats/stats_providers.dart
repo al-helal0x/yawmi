@@ -26,15 +26,23 @@ final statsDataProvider = FutureProvider.autoDispose<StatsData>((ref) async {
   final weekStart = addDays(startOfWeek(today, settings.weekStartDay), offset * 7);
 
   // Engine-resolved days (resolveDay + computeGaps via the schedule module's provider; read-only use).
-  final days = <DayEngine>[];
-  for (var i = 0; i < 7; i++) {
-    try {
-      final plan = await ref.watch(dayPlanProvider(toIsoDate(addDays(weekStart, i))).future);
-      days.add(DayEngine(date: plan.date, blocks: plan.blocks, gaps: plan.gaps, dayStart: plan.dayStart, dayEnd: plan.dayEnd));
-    } catch (_) {
-      // a day that cannot be resolved is simply left out of the time distribution
+  Future<List<DayEngine>> weekDays(DateTime start) async {
+    final out = <DayEngine>[];
+    for (var i = 0; i < 7; i++) {
+      try {
+        final plan = await ref.watch(dayPlanProvider(toIsoDate(addDays(start, i))).future);
+        out.add(DayEngine(date: plan.date, blocks: plan.blocks, gaps: plan.gaps, dayStart: plan.dayStart, dayEnd: plan.dayEnd));
+      } catch (_) {
+        // a day that cannot be resolved is simply left out of the time distribution
+      }
     }
+    return out;
   }
+
+  final days = await weekDays(weekStart);
+  // The previous week is only needed for the commute fallback (no trips): resolve it only then.
+  final needsPrevDays = commuteMinutes(trips, weekStart) == 0;
+  final prevDays = needsPrevDays ? await weekDays(addDays(weekStart, -7)) : const <DayEngine>[];
 
   return buildStats(
     settings: settings,
@@ -44,6 +52,7 @@ final statsDataProvider = FutureProvider.autoDispose<StatsData>((ref) async {
     trips: trips,
     ideas: ideas,
     days: days,
+    prevDays: prevDays,
     weekStart: weekStart,
     today: today,
   );

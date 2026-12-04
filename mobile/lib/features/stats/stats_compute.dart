@@ -167,7 +167,7 @@ class InsightInput {
     required this.prevCommuteMin,
   });
   final bool hasBedtimeTarget;
-  /// Sleep adherence over the 14 nights ending with the selected week (same data as the chart).
+  /// Sleep adherence over the DISPLAYED week's nights (the chart separately shows 14 nights).
   final Adherence window;
   final List<GoalBar> goals;
   final int elapsedDays;
@@ -236,10 +236,15 @@ List<Insight> buildInsights(InsightInput i, {int limit = 4}) {
 // ---------------------------------------------------------------- whole dashboard
 
 class Kpi {
-  const Kpi({this.value, this.changePct});
+  const Kpi({this.value, this.changePct, this.inPoints = false});
   final int? value; // minutes for time KPIs, percent for rate KPIs; null = no data
-  final int? changePct; // vs previous week; null = no baseline
+  /// vs previous week; null = no baseline. Relative % for time KPIs, PERCENTAGE POINTS for rate KPIs (inPoints).
+  final int? changePct;
+  final bool inPoints;
 }
+
+/// Change of a rate (already a percent) in percentage points; null when either side has no data.
+int? pointsChange(int? current, int? previous) => (current == null || previous == null) ? null : current - previous;
 
 class StatsData {
   const StatsData({
@@ -273,7 +278,8 @@ class StatsData {
 }
 
 /// Everything the page shows, from plain lists (so it can be unit-tested without Flutter).
-/// [days] = the 7 engine-resolved days of the selected week.
+/// [days] = the 7 engine-resolved days of the selected week; [prevDays] = the previous week's (only needed for the
+/// commute fallback below).
 StatsData buildStats({
   required UserSettings settings,
   required List<Goal> goals,
@@ -282,6 +288,7 @@ StatsData buildStats({
   required List<Trip> trips,
   required List<Idea> ideas,
   required List<DayEngine> days,
+  List<DayEngine> prevDays = const [],
   required DateTime weekStart,
   required DateTime today,
 }) {
@@ -301,15 +308,19 @@ StatsData buildStats({
   int? rateOf(Adherence a) => (hasBed && a.trackedNights > 0) ? a.bedtimeRatePct : null;
   final sleepNow = rateOf(weekAdh);
   final sleepPrev = rateOf(prevAdh);
+  // The chart shows the last 14 nights; the insights use the DISPLAYED week only (weekAdh).
   final window = range(addDays(weekEnd, -14), weekEnd);
 
   final goalsNow = goalsAchievementPct(goals, activities, weekStart);
   final goalsPrev = goalsAchievementPct(goals, activities, prevStart);
 
-  final commute = commuteMinutes(trips, weekStart);
-  final prevCommute = commuteMinutes(trips, prevStart);
-
+  // Commute hours: from `trips`; when the displayed week has no trips, from the schedule's commute blocks
+  // (both weeks use the same source so the comparison is like-for-like).
+  final tripsNow = commuteMinutes(trips, weekStart);
   final byKind = timeByKind(days);
+  final commute = tripsNow > 0 ? tripsNow : byKind[BlockKind.commute]!;
+  final prevCommute = tripsNow > 0 ? commuteMinutes(trips, prevStart) : timeByKind(prevDays)[BlockKind.commute]!;
+
   final daily = dailyAchievement(activities, weekStart);
   final bars = goalBars(goals, activities, weekStart, today);
   final freeMin = days.fold<int>(0, (s, d) => s + d.gaps.fold<int>(0, (a, g) => a + g.minutes));
@@ -317,7 +328,7 @@ StatsData buildStats({
 
   final insights = buildInsights(InsightInput(
     hasBedtimeTarget: hasBed,
-    window: window,
+    window: weekAdh,
     goals: bars,
     elapsedDays: elapsedDays(weekStart, today),
     daily: daily,
@@ -331,8 +342,8 @@ StatsData buildStats({
   return StatsData(
     weekStart: weekStart,
     investedKpi: Kpi(value: invested, changePct: pctChange(invested, prevInvested)),
-    sleepKpi: Kpi(value: sleepNow, changePct: (sleepNow != null && sleepPrev != null) ? pctChange(sleepNow, sleepPrev) : null),
-    goalsKpi: Kpi(value: goalsNow, changePct: (goalsNow != null && goalsPrev != null) ? pctChange(goalsNow, goalsPrev) : null),
+    sleepKpi: Kpi(value: sleepNow, changePct: pointsChange(sleepNow, sleepPrev), inPoints: true),
+    goalsKpi: Kpi(value: goalsNow, changePct: pointsChange(goalsNow, goalsPrev), inPoints: true),
     commuteKpi: Kpi(value: commute, changePct: pctChange(commute, prevCommute)),
     timeByKind: byKind,
     daily: daily,

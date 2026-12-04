@@ -248,11 +248,108 @@ void main() {
       expect(s.investedKpi.value, 60);
       expect(s.investedKpi.changePct, 100);
       expect(s.sleepKpi.value, 50);
-      expect(s.sleepKpi.changePct, -50);
+      expect(s.sleepKpi.changePct, -50); // 50% now vs 100% before = -50 percentage POINTS
+      expect(s.sleepKpi.inPoints, isTrue);
       expect(s.goalsKpi.value, 60);
+      expect(s.goalsKpi.changePct, 30); // 60% vs 30% = +30 points
+      expect(s.goalsKpi.inPoints, isTrue);
+      expect(s.investedKpi.inPoints, isFalse);
       expect(s.commuteKpi.value, 30);
       expect(s.commuteKpi.changePct, 50);
       expect(s.hasAnyData, isTrue);
+    });
+  });
+
+  group('التوصية: النقاط المئوية، الأسبوع المعروض، مصدر المواصلات', () {
+    test('pointsChange: فرق نقاط لا نسبة، وnull بلا بيانات في أحد الطرفين', () {
+      expect(pointsChange(40, 80), -40);
+      expect(pointsChange(60, 30), 30);
+      expect(pointsChange(null, 30), isNull);
+      expect(pointsChange(60, null), isNull);
+    });
+
+    test('نسبة 20% بعد 10%: +10 نقاط (وليس +100%)', () {
+      final s = buildStats(
+        settings: settings(),
+        goals: [goal('x', 100)],
+        activities: [act('x', 20, DateTime(2026, 11, 15)), act('x', 10, DateTime(2026, 11, 8))],
+        sleepLogs: const [], trips: const [], ideas: const [], days: const [],
+        weekStart: ws, today: DateTime(2026, 11, 17),
+      );
+      expect(s.goalsKpi.changePct, 10);
+    });
+
+    SleepLog night(String a, String b) => sleep(a, b);
+
+    test('رؤية التأخر تُحسب على الأسبوع المعروض فقط', () {
+      // 3 late nights in the PREVIOUS week + only 1 night in the displayed week
+      final logs = [
+        night('2026-11-08T23:50', '2026-11-09T06:00'),
+        night('2026-11-09T23:50', '2026-11-10T06:00'),
+        night('2026-11-10T23:50', '2026-11-11T06:00'),
+        night('2026-11-15T23:50', '2026-11-16T06:00'),
+      ];
+      final s = buildStats(
+        settings: settings(bed: '23:00'), goals: const [], activities: const [], sleepLogs: logs,
+        trips: const [], ideas: const [], days: const [], weekStart: ws, today: DateTime(2026, 11, 17),
+      );
+      expect(s.insights.where((i) => i.kind == InsightKind.sleepLate), isEmpty); // 1 tracked night < 3
+      expect(s.sleepWindow.trackedNights, 4); // the chart still spans 14 nights
+    });
+
+    test('رؤية التأخر والسلسلة تظهران عند توفر ≥ 3 ليالٍ في الأسبوع المعروض', () {
+      final late = buildStats(
+        settings: settings(bed: '23:00'), goals: const [], activities: const [],
+        sleepLogs: [
+          night('2026-11-14T23:50', '2026-11-15T06:00'),
+          night('2026-11-15T23:50', '2026-11-16T06:00'),
+          night('2026-11-16T23:00', '2026-11-17T06:00'),
+        ],
+        trips: const [], ideas: const [], days: const [], weekStart: ws, today: DateTime(2026, 11, 18),
+      );
+      expect(late.insights.first.text, 'تأخرتَ عن موعد نومك في 2 من 3 ليالٍ، بمتوسط 50 دقيقة.');
+      final streak = buildStats(
+        settings: settings(bed: '23:00'), goals: const [], activities: const [],
+        sleepLogs: [
+          night('2026-11-14T23:00', '2026-11-15T06:00'),
+          night('2026-11-15T23:05', '2026-11-16T06:00'),
+          night('2026-11-16T22:55', '2026-11-17T06:00'),
+        ],
+        trips: const [], ideas: const [], days: const [], weekStart: ws, today: DateTime(2026, 11, 18),
+      );
+      expect(streak.insights.first.text, 'التزمتَ بموعد نومك 3 ليالٍ متتالية. استمر!');
+    });
+
+    DayEngine commuteDay(DateTime day, int minutes) => DayEngine(
+          date: day,
+          dayStart: DateTime(day.year, day.month, day.day, 5),
+          dayEnd: DateTime(day.year, day.month, day.day, 23),
+          blocks: [block(BlockKind.commute, DateTime(day.year, day.month, day.day, 7), DateTime(day.year, day.month, day.day, 7).add(Duration(minutes: minutes)))],
+          gaps: const [],
+        );
+
+    test('المواصلات من trips عند وجودها (ولا تُجمع مع كتل الجدول)', () {
+      final s = buildStats(
+        settings: settings(), goals: const [], activities: const [], sleepLogs: const [],
+        trips: [trip(40, DateTime(2026, 11, 15, 8))], ideas: const [],
+        days: [commuteDay(DateTime(2026, 11, 14), 90)],
+        weekStart: ws, today: DateTime(2026, 11, 17),
+      );
+      expect(s.commuteKpi.value, 40);
+    });
+
+    test('بلا trips في الأسبوع المعروض: من كتل commute، والمقارنة بالأسبوع السابق من المصدر نفسه', () {
+      final s = buildStats(
+        settings: settings(), goals: const [], activities: const [], sleepLogs: const [],
+        trips: [trip(500, DateTime(2026, 11, 9, 8))], // a trip LAST week must not mix in
+        ideas: const [],
+        days: [commuteDay(DateTime(2026, 11, 14), 60), commuteDay(DateTime(2026, 11, 15), 60)],
+        prevDays: [commuteDay(DateTime(2026, 11, 7), 50), commuteDay(DateTime(2026, 11, 8), 50)],
+        weekStart: ws, today: DateTime(2026, 11, 17),
+      );
+      expect(s.commuteKpi.value, 120);
+      expect(s.commuteKpi.changePct, 20); // 120 vs 100
+      expect(s.insights.any((i) => i.kind == InsightKind.commute), isTrue);
     });
   });
 }

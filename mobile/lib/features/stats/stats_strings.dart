@@ -14,6 +14,7 @@ class StatsStrings {
   static const kpiNoData = '—';
   static const kpiSetBedtime = 'حدّد موعد نومك';
   static const vsPrev = 'عن الأسبوع السابق';
+  static const points = 'نقطة';
 
   // time distribution
   static const timeTitle = 'توزيع الوقت';
