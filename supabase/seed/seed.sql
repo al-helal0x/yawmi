@@ -20,6 +20,10 @@ declare
   p_home uuid; p_uni uuid; p_inst uuid; p_course uuid;
   g_read uuid; g_quran uuid; g_skill uuid; g_study uuid; g_course uuid;
   r_wed uuid;
+  -- انزياحات (بالدقائق) عن 23:00 و05:30: خارج ±30 = ليلة فائتة (-50 مبكر زائد، 75 متأخر، 50/-40 استيقاظ خارج الهامش)
+  bed_off int[] := array[-10, 5, 75, -5, 20, -50, 10];
+  wake_off int[] := array[-10, 20, 50, 0, -40];
+  d1 date; maghrib_txt text;
   bodies text[] := array[
     'يوم هادئ، أنجزت القراءة وراجعت جدول الأسبوع.',
     'كان الطريق طويلاً لكن استفدت منه بالاستماع إلى كتاب صوتي.',
@@ -44,7 +48,9 @@ begin
   update user_settings
      set display_name = 'مستخدم تجريبي', locale = 'ar', timezone = tz, city = 'الرياض',
          latitude = 24.7136, longitude = 46.6753, prayer_method = 3, theme = 'system',
-         week_start_day = 6, bedtime_after_isha_min = 90, safety_margin_pct = 10
+         week_start_day = 6, bedtime_after_isha_min = 90, safety_margin_pct = 10,
+         target_bedtime = '23:00', bedtime_tolerance_min = 30,
+         target_wake_time = '05:30', wake_tolerance_min = 30
    where user_id = uid;
 
   -- ── الأماكن ──
@@ -123,12 +129,15 @@ begin
                (uid, p_inst, p_home, pg_temp.seed_ts(d, '17:30'), pg_temp.seed_ts(d, '18:35'), 65, 21000, 'auto');
     end if;
 
-    -- نوم الليلة السابقة (يُنسب ليوم الاستيقاظ d)
-    insert into sleep_logs (user_id, sleep_start, sleep_end, source, quality, notes)
-      values (uid, pg_temp.seed_ts(d - 1, '22:30') + make_interval(mins => (n * 7) % 40),
-                   pg_temp.seed_ts(d, '05:00') + make_interval(mins => (n * 11) % 30),
-                   case when n % 3 = 0 then 'manual' else 'watch' end::sleep_source,
-                   3 + (n % 3), case when n % 4 = 0 then 'استيقظت مرتين' else null end);
+    -- نوم الليلة السابقة (يُنسب ليوم الاستيقاظ d). الانزياحات تنتج ليالي محققة وفائتة
+    -- بالنسبة لـ 23:00 ± 30 و05:30 ± 30؛ وكل ليلة سابعة بلا سجل (لا تُحتسب لا نجاحاً ولا فشلاً).
+    if n % 7 <> 5 then
+      insert into sleep_logs (user_id, sleep_start, sleep_end, source, quality, notes)
+        values (uid, pg_temp.seed_ts(d - 1, '23:00') + make_interval(mins => bed_off[1 + (n % 7)]),
+                     pg_temp.seed_ts(d, '05:30') + make_interval(mins => wake_off[1 + (n % 5)]),
+                     case when n % 3 = 0 then 'manual' else 'watch' end::sleep_source,
+                     3 + (n % 3), case when n % 4 = 0 then 'استيقظت مرتين' else null end);
+    end if;
 
     -- قراءة يومية
     insert into activities (user_id, goal_id, title, domain, started_at, duration_min, status, notes)
@@ -192,5 +201,20 @@ begin
             to_char(time '16:55' - make_interval(mins => d - date '2026-11-15'), 'HH24:MI'),
             to_char(time '18:20' - make_interval(mins => d - date '2026-11-15'), 'HH24:MI'));
   end loop;
+
+  -- ── ربط بالصلاة (المرحلة 2) ──
+  -- حدث غداً قبل المغرب بـ 30 دقيقة: starts_at المحسوبة = وقت المغرب المخزَّن − 30 (وفق algorithms.md §5)
+  d1 := today + 1;
+  select maghrib into maghrib_txt from prayer_cache where user_id = uid and date = d1 and method = 3;
+  insert into events (user_id, title, kind, starts_at, ends_at, status, notes, anchor_prayer, anchor_offset_min)
+    values (uid, 'مشي قبل المغرب', 'other',
+            pg_temp.seed_ts(d1, maghrib_txt::time - interval '30 minutes'),
+            pg_temp.seed_ts(d1, maghrib_txt::time - interval '30 minutes' + interval '45 minutes'),
+            'planned', 'مرتبط بالمغرب: −30', 'maghrib', -30);
+
+  -- فكرة مهمة بتذكير عند الفجر غداً
+  insert into ideas (user_id, title, body, kind, status, priority, tags, source, remind_prayer, remind_offset_min, remind_date)
+    values (uid, 'مراجعة ملخص الخوارزميات بعد الفجر', 'عشر دقائق قبل الخروج للجامعة.', 'task', 'active', 3,
+            '{دراسة}', 'typed', 'fajr', 0, d1);
 end
 $seed$;

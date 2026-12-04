@@ -28,8 +28,12 @@ class _SettingsFormState extends ConsumerState<SettingsForm> {
   late final TextEditingController _city;
   late final TextEditingController _lat;
   late final TextEditingController _lng;
-  late final TextEditingController _bedtime;
+  late final TextEditingController _afterIsha;
   late final TextEditingController _margin;
+  late final TextEditingController _bedTol;
+  late final TextEditingController _wakeTol;
+  String? _bedtime; // 'HH:MM' or null
+  String? _wake;
   late int _method;
   late String _timezone;
   late int _weekStart;
@@ -46,8 +50,12 @@ class _SettingsFormState extends ConsumerState<SettingsForm> {
     _city = TextEditingController(text: s.city ?? '');
     _lat = TextEditingController(text: s.latitude?.toString() ?? '');
     _lng = TextEditingController(text: s.longitude?.toString() ?? '');
-    _bedtime = TextEditingController(text: '${s.bedtimeAfterIshaMin}');
+    _afterIsha = TextEditingController(text: '${s.bedtimeAfterIshaMin}');
     _margin = TextEditingController(text: '${s.safetyMarginPct}');
+    _bedTol = TextEditingController(text: '${s.bedtimeToleranceMin}');
+    _wakeTol = TextEditingController(text: '${s.wakeToleranceMin}');
+    _bedtime = s.targetBedtime;
+    _wake = s.targetWakeTime;
     _method = SettingsStrings.prayerMethods.containsKey(s.prayerMethod) ? s.prayerMethod : 3;
     _timezone = s.timezone == 'UTC' && widget.onboarding ? guessTimezone() : s.timezone;
     if (!SettingsStrings.timezones.contains(_timezone)) _timezone = 'UTC';
@@ -57,7 +65,7 @@ class _SettingsFormState extends ConsumerState<SettingsForm> {
 
   @override
   void dispose() {
-    for (final c in [_name, _city, _lat, _lng, _bedtime, _margin]) {
+    for (final c in [_name, _city, _lat, _lng, _afterIsha, _margin, _bedTol, _wakeTol]) {
       c.dispose();
     }
     super.dispose();
@@ -100,9 +108,13 @@ class _SettingsFormState extends ConsumerState<SettingsForm> {
         'prayer_method': _method,
         'timezone': _timezone,
         'week_start_day': _weekStart,
-        'bedtime_after_isha_min': parseIntBounded(_bedtime.text, min: 0, max: 600) ?? 90,
+        'bedtime_after_isha_min': parseIntBounded(_afterIsha.text, min: 0, max: 600) ?? 90,
         'safety_margin_pct': parseIntBounded(_margin.text, min: 0, max: 90) ?? 10,
         'theme': _theme.wire,
+        'target_bedtime': _bedtime,
+        'bedtime_tolerance_min': parseIntBounded(_bedTol.text, min: 5, max: 180) ?? 30,
+        'target_wake_time': _wake,
+        'wake_tolerance_min': parseIntBounded(_wakeTol.text, min: 5, max: 180) ?? 30,
       });
       ref.invalidate(reminderSyncProvider);
       ref.invalidate(prayerDayProvider);
@@ -115,6 +127,26 @@ class _SettingsFormState extends ConsumerState<SettingsForm> {
       if (mounted) setState(() => _saving = false);
     }
   }
+
+  Future<void> _pickTime(bool bed) async {
+    final cur = (bed ? _bedtime : _wake) ?? (bed ? '23:00' : '05:30');
+    final p = cur.split(':');
+    final t = await showTimePicker(context: context, initialTime: TimeOfDay(hour: int.tryParse(p[0]) ?? 23, minute: int.tryParse(p.length > 1 ? p[1] : '0') ?? 0));
+    if (t == null) return;
+    final v = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+    setState(() => bed ? _bedtime = v : _wake = v);
+  }
+
+  Widget _timeRow(String label, String? value, bool bed) => InputDecorator(
+        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+        child: Row(children: [
+          Expanded(child: Text(value ?? SettingsStrings.notSet, textDirection: TextDirection.ltr, textAlign: TextAlign.start)),
+          TextButton(onPressed: () => _pickTime(bed), child: const Text(SettingsStrings.setTime)),
+          if (value != null) IconButton(tooltip: SettingsStrings.clearTime, icon: const Icon(Icons.clear), onPressed: () => setState(() => bed ? _bedtime = null : _wake = null)),
+        ]),
+      );
+
+  String? _tolerance(String? v) => parseIntBounded(v, min: 5, max: 180) == null ? SettingsStrings.toleranceRange : null;
 
   String? _coord(String? v, double min, double max) {
     final t = (v ?? '').trim();
@@ -203,7 +235,7 @@ class _SettingsFormState extends ConsumerState<SettingsForm> {
             Row(children: [
               Expanded(
                 child: TextFormField(
-                  controller: _bedtime,
+                  controller: _afterIsha,
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(labelText: SettingsStrings.bedtimeAfterIsha, border: OutlineInputBorder()),
                   validator: (v) => parseIntBounded(v, min: 0, max: 600) == null ? SettingsStrings.invalidNumber : null,
@@ -219,7 +251,27 @@ class _SettingsFormState extends ConsumerState<SettingsForm> {
                 ),
               ),
             ]),
+            _section(SettingsStrings.sleep),
+            Text(SettingsStrings.sleepHint, style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 10),
+            _timeRow(SettingsStrings.targetBedtime, _bedtime, true),
             gap,
+            TextFormField(
+              controller: _bedTol,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: SettingsStrings.bedtimeTolerance, border: OutlineInputBorder()),
+              validator: _tolerance,
+            ),
+            gap,
+            _timeRow(SettingsStrings.targetWake, _wake, false),
+            gap,
+            TextFormField(
+              controller: _wakeTol,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: SettingsStrings.wakeTolerance, border: OutlineInputBorder()),
+              validator: _tolerance,
+            ),
+            _section(SettingsStrings.theme),
             SegmentedButton<ThemePref>(
               segments: const [
                 ButtonSegment(value: ThemePref.light, label: Text(SettingsStrings.themeLight), icon: Icon(Icons.light_mode_outlined)),

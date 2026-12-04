@@ -85,6 +85,12 @@ class LocalDatabase implements SyncStore {
     return [for (final x in r) _decode(x)];
   }
 
+  /// ALL rows including soft-deleted ones (backup export / import merge), insertion order.
+  Future<List<Map<String, dynamic>>> allRows(String table) async {
+    final r = await _db.query('"$table"', orderBy: 'rowid ASC');
+    return [for (final x in r) _decode(x)];
+  }
+
   // ---- local writes ----
 
   /// Writes [json] (must contain id + updated_at) and marks it dirty.

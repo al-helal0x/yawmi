@@ -10,7 +10,7 @@ import { localSearch } from './filter';
 import { pick } from './ui';
 
 /** columns we are allowed to send back (never `search`, which is a generated column) */
-export const IDEA_FIELDS = ['id', 'title', 'body', 'kind', 'status', 'priority', 'tags', 'source', 'remind_at', 'link_url', 'meta', 'pinned'] as const;
+export const IDEA_FIELDS = ['id', 'title', 'body', 'kind', 'status', 'priority', 'tags', 'source', 'remind_at', 'remind_prayer', 'remind_offset_min', 'remind_date', 'link_url', 'meta', 'pinned'] as const;
 export type IdeaPayload = Pick<Idea, (typeof IDEA_FIELDS)[number]>;
 
 export function ideaPayload(i: Idea): IdeaPayload { return pick(i, IDEA_FIELDS) as IdeaPayload; }
@@ -18,7 +18,7 @@ export function ideaPayload(i: Idea): IdeaPayload { return pick(i, IDEA_FIELDS) 
 export function newIdea(p: { title: string; kind?: IdeaKind; body?: string | null; tags?: string[] }): Omit<IdeaPayload, 'id'> {
   return {
     title: p.title.trim(), body: p.body?.trim() ? p.body.trim() : null, kind: p.kind ?? 'other', status: 'inbox', priority: 0,
-    tags: p.tags ?? [], source: 'typed', remind_at: null, link_url: null, meta: {}, pinned: false,
+    tags: p.tags ?? [], source: 'typed', remind_at: null, remind_prayer: null, remind_offset_min: 0, remind_date: null, link_url: null, meta: {}, pinned: false,
   };
 }
 

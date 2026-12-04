@@ -34,3 +34,38 @@ describe('settings draft', () => {
     expect(JSON.parse(f.text)).toEqual({ a: 1 });
   });
 });
+
+describe('sleep settings (phase 2)', () => {
+  const base = () => draftFromSettings(defaultSettings(), false);
+  it('defaults: no targets, tolerance 30', () => {
+    expect(base()).toMatchObject({ target_bedtime: '', target_wake_time: '', bedtime_tolerance_min: '30', wake_tolerance_min: '30' });
+    expect(validateSettings(base(), { requireLocation: false })).toEqual({});
+  });
+  it('loads stored values', () => {
+    const d = draftFromSettings({ ...defaultSettings(), target_bedtime: '23:00', bedtime_tolerance_min: 45, target_wake_time: '05:30', wake_tolerance_min: 20 }, true);
+    expect(d).toMatchObject({ target_bedtime: '23:00', bedtime_tolerance_min: '45', target_wake_time: '05:30', wake_tolerance_min: '20' });
+  });
+  it('validates HH:MM', () => {
+    for (const bad of ['25:99', '24:00', '9', 'ab:cd', '12:5']) {
+      expect(validateSettings({ ...base(), target_bedtime: bad }, { requireLocation: false }).target_bedtime).toBeTruthy();
+      expect(validateSettings({ ...base(), target_wake_time: bad }, { requireLocation: false }).target_wake_time).toBeTruthy();
+    }
+    for (const ok of ['23:00', '00:30', '7:05', '']) {
+      expect(validateSettings({ ...base(), target_bedtime: ok }, { requireLocation: false }).target_bedtime).toBeUndefined();
+    }
+  });
+  it('tolerance must be an integer in 5–180', () => {
+    for (const bad of ['4', '181', '', '2.5', '-10', 'x']) {
+      expect(validateSettings({ ...base(), bedtime_tolerance_min: bad }, { requireLocation: false }).bedtime_tolerance_min).toBeTruthy();
+      expect(validateSettings({ ...base(), wake_tolerance_min: bad }, { requireLocation: false }).wake_tolerance_min).toBeTruthy();
+    }
+    for (const ok of ['5', '30', '180']) {
+      expect(validateSettings({ ...base(), bedtime_tolerance_min: ok, wake_tolerance_min: ok }, { requireLocation: false })).toEqual({});
+    }
+  });
+  it('patch: zero-padded HH:MM or null, numeric tolerances', () => {
+    expect(draftToPatch({ ...base(), target_bedtime: '7:05', bedtime_tolerance_min: '45', target_wake_time: '', wake_tolerance_min: '15' }))
+      .toMatchObject({ target_bedtime: '07:05', bedtime_tolerance_min: 45, target_wake_time: null, wake_tolerance_min: 15 });
+    expect(draftToPatch(base())).toMatchObject({ target_bedtime: null, target_wake_time: null });
+  });
+});

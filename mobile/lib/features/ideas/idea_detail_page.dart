@@ -6,6 +6,7 @@ import '../../core/notifications/notification_service.dart';
 import '../../shared/enums.dart';
 import '../../shared/models/models.dart';
 import '../../shared/repo.dart';
+import 'idea_reminders.dart';
 import 'idea_text.dart';
 import 'ideas_strings.dart';
 
@@ -27,6 +28,10 @@ class _IdeaDetailPageState extends ConsumerState<IdeaDetailPage> {
   int _priority = 0;
   bool _pinned = false;
   DateTime? _remindAt;
+  PrayerName? _remindPrayer;
+  int _remindOffset = 0;
+  String? _remindDate;
+  String? _prayerPreview;
   String? _titleError;
 
   @override
@@ -58,8 +63,61 @@ class _IdeaDetailPageState extends ConsumerState<IdeaDetailPage> {
         _priority = _idea!.priority.clamp(0, 3);
         _pinned = _idea!.pinned;
         _remindAt = _idea!.remindAt?.toLocal();
+        _remindPrayer = _idea!.remindPrayer;
+        _remindOffset = _idea!.remindOffsetMin;
+        _remindDate = _idea!.remindDate;
       }
     });
+    _updatePrayerPreview();
+  }
+
+  Future<void> _updatePrayerPreview() async {
+    final p = _remindPrayer;
+    final d = _remindDate;
+    if (p == null || d == null) {
+      if (mounted) setState(() => _prayerPreview = null);
+      return;
+    }
+    final at = await resolveIdeaPrayerReminder(Idea.create(title: '').copyWithJson({
+      'remind_prayer': p.wire,
+      'remind_offset_min': _remindOffset,
+      'remind_date': d,
+    }));
+    if (!mounted) return;
+    setState(() => _prayerPreview = at == null ? null : '${_two(at.hour)}:${_two(at.minute)}');
+  }
+
+  static String _two(int n) => n.toString().padLeft(2, '0');
+
+  Future<void> _togglePrayerReminder(bool on) async {
+    setState(() {
+      if (on) {
+        _remindPrayer = PrayerName.fajr;
+        _remindOffset = 0;
+        final t = DateTime.now().add(const Duration(days: 1));
+        _remindDate = '${t.year.toString().padLeft(4, '0')}-${_two(t.month)}-${_two(t.day)}';
+      } else {
+        _remindPrayer = null;
+        _remindOffset = 0;
+        _remindDate = null;
+        _prayerPreview = null;
+      }
+    });
+    await _updatePrayerPreview();
+  }
+
+  Future<void> _pickPrayerDate() async {
+    final now = DateTime.now();
+    final initial = DateTime.tryParse(_remindDate ?? '') ?? now.add(const Duration(days: 1));
+    final d = await showDatePicker(
+      context: context,
+      initialDate: initial.isBefore(now) ? now : initial,
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: DateTime(now.year + 3),
+    );
+    if (d == null || !mounted) return;
+    setState(() => _remindDate = '${d.year.toString().padLeft(4, '0')}-${_two(d.month)}-${_two(d.day)}');
+    await _updatePrayerPreview();
   }
 
   void _snack(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
@@ -103,9 +161,13 @@ class _IdeaDetailPageState extends ConsumerState<IdeaDetailPage> {
       'tags': parseTags(_tags.text),
       'pinned': _pinned,
       'remind_at': _remindAt?.toUtc().toIso8601String(),
+      'remind_prayer': _remindPrayer?.wire,
+      'remind_offset_min': _remindPrayer == null ? 0 : _remindOffset,
+      'remind_date': _remindPrayer == null ? null : _remindDate,
     });
     final saved = await repoOf<Idea>().upsert(updated);
     await _syncReminder(saved);
+    await syncIdeaPrayerReminder(saved);
     if (!mounted) return saved;
     setState(() => _idea = saved);
     if (!quiet) _snack(IdeasStrings.saved);
@@ -136,6 +198,7 @@ class _IdeaDetailPageState extends ConsumerState<IdeaDetailPage> {
     if (ok != true) return;
     try {
       await cancelReminder(widget.id);
+      await cancelReminder('${widget.id}:prayer');
     } catch (_) {}
     await repoOf<Idea>().softDelete(widget.id);
     if (mounted) context.pop();
@@ -283,6 +346,68 @@ class _IdeaDetailPageState extends ConsumerState<IdeaDetailPage> {
                       icon: const Icon(Icons.close),
                       onPressed: () => setState(() => _remindAt = null),
                     ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  secondary: Icon(Icons.mosque_outlined, color: cs.primary),
+                  title: const Text(IdeasStrings.prayerReminder),
+                  subtitle: const Text(IdeasStrings.prayerReminderHint),
+                  value: _remindPrayer != null,
+                  onChanged: _togglePrayerReminder,
+                ),
+                if (_remindPrayer != null) ...[
+                  Wrap(spacing: 6, children: [
+                    for (final p in PrayerName.values)
+                      ChoiceChip(
+                        label: Text(p.labelAr),
+                        selected: _remindPrayer == p,
+                        onSelected: (_) {
+                          setState(() => _remindPrayer = p);
+                          _updatePrayerPreview();
+                        },
+                      ),
+                  ]),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    const Text(IdeasStrings.prayerOffset),
+                    IconButton(
+                      tooltip: IdeasStrings.offsetMinus,
+                      icon: const Icon(Icons.remove_circle_outline),
+                      onPressed: () {
+                        setState(() => _remindOffset = (_remindOffset - 5).clamp(-180, 180));
+                        _updatePrayerPreview();
+                      },
+                    ),
+                    Text(_remindOffset == 0 ? '0' : '${_remindOffset > 0 ? '+' : '−'}${_remindOffset.abs()}', textDirection: TextDirection.ltr),
+                    IconButton(
+                      tooltip: IdeasStrings.offsetPlus,
+                      icon: const Icon(Icons.add_circle_outline),
+                      onPressed: () {
+                        setState(() => _remindOffset = (_remindOffset + 5).clamp(-180, 180));
+                        _updatePrayerPreview();
+                      },
+                    ),
+                    const Text(IdeasStrings.minutesUnit),
+                  ]),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.event),
+                    title: Text(_remindDate ?? '—', textDirection: TextDirection.ltr),
+                    subtitle: const Text(IdeasStrings.prayerDate),
+                    onTap: _pickPrayerDate,
+                  ),
+                  if (_prayerPreview != null)
+                    Text('${IdeasStrings.prayerResult}: $_prayerPreview  (${prayerReminderLabel(_remindPrayer!, _remindOffset)})',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: cs.primary, fontWeight: FontWeight.bold)),
+                ],
+              ]),
             ),
           ),
           const SizedBox(height: 16),

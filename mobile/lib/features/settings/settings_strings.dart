@@ -33,9 +33,22 @@ class SettingsStrings {
   static const themeDark = 'داكن';
   static const themeSystem = 'حسب النظام';
 
+  static const sleep = 'النوم';
+  static const targetBedtime = 'موعد النوم المستهدف';
+  static const targetWake = 'موعد الاستيقاظ المستهدف';
+  static const bedtimeTolerance = 'هامش موعد النوم (دقيقة)';
+  static const wakeTolerance = 'هامش الاستيقاظ (دقيقة)';
+  static const notSet = 'غير محدد';
+  static const setTime = 'حدّد';
+  static const clearTime = 'إزالة';
+  static const toleranceRange = 'القيمة بين 5 و180';
+  static const sleepHint = 'عند تحديد موعد نوم ثابت ينتهي يومك عنده بدل «العشاء + مدة».';
+
   static const reminders = 'التذكيرات';
   static const prayerReminders = 'تذكير بالصلاة';
   static const prepReminders = 'تنبيه قبل المواعيد بـ 30 دقيقة';
+  static const bedtimeReminder = 'تذكير قبل موعد النوم بـ 30 دقيقة';
+  static const bedtimeReminderNeedsTarget = 'حدّد موعد النوم المستهدف أولاً';
 
   static const trips = 'الرحلات';
   static const tracking = 'تتبع الرحلات تلقائياً';

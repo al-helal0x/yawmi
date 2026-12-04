@@ -8,7 +8,7 @@ import '../../core/db/repo_bootstrap.dart' show localDatabase;
 import '../../core/sync/sync_engine.dart';
 import '../auth/auth_controller.dart';
 import '../schedule/schedule_reminders.dart';
-import 'export_service.dart';
+import 'backup/backup_section.dart';
 import 'settings_form.dart';
 import 'settings_providers.dart';
 import 'settings_strings.dart';
@@ -23,7 +23,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   bool _tracking = false;
   bool _prayerReminders = true;
   bool _prepReminders = true;
-  bool _exporting = false;
+  bool _bedtimeReminder = false;
   bool _prefsLoaded = false;
 
   @override
@@ -36,11 +36,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final t = await LocalPrefs.getBool(LocalPrefs.trackingKey, fallback: false);
     final p = await LocalPrefs.getBool(LocalPrefs.prayerRemindersKey, fallback: true);
     final r = await LocalPrefs.getBool(LocalPrefs.prepRemindersKey, fallback: true);
+    final b = await LocalPrefs.getBool(LocalPrefs.bedtimeReminderKey, fallback: false);
     if (!mounted) return;
     setState(() {
       _tracking = t;
       _prayerReminders = p;
       _prepReminders = r;
+      _bedtimeReminder = b;
       _prefsLoaded = true;
     });
   }
@@ -49,26 +51,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     setState(() => apply(value));
     await LocalPrefs.setBool(key, value);
     if (reminders) ref.invalidate(reminderSyncProvider);
-  }
-
-  Future<void> _export() async {
-    setState(() => _exporting = true);
-    try {
-      final path = await exportData();
-      if (!mounted) return;
-      showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text(SettingsStrings.export),
-          content: SelectableText(SettingsStrings.exported(path), textDirection: TextDirection.ltr),
-          actions: [TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text(SettingsStrings.confirm))],
-        ),
-      );
-    } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(SettingsStrings.exportFailed)));
-    } finally {
-      if (mounted) setState(() => _exporting = false);
-    }
   }
 
   Future<void> _signOut() async {
@@ -132,6 +114,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   value: _prepReminders,
                   onChanged: _prefsLoaded ? (v) => _toggle(LocalPrefs.prepRemindersKey, v, (x) => _prepReminders = x, reminders: true) : null,
                 ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(SettingsStrings.bedtimeReminder),
+                  subtitle: settings.targetBedtime == null ? const Text(SettingsStrings.bedtimeReminderNeedsTarget) : null,
+                  value: _bedtimeReminder && settings.targetBedtime != null,
+                  onChanged: _prefsLoaded && settings.targetBedtime != null ? (v) => _toggle(LocalPrefs.bedtimeReminderKey, v, (x) => _bedtimeReminder = x, reminders: true) : null,
+                ),
                 title(SettingsStrings.trips),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
@@ -140,12 +129,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   value: _tracking,
                   onChanged: _prefsLoaded ? (v) => _toggle(LocalPrefs.trackingKey, v, (x) => _tracking = x) : null,
                 ),
-                title(SettingsStrings.data),
-                OutlinedButton.icon(
-                  onPressed: _exporting ? null : _export,
-                  icon: _exporting ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.download_outlined),
-                  label: Text(_exporting ? SettingsStrings.exporting : SettingsStrings.export),
-                ),
+                const BackupSection(),
                 if (!kIsDemo) ...[
                   title(SettingsStrings.sync),
                   ListTile(

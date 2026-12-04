@@ -13,6 +13,7 @@ class ShellStrings {
   static const places = 'الأماكن';
   static const trips = 'الرحلات';
   static const sleep = 'النوم';
+  static const stats = 'لوحة المعلومات';
   static const settings = 'الإعدادات';
 
   static const syncIdle = 'تمت المزامنة';

@@ -154,6 +154,7 @@ class _MoreSheet extends ConsumerWidget {
     (Icons.place_outlined, ShellStrings.places, '/places'),
     (Icons.route_outlined, ShellStrings.trips, '/trips'),
     (Icons.bedtime_outlined, ShellStrings.sleep, '/sleep'),
+    (Icons.insights_outlined, ShellStrings.stats, '/stats'), // Member 5 owns the page
     (Icons.settings_outlined, ShellStrings.settings, '/settings'),
   ];
 

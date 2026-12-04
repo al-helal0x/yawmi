@@ -4,11 +4,14 @@ import { Button, Input } from '@/shared/ui';
 import { useRows, useSoftDelete, useUpsertRow } from '@/shared/lib/useTable';
 import type { CalEvent } from '@/shared/types/entities';
 import type { ResolvedBlock } from '@/shared/types/engine';
-import { BlockKindLabelAr, BlockKindValues, EventStatusLabelAr, EventStatusValues } from '@/shared/types/enums';
+import { BlockKindLabelAr, BlockKindValues, EventStatusLabelAr, EventStatusValues, PrayerNameLabelAr, PrayerNameValues } from '@/shared/types/enums';
 import { isoDow, hhmmOn } from '@/shared/lib/time';
 import Modal from './Modal';
 import { Field, Select, TextArea, Toggle } from './formControls';
-import { draftFromBlock, draftFromEvent, emptyEventDraft, endsNextDay, eventDraftToPayload, validateEventDraft, type EventDraft } from './eventDraft';
+import { anchorPreview, draftFromBlock, draftFromEvent, durationFromTimes, emptyEventDraft, endsNextDay, eventDraftToPayload, validateEventDraft, type EventDraft } from './eventDraft';
+import { usePrayerTimes } from '@/features/prayer/usePrayerTimes';
+import { isValidISODate } from './dates';
+import { formatClock } from './format';
 import { strings } from './strings';
 
 const S = strings.eventForm;
@@ -32,18 +35,26 @@ export default function EventForm({ dateISO, event, fromBlock, onClose }: Props)
   const del = useSoftDelete('events');
   const set = (p: Partial<EventDraft>) => setD((x) => ({ ...x, ...p }));
 
+  // Prayer times of the chosen date drive the anchored preview (and are what gets stored).
+  const prayerQ = usePrayerTimes(isValidISODate(d.date) ? d.date : dateISO);
+  const prayer = prayerQ.data;
+  const preview = anchorPreview(d, prayer);
+  const toggleAnchor = (on: boolean) =>
+    set(on ? { anchored: true, duration_min: durationFromTimes(d) }
+      : { anchored: false, ...(preview ? { start: formatClock(preview.start), end: formatClock(preview.end) } : {}) });
+
   const dow = /^\d{4}-\d{2}-\d{2}$/.test(d.date) ? isoDow(hhmmOn(d.date, '12:00')) : null;
   const dayRoutines = (routines.data ?? []).filter((r) => !dow || r.day_of_week === dow);
   const title = event ? S.editTitle : fromBlock ? S.exceptionTitle : S.addTitle;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const errs = validateEventDraft(d);
+    const errs = validateEventDraft(d, { prayerAvailable: !!prayer });
     setErrors(errs);
     setFailed(false);
     if (Object.keys(errs).length) return;
     try {
-      await upsert.mutateAsync({ ...(event ? { id: event.id } : {}), ...eventDraftToPayload(d) });
+      await upsert.mutateAsync({ ...(event ? { id: event.id } : {}), ...eventDraftToPayload(d, prayer) });
       onClose();
     } catch { setFailed(true); }
   };
@@ -75,12 +86,55 @@ export default function EventForm({ dateISO, event, fromBlock, onClose }: Props)
         <Field label={S.date} error={errors.date}>
           <Input type="date" dir="ltr" value={d.date} onChange={(e) => set({ date: e.target.value })} />
         </Field>
-        <div className="grid grid-cols-2 gap-2">
-          <Field label={S.start}><Input type="time" dir="ltr" value={d.start} onChange={(e) => set({ start: e.target.value })} /></Field>
-          <Field label={S.end}><Input type="time" dir="ltr" value={d.end} onChange={(e) => set({ end: e.target.value })} /></Field>
+        <div className="space-y-2 rounded-xl border border-slate-100 p-3">
+          <Toggle checked={d.anchored} onChange={toggleAnchor} label={S.anchor} />
+          {d.anchored && (
+            <>
+              <p className="text-xs text-muted">{S.anchorHint}</p>
+              <div className="grid grid-cols-3 gap-2">
+                <Field label={S.anchorPrayer}>
+                  <Select value={d.anchor_prayer} onChange={(e) => set({ anchor_prayer: e.target.value as EventDraft['anchor_prayer'] })}>
+                    {PrayerNameValues.map((p) => <option key={p} value={p}>{PrayerNameLabelAr[p]}</option>)}
+                  </Select>
+                </Field>
+                <Field label={S.anchorDir}>
+                  <Select value={d.anchor_dir} onChange={(e) => set({ anchor_dir: e.target.value as EventDraft['anchor_dir'] })}>
+                    <option value="before">{S.anchorBefore}</option>
+                    <option value="after">{S.anchorAfter}</option>
+                  </Select>
+                </Field>
+                <Field label={S.anchorOffset} error={errors.anchor}>
+                  <Input type="number" inputMode="numeric" min={0} max={720} dir="ltr" value={d.anchor_offset} onChange={(e) => set({ anchor_offset: e.target.value })} />
+                </Field>
+              </div>
+              {prayerQ.isLoading && <p className="text-xs text-muted">{S.anchorLoading}</p>}
+              {prayer && (
+                <>
+                  <Field label={S.anchorDuration} error={errors.duration}>
+                    <Input type="number" inputMode="numeric" min={1} dir="ltr" value={d.duration_min} onChange={(e) => set({ duration_min: e.target.value })} />
+                  </Field>
+                  {preview && (
+                    <p role="status" className="rounded-lg bg-brand-light px-3 py-2 text-sm text-brand-dark">
+                      {S.anchorResult(formatClock(preview.start), formatClock(preview.end))}
+                    </p>
+                  )}
+                </>
+              )}
+              {!prayerQ.isLoading && !prayer && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{S.anchorUnavailable}</p>}
+            </>
+          )}
         </div>
-        {errors.times && <p role="alert" className="-mt-3 text-xs text-red-600">{errors.times}</p>}
-        {endsNextDay(d) && <p className="-mt-3 text-xs text-muted">{S.nextDayHint}</p>}
+
+        {(!d.anchored || (!prayerQ.isLoading && !prayer)) && (
+          <>
+            <div className="grid grid-cols-2 gap-2">
+              <Field label={S.start}><Input type="time" dir="ltr" value={d.start} onChange={(e) => set({ start: e.target.value })} /></Field>
+              <Field label={S.end}><Input type="time" dir="ltr" value={d.end} onChange={(e) => set({ end: e.target.value })} /></Field>
+            </div>
+            {errors.times && <p role="alert" className="-mt-3 text-xs text-red-600">{errors.times}</p>}
+            {endsNextDay(d) && <p className="-mt-3 text-xs text-muted">{S.nextDayHint}</p>}
+          </>
+        )}
 
         <Field label={S.place}>
           <Select value={d.place_id} onChange={(e) => set({ place_id: e.target.value })}>

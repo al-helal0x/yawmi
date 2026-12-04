@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../shared/enums.dart';
 import '../../shared/models/models.dart';
 import '../../shared/repo.dart';
+import 'idea_reminders.dart' show prayerReminderLabel;
 import 'ideas_providers.dart';
 import 'ideas_strings.dart';
 import 'quick_capture_sheet.dart';
@@ -120,6 +121,7 @@ class _IdeaTile extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       child: ListTile(
         onTap: () => context.push('/ideas/${idea.id}'),
+        leading: idea.kind == IdeaKind.task ? Icon(Icons.task_alt, color: cs.primary) : null,
         title: Text(idea.title, maxLines: 2, overflow: TextOverflow.ellipsis),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 4),
@@ -129,6 +131,12 @@ class _IdeaTile extends StatelessWidget {
             if (idea.source == IdeaSource.voice) const Icon(Icons.mic, size: 14),
             if (idea.source == IdeaSource.share) const Icon(Icons.share, size: 14),
             if (idea.remindAt != null) const Icon(Icons.alarm, size: 14),
+            if (idea.remindPrayer != null)
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.mosque_outlined, size: 14, color: cs.primary),
+                const SizedBox(width: 2),
+                Text(prayerReminderLabel(idea.remindPrayer!, idea.remindOffsetMin), style: TextStyle(fontSize: 12, color: cs.primary)),
+              ]),
             for (final t in idea.tags.take(3)) Text('#$t', style: const TextStyle(fontSize: 12)),
           ]),
         ),

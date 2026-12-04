@@ -35,4 +35,18 @@ class SleepStrings {
   static String atFajr() => 'استيقظت مع الفجر';
   static String fajrAt(String t) => 'الفجر $t';
   static String synced(int n) => n == 0 ? 'لا جديد للمزامنة' : 'تمت مزامنة $n ليلة';
+
+  // adherence (phase 2)
+  static const adherenceTitle = 'الالتزام بموعد النوم';
+  static const adherenceSetTarget = 'حدّد موعد نومك';
+  static const adherenceSetTargetHint = 'حدّد موعد النوم المستهدف في الإعدادات لنحسب التزامك.';
+  static const adherenceEmpty = 'سجّل نومك لعدة ليالٍ لترى التزامك بالموعد.';
+  static const adherenceRate = 'نسبة الالتزام';
+  static const adherenceStreak = 'السلسلة';
+  static const adherenceMet = 'ليالٍ محققة';
+  static const adherenceMissed = 'ليالٍ فائتة';
+  static const adherenceChartCaption = 'وقت النوم الفعلي لآخر 14 ليلة (الحزمة الخضراء = الهامش)';
+  static String streakNights(int n) => n == 0 ? 'لا سلسلة' : '$n ليالٍ';
+  static String tooltip(String date, String clock, int dev) =>
+      '$date\nنمت $clock (${dev > 0 ? '+' : ''}$dev د)';
 }

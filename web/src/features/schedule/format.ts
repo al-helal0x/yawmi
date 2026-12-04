@@ -1,7 +1,7 @@
 // OWNER: Member 2 — Arabic formatting helpers shared by schedule / prayer / settings.
 // Digits are Western (0-9) everywhere, matching the HH:MM values in the contracts.
 import type { Routine } from '@/shared/types/entities';
-import { PrayerNameLabelAr } from '@/shared/types/enums';
+import { PrayerNameLabelAr, type PrayerName } from '@/shared/types/enums';
 import { hhmmOn } from '@/shared/lib/time';
 
 const unit = (n: number, one: string, two: string, few: string, many: string, genitive: boolean) => {
@@ -58,4 +58,11 @@ export function describeEnd(r: Pick<Routine, 'end_mode' | 'end_time' | 'end_pray
   if (r.end_mode === 'fixed') return r.end_time ? r.end_time.slice(0, 5) : '—';
   if (r.end_mode === 'prayer_relative') return r.end_prayer ? offsetPhrase(PrayerNameLabelAr[r.end_prayer], r.end_offset_min ?? 0) : '—';
   return r.duration_min ? `لمدة ${formatDuration(r.duration_min, { genitive: true })}` : '—';
+}
+
+/** Small badge for a prayer-anchored block: «الفجر + 15» / «المغرب − 30» / «العصر». */
+export function anchorBadge(prayer: PrayerName, offsetMin: number | undefined): string {
+  const label = PrayerNameLabelAr[prayer];
+  const o = offsetMin ?? 0;
+  return o === 0 ? label : `${label} ${o > 0 ? '+' : '−'} ${Math.abs(o)}`;
 }

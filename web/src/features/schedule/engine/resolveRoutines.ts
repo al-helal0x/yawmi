@@ -4,6 +4,7 @@ import type { CalEvent, PrayerDay, Routine, UserSettings } from '@/shared/types/
 import type { ResolvedBlock } from '@/shared/types/engine';
 import type { PrayerName } from '@/shared/types/enums';
 import { addMinutes, hhmmOn, isoDow, toISODate } from '@/shared/lib/time';
+import { anchoredTimes, storedDurationMin } from './anchor';
 
 const HHMM = /^\d{1,2}:\d{2}/;
 
@@ -91,13 +92,18 @@ export function resolveDay(
   for (const e of dayEvents) {
     // A skipped exception only hides its routine block and adds nothing.
     if (e.is_exception && e.routine_id && e.status === 'skipped') continue;
+    // Prayer-anchored events are recomputed from this day's prayer times (duration kept);
+    // without prayer times the stored starts_at/ends_at are used as-is (§5).
+    const anchored = e.anchor_prayer
+      ? anchoredTimes(dateISO, prayer, e.anchor_prayer, e.anchor_offset_min, storedDurationMin(e.starts_at, e.ends_at))
+      : null;
     blocks.push({
       routineId: e.routine_id,
       eventId: e.id,
       title: e.title,
       kind: e.kind,
-      start: new Date(e.starts_at).toISOString(),
-      end: new Date(e.ends_at).toISOString(),
+      start: (anchored?.start ?? new Date(e.starts_at)).toISOString(),
+      end: (anchored?.end ?? new Date(e.ends_at)).toISOString(),
       placeId: e.place_id,
       companionGoalId: null,
     });

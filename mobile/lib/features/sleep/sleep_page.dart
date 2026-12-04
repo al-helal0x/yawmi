@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../shared/enums.dart';
 import '../../shared/models/models.dart';
+import 'package:go_router/go_router.dart';
+import 'adherence_chart.dart';
 import 'health_sleep_service.dart';
 import 'sleep_form.dart';
 import 'sleep_logic.dart';
@@ -114,6 +116,8 @@ class _SleepPageState extends ConsumerState<SleepPage> {
                   ),
                 ),
               const SizedBox(height: 12),
+              const _AdherenceCard(),
+              const SizedBox(height: 12),
               Wrap(spacing: 8, children: [
                 OutlinedButton.icon(
                   onPressed: _syncing ? null : _connect,
@@ -209,4 +213,63 @@ class _NightsChart extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Phase 2: adherence to the target bedtime (contracts/algorithms.md §4) + chart #5.
+class _AdherenceCard extends ConsumerWidget {
+  const _AdherenceCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final a = ref.watch(sleepAdherenceProvider);
+    final cs = Theme.of(context).colorScheme;
+    final w = a.window;
+    final met = w.bedtimeMetNights ?? 0;
+    return Card(
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(SleepStrings.adherenceTitle, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          if (!a.hasTarget) ...[
+            const Text(SleepStrings.adherenceSetTargetHint),
+            const SizedBox(height: 8),
+            FilledButton.tonalIcon(
+              onPressed: () => context.go('/settings'),
+              icon: const Icon(Icons.bedtime_outlined),
+              label: const Text(SleepStrings.adherenceSetTarget),
+            ),
+          ] else if (w.trackedNights == 0)
+            const Text(SleepStrings.adherenceEmpty)
+          else ...[
+            Row(children: [
+              Expanded(child: _Stat(label: SleepStrings.adherenceRate, value: '${w.bedtimeRatePct}%', color: cs.primary)),
+              Expanded(child: _Stat(label: SleepStrings.adherenceStreak, value: SleepStrings.streakNights(w.bedtimeStreak ?? 0))),
+              Expanded(child: _Stat(label: SleepStrings.adherenceMet, value: '$met')),
+              Expanded(child: _Stat(label: SleepStrings.adherenceMissed, value: '${w.trackedNights - met}')),
+            ]),
+            const SizedBox(height: 12),
+            Text(SleepStrings.adherenceChartCaption, style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 8),
+            AdherenceChart(adherence: w, from: a.from, targetBedtime: a.target!, tolerance: a.tolerance),
+          ],
+        ]),
+      ),
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({required this.label, required this.value, this.color});
+  final String label;
+  final String value;
+  final Color? color;
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        Text(value, style: Theme.of(context).textTheme.titleLarge?.copyWith(color: color, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 2),
+        Text(label, style: Theme.of(context).textTheme.bodySmall, textAlign: TextAlign.center),
+      ]);
 }

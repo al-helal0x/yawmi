@@ -32,7 +32,11 @@ class PrayerService {
     final method = settings?.prayerMethod ?? kDefaultPrayerMethod;
     final iso = toIsoDate(date);
     final key = _key(iso, method, lat, lng);
-    return _inFlight[key] ??= _load(iso, lat, lng, method, key).whenComplete(() => _inFlight.remove(key));
+    // NOTE: the whenComplete callback must use a block body. `() => _inFlight.remove(key)` returns the very
+    // future being completed, and whenComplete waits for a returned future => the request would never finish.
+    return _inFlight[key] ??= _load(iso, lat, lng, method, key).whenComplete(() {
+      _inFlight.remove(key);
+    });
   }
 
   /// Warms the cache for [days] days starting at [from] (default 7).

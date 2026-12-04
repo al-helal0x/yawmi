@@ -48,3 +48,12 @@ export function allTags(ideas: Idea[]): string[] {
   for (const i of ideas) if (!i.deleted_at) for (const t of i.tags ?? []) s.add(t);
   return [...s].sort((a, b) => a.localeCompare(b, 'ar'));
 }
+
+const PRAYER_AR: Record<string, string> = { fajr: 'الفجر', sunrise: 'الشروق', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء' };
+/** «الفجر + 15 د» / «المغرب − 30 د» / «عند العشاء»; null when the idea has no prayer-linked reminder. */
+export function prayerReminderLabel(i: Pick<Idea, 'remind_prayer' | 'remind_offset_min'>): string | null {
+  if (!i.remind_prayer) return null;
+  const off = i.remind_offset_min ?? 0;
+  const name = PRAYER_AR[i.remind_prayer] ?? i.remind_prayer;
+  return off === 0 ? `عند ${name}` : `${name} ${off > 0 ? '+' : '−'} ${Math.abs(off)} د`;
+}

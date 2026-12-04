@@ -82,3 +82,31 @@ export function ScheduleFields({ d, set, errors }: P) {
     </div>
   );
 }
+
+function TimeField({ label, hint, value, error, onChange }: { label: string; hint?: string; value: string; error?: string; onChange: (v: string) => void }) {
+  return (
+    <Field label={label} hint={hint} error={error}>
+      <div className="flex items-center gap-2">
+        <Input type="time" dir="ltr" value={value} onChange={(e) => onChange(e.target.value)} />
+        {value && <button type="button" className="shrink-0 text-xs text-brand hover:underline" onClick={() => onChange('')}>{F.clearTime}</button>}
+      </div>
+    </Field>
+  );
+}
+
+export function SleepFields({ d, set, errors }: P) {
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <TimeField label={F.targetBedtime} hint={F.targetBedtimeHint} value={d.target_bedtime} error={errors.target_bedtime} onChange={(v) => set({ target_bedtime: v })} />
+        <Field label={F.bedtimeTolerance} hint={F.toleranceHint} error={errors.bedtime_tolerance_min}>
+          <Input type="number" inputMode="numeric" min={5} max={180} dir="ltr" value={d.bedtime_tolerance_min} onChange={(e) => set({ bedtime_tolerance_min: e.target.value })} />
+        </Field>
+        <TimeField label={F.targetWake} value={d.target_wake_time} error={errors.target_wake_time} onChange={(v) => set({ target_wake_time: v })} />
+        <Field label={F.wakeTolerance} hint={F.toleranceHint} error={errors.wake_tolerance_min}>
+          <Input type="number" inputMode="numeric" min={5} max={180} dir="ltr" value={d.wake_tolerance_min} onChange={(e) => set({ wake_tolerance_min: e.target.value })} />
+        </Field>
+      </div>
+    </div>
+  );
+}

@@ -1,6 +1,6 @@
 // اختبارات Deno: deno test supabase/functions/export-data
 import assert from 'node:assert/strict';
-import { createHandler, EXPORT_TABLES, type ExportStore } from './handler.ts';
+import { BACKUP_FORMAT, BACKUP_VERSION, createHandler, EXPORT_TABLES, type ExportStore } from './handler.ts';
 
 const USER = 'aaaaaaaa-0000-0000-0000-00000000000a';
 const OTHER = 'bbbbbbbb-0000-0000-0000-00000000000b';
@@ -28,12 +28,14 @@ Deno.test('الجداول المصدَّرة هي الـ11 بأسمائها ال
     ['user_settings', 'places', 'goals', 'routines', 'events', 'trips', 'sleep_logs', 'activities', 'journal_entries', 'ideas', 'prayer_cache']);
 });
 
-Deno.test('الشكل: exported_at + tables بكل الجداول حتى الفارغة', async () => {
+Deno.test('الشكل: format + version + exported_at + tables بكل الجداول حتى الفارغة', async () => {
   const { handler } = setup({});
   const res = await handler(get());
   assert.equal(res.status, 200);
   const j = await res.json();
-  assert.deepEqual(Object.keys(j), ['exported_at', 'tables']);
+  assert.deepEqual(Object.keys(j), ['format', 'version', 'exported_at', 'tables']);
+  assert.equal(j.format, 'yawmi-backup');
+  assert.equal(j.version, 2);
   assert.equal(j.exported_at, '2026-11-14T10:00:00.000Z');
   assert.deepEqual(Object.keys(j.tables), [...EXPORT_TABLES]);
   for (const t of EXPORT_TABLES) assert.deepEqual(j.tables[t], []);
@@ -70,4 +72,19 @@ Deno.test('401 بلا مصادقة، 405 لغير GET/POST، 500 عند فشل �
   assert.equal((await setup({}).handler(new Request('http://x/', { method: 'PUT' }))).status, 405);
   assert.equal((await setup({}, { fail: true }).handler(get())).status, 500);
   assert.equal((await setup({}).handler(new Request('http://x/', { method: 'OPTIONS' }))).status, 200);
+});
+
+Deno.test('ثوابت النسخ الاحتياطي مطابقة للعقد (format=yawmi-backup, version=2)', () => {
+  assert.equal(BACKUP_FORMAT, 'yawmi-backup');
+  assert.equal(BACKUP_VERSION, 2);
+});
+
+Deno.test('الرد قابل للاستيراد: يمرّ على قواعد التحقق (format/version/tables المعروفة)', async () => {
+  const { handler } = setup({ ideas: [{ id: 'i1', user_id: USER, title: 'x', remind_prayer: 'fajr', remind_offset_min: 0, remind_date: '2026-11-16' }] });
+  const j = await (await handler(get())).json();
+  assert.equal(j.format, 'yawmi-backup');
+  assert.ok([1, 2].includes(j.version));
+  assert.ok(Object.keys(j.tables).every((t) => (EXPORT_TABLES as readonly string[]).includes(t)));
+  assert.equal(j.tables.ideas[0].remind_prayer, 'fajr', 'الحقول الجديدة تُصدَّر كما هي');
+  assert.ok(Date.parse(j.exported_at) > 0);
 });

@@ -1,4 +1,5 @@
 // OWNER: Member 4. Implements contracts/algorithms.md §1 (resolveDay). Pure Dart (no Flutter imports).
+import '../../../core/prayer/prayer_logic.dart' show isFallbackPrayer;
 import '../../../shared/engine_types.dart';
 import '../../../shared/enums.dart';
 import '../../../shared/models/models.dart';
@@ -73,13 +74,25 @@ List<ResolvedBlock> resolveDay(
 
   for (final e in dayEvents) {
     if (e.isException && e.status == EventStatus.skipped) continue; // skipped exception: nothing added
+    var start = e.startsAt.toLocal();
+    var end = e.endsAt.toLocal();
+    final anchor = e.anchorPrayer;
+    // Prayer-anchored event (algorithms.md §5): start = prayer + offset, the stored duration is kept.
+    // Without real prayer times for the day (approximate fallback) the stored times are used as they are.
+    if (anchor != null && !isFallbackPrayer(prayer)) {
+      final w = anchoredWindow(date, prayer, anchor, e.anchorOffsetMin, end.difference(start));
+      if (w != null) {
+        start = w.start;
+        end = w.end;
+      }
+    }
     blocks.add(ResolvedBlock(
       eventId: e.id,
       routineId: e.routineId,
       title: e.title,
       kind: e.kind,
-      start: e.startsAt.toLocal(),
-      end: e.endsAt.toLocal(),
+      start: start,
+      end: end,
       placeId: e.placeId,
     ));
   }
@@ -136,4 +149,23 @@ DateTime? _resolveEnd(Routine r, String dateIso, PrayerDay prayer, DateTime star
   }
   if (!end.isAfter(start)) end = end.add(const Duration(days: 1));
   return end;
+}
+
+/// Window of a prayer-anchored task on [date]: `start = prayer + offsetMin`, `end = start + duration`.
+/// Returns null if the prayer time is unreadable.
+({DateTime start, DateTime end})? anchoredWindow(DateTime date, PrayerDay prayer, PrayerName anchor, int offsetMin, Duration duration) {
+  try {
+    final start = hhmmOn(toIsoDate(date), prayerTimeOf(prayer, anchor)).add(Duration(minutes: offsetMin));
+    return (start: start, end: start.add(duration));
+  } on FormatException {
+    return null;
+  } on RangeError {
+    return null;
+  }
+}
+
+/// Short label for a block anchored to a prayer, e.g. "الفجر + 15" / "المغرب − 30" / "الظهر".
+String anchorLabel(PrayerName anchor, int offsetMin) {
+  if (offsetMin == 0) return anchor.labelAr;
+  return '${anchor.labelAr} ${offsetMin > 0 ? '+' : '−'} ${offsetMin.abs()}';
 }

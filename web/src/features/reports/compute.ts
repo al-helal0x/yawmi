@@ -6,6 +6,13 @@ import { GoalDomainValues } from '@/shared/types/enums';
 import { hhmmOn, toISODate } from '@/shared/lib/time';
 import { sleepMinutes } from '../sleep/sleepStats';
 import { tripMinutes } from '../places/tripStats';
+import type { Gap, ResolvedBlock } from '@/shared/types/engine';
+import type { BlockKind, IdeaStatus } from '@/shared/types/enums';
+import { BlockKindValues } from '@/shared/types/enums';
+import type { Adherence } from '../sleep/sleepAdherence';
+import { routeStats, type RouteStat } from '../places/tripStats';
+import type { PrayerDay } from '@/shared/types/entities';
+import type { PrayerName } from '@/shared/types/enums';
 
 export interface WeeklyReport {
   week_start: string; week_end: string;
@@ -82,4 +89,168 @@ export const hasAnyData = (r: WeeklyReport) => r.invested_min > 0 || r.avg_sleep
 
 export function delta(cur: number, prev: number): { diff: number; pct: number | null } {
   return { diff: cur - prev, pct: prev > 0 ? Math.round(((cur - prev) / prev) * 100) : null };
+}
+
+// ───────────────────────── Phase 2 — dashboard aggregations (contracts/dashboard_spec.md, algorithms.md §7) ─────────────────────────
+const MS_MIN = 60000;
+const minutesOf = (a: string | Date, b: string | Date) => Math.round((new Date(b).getTime() - new Date(a).getTime()) / MS_MIN);
+
+/** §7 time_by_kind: minutes per block kind for ONE day. Overlaps: the block that starts first wins; gaps count as `free`. */
+export function timeByKindForDay(blocks: ResolvedBlock[], gaps: Gap[]): Record<BlockKind, number> {
+  const out = Object.fromEntries(BlockKindValues.map((k) => [k, 0])) as Record<BlockKind, number>;
+  const sorted = blocks
+    .map((b, i) => ({ b, i, s: new Date(b.start).getTime(), e: new Date(b.end).getTime() }))
+    .filter((x) => Number.isFinite(x.s) && Number.isFinite(x.e) && x.e > x.s)
+    .sort((a, b) => a.s - b.s || a.i - b.i);
+  let cursor = -Infinity; // end of everything already claimed (earlier-starting blocks cover [their start, cursor])
+  for (const x of sorted) {
+    const from = Math.max(x.s, cursor);
+    if (x.e > from) out[x.b.kind] += Math.round((x.e - from) / MS_MIN);
+    cursor = Math.max(cursor, x.e);
+  }
+  out.free += gaps.reduce((n, g) => n + g.minutes, 0);
+  return out;
+}
+
+export function timeByKind(days: { blocks: ResolvedBlock[]; gaps: Gap[] }[]): Record<BlockKind, number> {
+  const total = Object.fromEntries(BlockKindValues.map((k) => [k, 0])) as Record<BlockKind, number>;
+  for (const d of days) { const r = timeByKindForDay(d.blocks, d.gaps); for (const k of BlockKindValues) total[k] += r[k]; }
+  return total;
+}
+
+export type DomainStackRow = { date: string } & Record<GoalDomain, number>;
+/** Widget 3: 7 days × domain minutes (done activities). */
+export function dailyDomainStack(activities: Activity[], weekStart: string): DomainStackRow[] {
+  const rows = Array.from({ length: 7 }, (_, i) => ({ date: addDaysISO(weekStart, i), ...Object.fromEntries(GoalDomainValues.map((d) => [d, 0])) } as DomainStackRow));
+  for (const a of activities) {
+    if (a.deleted_at || a.status !== 'done') continue;
+    const row = rows.find((r) => r.date === toISODate(new Date(a.started_at)));
+    if (row) row[a.domain] += a.duration_min;
+  }
+  return rows;
+}
+
+/** Days of the week that have passed, counting today (0 for a future week, 7 for a past week). */
+export function elapsedDays(weekStart: string, today: string): number {
+  if (today < weekStart) return 0;
+  const end = addDaysISO(weekStart, 6);
+  if (today > end) return 7;
+  return Math.round((hhmmOn(today, '12:00').getTime() - hhmmOn(weekStart, '12:00').getTime()) / 86400000) + 1;
+}
+
+export interface GoalBar { goal_id: string; title: string; domain: GoalDomain; target_min: number; done_min: number; expected_min: number; pct: number }
+/** Widget 4: goals with a target, most behind first (lowest done/target), with the “expected by today” mark. */
+export function goalBars(goals: WeeklyReport['goals'], weekStart: string, today: string): GoalBar[] {
+  const el = elapsedDays(weekStart, today);
+  return goals.filter((g) => g.target_min > 0)
+    .map((g) => ({ ...g, expected_min: Math.round((g.target_min * el) / 7), pct: Math.round((g.done_min / g.target_min) * 100) }))
+    .sort((a, b) => a.done_min / a.target_min - b.done_min / b.target_min || a.title.localeCompare(b.title, 'ar'));
+}
+
+// ---- Widget 7: Gantt ----
+export interface GanttSegment { type: 'block' | 'gap'; kind?: BlockKind; title: string; startMin: number; endMin: number }
+export interface GanttRow { date: string; segments: GanttSegment[]; prayers: { name: PrayerName; min: number }[] }
+const hhmmToMin = (v: string) => { const [h, m] = v.slice(0, 5).split(':').map(Number); return h * 60 + m; };
+
+/** One row per date on a 0–1440 axis; items crossing midnight are split between the two rows. */
+export function ganttRows(dates: string[], items: { blocks: ResolvedBlock[]; gaps: Gap[] }[], prayers: (PrayerDay | undefined)[]): GanttRow[] {
+  const rows: GanttRow[] = dates.map((date, i) => ({
+    date, segments: [],
+    prayers: prayers[i] ? (['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as PrayerName[]).map((name) => ({ name, min: hhmmToMin(prayers[i]![name]) })) : [],
+  }));
+  const place = (s: Date, e: Date, seg: Omit<GanttSegment, 'startMin' | 'endMin'>) => {
+    for (const row of rows) {
+      const ds = hhmmOn(row.date, '00:00'), de = new Date(ds.getFullYear(), ds.getMonth(), ds.getDate() + 1);
+      const a = Math.max(s.getTime(), ds.getTime()), b = Math.min(e.getTime(), de.getTime());
+      if (b > a) row.segments.push({ ...seg, startMin: Math.round((a - ds.getTime()) / MS_MIN), endMin: Math.round((b - ds.getTime()) / MS_MIN) });
+    }
+  };
+  const seen = new Set<string>();
+  for (const it of items) {
+    for (const b of it.blocks) {
+      const key = `b|${b.routineId}|${b.eventId}|${b.start}|${b.end}`;
+      if (seen.has(key)) continue; seen.add(key);
+      place(new Date(b.start), new Date(b.end), { type: 'block', kind: b.kind, title: b.title });
+    }
+    for (const g of it.gaps) place(new Date(g.start), new Date(g.end), { type: 'gap', title: '' });
+  }
+  for (const r of rows) r.segments.sort((x, y) => x.startMin - y.startMin);
+  return rows;
+}
+
+// ---- Widget 1: KPIs ----
+export interface Kpi { value: number | null; prev: number | null; diff: number | null; pct: number | null }
+export interface Kpis { invested_min: Kpi; adherence_pct: Kpi; goals_pct: Kpi; commute_hours: Kpi }
+const kpi = (value: number | null, prev: number | null, relative: boolean): Kpi => {
+  if (value == null || prev == null) return { value, prev, diff: null, pct: null };
+  const d = delta(value, prev);
+  return { value, prev, diff: d.diff, pct: relative ? d.pct : d.diff }; // adherence/goals are already % → change in points
+};
+const round1 = (n: number) => Math.round(n * 10) / 10;
+export function computeKpis(cur: WeeklyReport, prev: WeeklyReport, curAdh: Adherence, prevAdh: Adherence): Kpis {
+  return {
+    invested_min: kpi(cur.invested_min, prev.invested_min, true),
+    adherence_pct: kpi(curAdh.bedtime_rate_pct ?? null, prevAdh.bedtime_rate_pct ?? null, false),
+    goals_pct: kpi(goalsProgress(cur.goals).target ? goalsProgress(cur.goals).pct : null, goalsProgress(prev.goals).target ? goalsProgress(prev.goals).pct : null, false),
+    commute_hours: kpi(round1(cur.commute_min / 60), round1(prev.commute_min / 60), true),
+  };
+}
+
+// ---- Widget 9: ideas funnel ----
+export function ideasFunnel(ideas: Idea[]): Record<IdeaStatus, number> {
+  const out: Record<IdeaStatus, number> = { inbox: 0, active: 0, done: 0, archived: 0 };
+  for (const i of ideas) if (!i.deleted_at) out[i.status] += 1;
+  return out;
+}
+
+// ---- Widget 10: trips per route ----
+export function weekTripRoutes(trips: Trip[], weekStart: string): RouteStat[] {
+  const days = Array.from({ length: 7 }, (_, i) => addDaysISO(weekStart, i));
+  return routeStats(trips.filter((t) => days.includes(toISODate(new Date(t.started_at)))));
+}
+
+// ---- Widget 11: insights (rules verbatim from dashboard_spec.md) ----
+export type InsightId = 'bedtime_late' | 'bedtime_streak' | 'goal_behind' | 'best_day' | 'free_unused' | 'inbox_backlog' | 'commute_up';
+export interface Insight { id: InsightId; priority: number; text: string }
+export interface InsightInput {
+  adherence: Adherence; hasBedtimeTarget: boolean;
+  goals: GoalBar[]; elapsed: number;
+  daily: WeeklyReport['daily']; freeMin: number; investedMin: number;
+  inboxCount: number; commuteMin: number; prevCommuteMin: number;
+  dayName: (dateISO: string) => string;
+}
+const MAX_INSIGHTS = 4;
+
+export function buildInsights(i: InsightInput): Insight[] {
+  const out: Insight[] = [];
+  const a = i.adherence;
+  // 1 — late bedtime
+  if (i.hasBedtimeTarget && a.tracked_nights >= 3 && (a.bedtime_rate_pct ?? 100) < 60) {
+    const missed = a.nights.filter((n) => n.bedtime_met === false);
+    const late = missed.filter((n) => (n.bedtime_dev_min ?? 0) > 0);
+    if (late.length) {
+      const avgLate = Math.round(late.reduce((s, n) => s + (n.bedtime_dev_min as number), 0) / late.length);
+      out.push({ id: 'bedtime_late', priority: 1, text: `تأخرتَ عن موعد نومك في ${missed.length} من ${a.tracked_nights} ليالٍ، بمتوسط ${avgLate} دقيقة.` });
+    }
+  }
+  // 2 — streak
+  if ((a.bedtime_streak ?? 0) >= 3) out.push({ id: 'bedtime_streak', priority: 2, text: `التزمتَ بموعد نومك ${a.bedtime_streak} ليالٍ متتالية. استمر!` });
+  // 3 — a goal far behind late in the week (the most behind one)
+  if (i.elapsed >= 5) {
+    const g = i.goals.find((x) => x.target_min > 0 && x.pct < 40);
+    if (g) out.push({ id: 'goal_behind', priority: 3, text: `هدف «${g.title}» متأخر: أنجزتَ ${g.pct}% والأسبوع يوشك على الانتهاء.` });
+  }
+  // 4 — best day
+  const best = [...i.daily].sort((x, y) => y.invested_min - x.invested_min || x.date.localeCompare(y.date))[0];
+  if (best && best.invested_min > 0) out.push({ id: 'best_day', priority: 4, text: `أفضل أيامك إنجازاً هو ${i.dayName(best.date)} (${best.invested_min} دقيقة).` });
+  // 5 — unused free time
+  if (i.freeMin - i.investedMin >= 300) out.push({ id: 'free_unused', priority: 5, text: `لديك حوالي ${Math.round((i.freeMin - i.investedMin) / 60)} ساعات فراغ لم تُسجّل لها نشاطاً هذا الأسبوع.` });
+  // 6 — inbox backlog
+  if (i.inboxCount >= 10) out.push({ id: 'inbox_backlog', priority: 6, text: `لديك ${i.inboxCount} فكرة في الوارد؛ خصص 10 دقائق لفرزها.` });
+  // 7 — commute up ≥ 20 %
+  if (i.prevCommuteMin > 0) {
+    const pct = Math.round(((i.commuteMin - i.prevCommuteMin) / i.prevCommuteMin) * 100);
+    if (pct >= 20) out.push({ id: 'commute_up', priority: 7, text: `زادت مواصلاتك ${pct}% عن الأسبوع الماضي.` });
+  }
+  return out.sort((x, y) => x.priority - y.priority).slice(0, MAX_INSIGHTS);
 }

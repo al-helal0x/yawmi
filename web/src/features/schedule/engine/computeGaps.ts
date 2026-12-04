@@ -59,16 +59,29 @@ export function computeGaps(
 export const FALLBACK_DAY_START = '05:00';
 export const FALLBACK_DAY_END = '22:00';
 
+const HHMM_STRICT = /^([01]?\d|2[0-3]):[0-5]\d$/;
+
 /**
- * Default day window: dayStart = Fajr, dayEnd = Isha + bedtime_after_isha_min.
- * Falls back to FALLBACK_DAY_START/END when prayer times are missing.
+ * Day window (§2 + §6): dayStart = Fajr. dayEnd = `target_bedtime` on the day when its hour is >= 12,
+ * otherwise on the next day; with no (valid) target_bedtime it is Isha + bedtime_after_isha_min.
+ * Missing prayer times: dayStart falls back to 05:00, and dayEnd to 22:00 unless a bedtime is set.
  */
-export function dayBounds(dateISO: string, prayer: PrayerDay | undefined, settings: Pick<UserSettings, 'bedtime_after_isha_min'>): { dayStart: Date; dayEnd: Date } {
-  if (prayer?.fajr && prayer?.isha) {
-    return {
-      dayStart: hhmmOn(dateISO, prayer.fajr.slice(0, 5)),
-      dayEnd: addMinutes(hhmmOn(dateISO, prayer.isha.slice(0, 5)), settings.bedtime_after_isha_min),
-    };
+export function dayBounds(
+  dateISO: string,
+  prayer: PrayerDay | undefined,
+  settings: Pick<UserSettings, 'bedtime_after_isha_min'> & { target_bedtime?: string | null },
+): { dayStart: Date; dayEnd: Date } {
+  const hasPrayer = !!(prayer?.fajr && prayer?.isha);
+  const dayStart = hasPrayer ? hhmmOn(dateISO, prayer!.fajr.slice(0, 5)) : hhmmOn(dateISO, FALLBACK_DAY_START);
+
+  const bed = settings.target_bedtime?.trim();
+  if (bed && HHMM_STRICT.test(bed)) {
+    let dayEnd = hhmmOn(dateISO, bed.padStart(5, '0'));
+    if (dayEnd.getHours() < 12) dayEnd = addMinutes(dayEnd, 24 * 60); // after midnight → next calendar day
+    return { dayStart, dayEnd };
   }
-  return { dayStart: hhmmOn(dateISO, FALLBACK_DAY_START), dayEnd: hhmmOn(dateISO, FALLBACK_DAY_END) };
+  const dayEnd = hasPrayer
+    ? addMinutes(hhmmOn(dateISO, prayer!.isha.slice(0, 5)), settings.bedtime_after_isha_min)
+    : hhmmOn(dateISO, FALLBACK_DAY_END);
+  return { dayStart, dayEnd };
 }

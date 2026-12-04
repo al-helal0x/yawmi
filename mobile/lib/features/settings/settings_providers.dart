@@ -45,6 +45,7 @@ class LocalPrefs {
   static const trackingKey = 'tracking_enabled'; // read by the trip tracker (Member 5)
   static const prayerRemindersKey = 'prayer_reminders_enabled';
   static const prepRemindersKey = 'prep_reminders_enabled';
+  static const bedtimeReminderKey = 'bedtime_reminder_enabled'; // default off: needs a target bedtime
 
   static Future<bool> getBool(String key, {required bool fallback}) async {
     try {

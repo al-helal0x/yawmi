@@ -2,6 +2,7 @@
 import { useCallback } from 'react';
 import { useRows, useUpsertRow } from '@/shared/lib/useTable';
 import type { UserSettings } from '@/shared/types/entities';
+import { DEFAULT_BEDTIME_TOLERANCE_MIN, DEFAULT_WAKE_TOLERANCE_MIN } from '@/shared/constants/phase2';
 
 const deviceTimezone = () => {
   try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; }
@@ -14,6 +15,7 @@ export function defaultSettings(): UserSettings {
     display_name: null, locale: 'ar', timezone: deviceTimezone(),
     city: 'مكة المكرمة', latitude: 21.4225, longitude: 39.8262,
     prayer_method: 3, theme: 'system', week_start_day: 6, bedtime_after_isha_min: 90, safety_margin_pct: 10,
+    target_bedtime: null, bedtime_tolerance_min: DEFAULT_BEDTIME_TOLERANCE_MIN, target_wake_time: null, wake_tolerance_min: DEFAULT_WAKE_TOLERANCE_MIN,
   };
 }
 

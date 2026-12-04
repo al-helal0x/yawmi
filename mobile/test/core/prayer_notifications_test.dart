@@ -5,6 +5,7 @@ import 'package:yawmi/core/prayer/prayer_logic.dart';
 import 'package:yawmi/shared/engine_types.dart';
 import 'package:yawmi/shared/enums.dart';
 import 'package:yawmi/shared/models/models.dart';
+import 'package:yawmi/features/schedule/engine/resolve_routines.dart';
 
 PrayerDay _day(String date) => PrayerDay.fromJson({
       'id': 'p-$date',
@@ -129,6 +130,45 @@ void main() {
       expect(r.length, 1);
       expect(r.single.title, 'استعد: كورس');
       expect(r.single.at, t(11, 40));
+    });
+  });
+  group('phase 2 reminders', () {
+    UserSettings st(String? bed) => UserSettings.fromJson({'id': 's', 'created_at': '2026-01-01T00:00:00Z', 'updated_at': '2026-01-01T00:00:00Z', 'target_bedtime': bed});
+
+    test('bedtime reminder: 30 min before, today only if still ahead, 7 nights', () {
+      final r = planBedtimeReminders(st('23:00'), DateTime(2026, 11, 15, 22, 45)); // 22:30 already passed
+      expect(r.length, 6);
+      expect(r.first.id, 'bedtime:2026-11-16');
+      expect(r.first.at, DateTime(2026, 11, 16, 22, 30));
+      expect(r.first.title, 'اقترب موعد النوم');
+      final all = planBedtimeReminders(st('23:00'), DateTime(2026, 11, 15, 8));
+      expect(all.length, 7);
+      expect(all.first.at, DateTime(2026, 11, 15, 22, 30));
+    });
+
+    test('bedtime after midnight belongs to the night of the previous day', () {
+      final r = planBedtimeReminders(st('00:30'), DateTime(2026, 11, 15, 8));
+      expect(r.first.at, DateTime(2026, 11, 16, 0, 0));
+      expect(r.first.id, 'bedtime:2026-11-15');
+    });
+
+    test('no target (or invalid) => nothing', () {
+      expect(planBedtimeReminders(st(null), DateTime(2026, 11, 15)), isEmpty);
+      expect(planBedtimeReminders(st('25:99'), DateTime(2026, 11, 15)), isEmpty);
+    });
+
+    test('class reminders follow the RESOLVED (prayer-anchored) time of an event', () {
+      final p = _day('2026-11-15');
+      final ev = CalEvent.fromJson({
+        'id': 'e1', 'created_at': '2026-01-01T00:00:00Z', 'updated_at': '2026-01-01T00:00:00Z',
+        'title': 'مراجعة', 'kind': 'course',
+        'starts_at': DateTime(2026, 11, 15, 10).toUtc().toIso8601String(),
+        'ends_at': DateTime(2026, 11, 15, 10, 30).toUtc().toIso8601String(),
+        'anchor_prayer': 'maghrib', 'anchor_offset_min': -30,
+      });
+      final blocks = resolveDay(DateTime(2026, 11, 15), const [], [ev], p, st(null));
+      final r = planBlockReminders(blocks, DateTime(2026, 11, 15, 9));
+      expect(r.single.at, DateTime(2026, 11, 15, 15, 55)); // 16:25 - 30 min
     });
   });
 }

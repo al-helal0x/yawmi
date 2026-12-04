@@ -1,4 +1,5 @@
-// export-data: GET → { exported_at, tables: { <table>: rows[] } } لكل الجداول الـ11 (بما فيها المحذوف ناعماً).
+// export-data: GET → { format, version, exported_at, tables: { <table>: rows[] } } لكل الجداول الـ11 (بما فيها المحذوف ناعماً).
+// الشكل هو ملف النسخ الاحتياطي نفسه (contracts/backup_format.md).
 import { errorResponse, json, preflight, type Authenticator } from '../_shared/http.ts';
 
 export const EXPORT_TABLES = [
@@ -6,6 +7,10 @@ export const EXPORT_TABLES = [
   'sleep_logs', 'activities', 'journal_entries', 'ideas', 'prayer_cache',
 ] as const;
 export type ExportTable = (typeof EXPORT_TABLES)[number];
+
+/** تعريف ملف النسخ الاحتياطي (backup_format.md): الاستيراد يقبل 1 و2 ويرفض الأحدث. */
+export const BACKUP_FORMAT = 'yawmi-backup';
+export const BACKUP_VERSION = 2;
 
 export interface ExportStore {
   /** كل صفوف المستخدم في الجدول (بما فيها المحذوفة ناعماً)، مرتّبة ترتيباً ثابتاً. */
@@ -46,7 +51,7 @@ export function createHandler<C>(deps: ExportDeps<C>): (req: Request) => Promise
         }),
       );
       const tables = Object.fromEntries(entries);
-      return json({ exported_at: now.toISOString(), tables }, 200, {
+      return json({ format: BACKUP_FORMAT, version: BACKUP_VERSION, exported_at: now.toISOString(), tables }, 200, {
         'content-disposition': `attachment; filename="yawmi-export-${now.toISOString().slice(0, 10)}.json"`,
       });
     } catch (e) {

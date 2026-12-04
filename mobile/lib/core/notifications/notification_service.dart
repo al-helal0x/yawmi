@@ -11,7 +11,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'notification_ids.dart';
 
-export 'notification_ids.dart' show PlannedReminder, notificationIdFor, planBlockReminders, planPrayerReminders;
+export 'notification_ids.dart' show PlannedReminder, notificationIdFor, planBedtimeReminders, planBlockReminders, planPrayerReminders;
 
 final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
 bool _ready = false;

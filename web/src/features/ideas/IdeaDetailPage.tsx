@@ -1,10 +1,12 @@
 // Member 3 — idea details/editing + conversion of the idea into a goal.
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { IdeaKindLabelAr, IdeaKindValues, IdeaStatusLabelAr, IdeaStatusValues, GoalDomainLabelAr, GoalDomainValues, type GoalDomain, type IdeaKind, type IdeaStatus } from '@/shared/types/enums';
+import { PrayerNameLabelAr, PrayerNameValues, type PrayerName, IdeaKindLabelAr, IdeaKindValues, IdeaStatusLabelAr, IdeaStatusValues, GoalDomainLabelAr, GoalDomainValues, type GoalDomain, type IdeaKind, type IdeaStatus } from '@/shared/types/enums';
 import type { Idea } from '@/shared/types/entities';
 import { Button, Card, EmptyState, Input, PageHeader, Spinner } from '@/shared/ui';
 import { useRows, useUpsertRow } from '@/shared/lib/useTable';
+import { usePrayerTimes } from '@/features/prayer/usePrayerTimes';
+import { addMinutes, hhmmOn, toISODate } from '@/shared/lib/time';
 import { ideaPayload, useDeleteIdea, useIdeas, useSaveIdea } from './hooks';
 import { parseTags } from './filter';
 import { ErrorNote, Select, Textarea, fromLocalInput, toLocalInput } from './ui';
@@ -40,6 +42,10 @@ function Editor({ idea, onGone }: { idea: Idea; onGone: () => void }) {
   const [author, setAuthor] = useState(String(idea.meta?.author ?? ''));
   const [pages, setPages] = useState(idea.meta?.pages != null ? String(idea.meta.pages) : '');
   const [pinned, setPinned] = useState(idea.pinned);
+  const tomorrow = () => { const d = new Date(); d.setDate(d.getDate() + 1); return toISODate(d); };
+  const [rPrayer, setRPrayer] = useState<PrayerName | ''>(idea.remind_prayer ?? '');
+  const [rOffset, setROffset] = useState(String(idea.remind_offset_min ?? 0));
+  const [rDate, setRDate] = useState(idea.remind_date ?? '');
   const [err, setErr] = useState('');
   const [done, setDone] = useState(false);
   const [goalOpen, setGoalOpen] = useState(false);
@@ -65,9 +71,13 @@ function Editor({ idea, onGone }: { idea: Idea; onGone: () => void }) {
     setErr('');
     if (!title.trim()) return setErr(s.titleRequired);
     if (link.trim() && !isHttp(link.trim())) return setErr(s.fieldLinkInvalid);
+    const off = Number(rOffset);
+    if (rPrayer && !/^\d{4}-\d{2}-\d{2}$/.test(rDate)) return setErr(s.remindDateRequired);
+    if (rPrayer && (!Number.isInteger(off) || Math.abs(off) > 720)) return setErr(s.remindOffsetInvalid);
     save.mutate({
       ...ideaPayload(idea), title: title.trim(), body: body.trim() || null, kind, status, priority, tags: parseTags(tags),
-      link_url: link.trim() || null, remind_at: fromLocalInput(remind), meta: buildMeta(), pinned,
+      link_url: link.trim() || null, remind_at: fromLocalInput(remind),
+      remind_prayer: rPrayer || null, remind_offset_min: rPrayer ? off : 0, remind_date: rPrayer ? rDate : null, meta: buildMeta(), pinned,
     }, { onSuccess: () => setDone(true), onError: (e) => setErr(e instanceof Error ? e.message : String(e)) });
   };
 
@@ -92,6 +102,7 @@ function Editor({ idea, onGone }: { idea: Idea; onGone: () => void }) {
     <div className="mx-auto max-w-2xl space-y-4">
       <Link to="/ideas" className="text-sm text-brand">← {s.back}</Link>
       <PageHeader title={idea.title} />
+      {kind === 'task' && <div className="rounded-xl bg-brand-light p-3 text-sm text-brand-dark">{s.taskHint}</div>}
       <Card className="space-y-3">
         <Input label={s.fieldTitle} value={title} onChange={(e) => setTitle(e.target.value)} />
         <Textarea label={s.fieldBody} rows={5} value={body} onChange={(e) => setBody(e.target.value)} />
@@ -116,6 +127,19 @@ function Editor({ idea, onGone }: { idea: Idea; onGone: () => void }) {
         <Input label={s.tags} value={tags} onChange={(e) => setTags(e.target.value)} placeholder={s.captureTags} />
         <Input label={s.fieldLink} dir="ltr" inputMode="url" placeholder="https://" value={link} onChange={(e) => setLink(e.target.value)} />
         <Input label={s.fieldRemind} type="datetime-local" value={remind} onChange={(e) => setRemind(e.target.value)} />
+        <fieldset className="space-y-3 rounded-xl border border-slate-200 p-3" data-testid="prayer-reminder">
+          <legend className="px-1 text-sm font-medium">🕌 {s.remindPrayerTitle}</legend>
+          <div className="grid grid-cols-3 gap-3">
+            <Select label={s.remindPrayer} value={rPrayer} onChange={(e) => { const v = e.target.value as PrayerName | ''; setRPrayer(v); if (v && !rDate) setRDate(tomorrow()); }}>
+              <option value="">{s.remindNoPrayer}</option>
+              {PrayerNameValues.map((p) => <option key={p} value={p}>{PrayerNameLabelAr[p]}</option>)}
+            </Select>
+            <Input label={s.remindOffset} type="number" step={5} disabled={!rPrayer} value={rOffset} onChange={(e) => setROffset(e.target.value)} />
+            <Input label={s.remindDate} type="date" disabled={!rPrayer} value={rDate} onChange={(e) => setRDate(e.target.value)} />
+          </div>
+          {rPrayer && /^\d{4}-\d{2}-\d{2}$/.test(rDate) && Number.isInteger(Number(rOffset)) && <PrayerPreview date={rDate} prayer={rPrayer} offset={Number(rOffset)} />}
+          <p className="text-xs text-muted">{s.remindPrayerHint}</p>
+        </fieldset>
         <ErrorNote error={err || null} />
         <div className="flex items-center gap-2">
           <Button onClick={onSave} disabled={save.isPending}>{s.save}</Button>
@@ -144,4 +168,15 @@ function Editor({ idea, onGone }: { idea: Idea; onGone: () => void }) {
       </Card>
     </div>
   );
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+/** Shows the resulting reminder time for the chosen prayer/offset/date (read-only use of the prayer hook). */
+function PrayerPreview({ date, prayer, offset }: { date: string; prayer: PrayerName; offset: number }) {
+  const { data, isLoading } = usePrayerTimes(date);
+  if (isLoading) return <div className="text-xs text-muted">{s.remindLoading}</div>;
+  const hhmm = data?.[prayer];
+  if (!hhmm) return <div className="text-xs text-amber-600">{s.remindNoTimes}</div>;
+  const at = addMinutes(hhmmOn(date, hhmm.slice(0, 5)), offset);
+  return <div className="text-sm text-brand" aria-live="polite">{s.remindWillAt(`${pad(at.getHours())}:${pad(at.getMinutes())}`, toISODate(at) === date ? PrayerNameLabelAr[prayer] : `${PrayerNameLabelAr[prayer]}، ${toISODate(at)}`)}</div>;
 }

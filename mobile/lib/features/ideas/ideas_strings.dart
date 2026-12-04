@@ -59,4 +59,15 @@ class IdeasStrings {
   static const convert = 'تحويل إلى هدف';
   static const convertTarget = 'الهدف الأسبوعي (بالدقائق)';
   static const convertDone = 'تم إنشاء الهدف';
+
+  // prayer-linked reminder (phase 2)
+  static const prayerReminder = 'تذكير مرتبط بالصلاة';
+  static const prayerReminderHint = 'يتحرك التذكير مع أوقات الصلاة تلقائياً';
+  static const prayerOffset = 'الإزاحة';
+  static const offsetMinus = 'أقل بخمس دقائق';
+  static const offsetPlus = 'أكثر بخمس دقائق';
+  static const minutesUnit = 'د';
+  static const prayerDate = 'تاريخ التذكير';
+  static const prayerResult = 'الوقت الناتج';
+  static const taskKind = 'مهمة';
 }

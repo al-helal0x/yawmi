@@ -48,13 +48,28 @@ List<Gap> computeGaps(List<ResolvedBlock> blocks, DateTime dayStart, DateTime da
   return gaps;
 }
 
-/// Day window per the contract: from Fajr to Isha + `bedtimeAfterIshaMin`.
+/// Day window (algorithms.md §6): from Fajr to
+///  * `target_bedtime` on [date] when its hour is >= 12, otherwise on the next day (e.g. 00:30), when set;
+///  * otherwise Isha + `bedtimeAfterIshaMin` (previous behaviour; also used if the target is unreadable).
 ({DateTime start, DateTime end}) dayBounds(DateTime date, PrayerDay prayer, UserSettings settings) {
   final iso = toIsoDate(date);
-  return (
-    start: hhmmOn(iso, prayer.fajr),
-    end: hhmmOn(iso, prayer.isha).add(Duration(minutes: settings.bedtimeAfterIshaMin)),
-  );
+  final start = hhmmOn(iso, prayer.fajr);
+  final fixed = targetBedtimeOn(date, settings.targetBedtime);
+  if (fixed != null && fixed.isAfter(start)) return (start: start, end: fixed);
+  return (start: start, end: hhmmOn(iso, prayer.isha).add(Duration(minutes: settings.bedtimeAfterIshaMin)));
+}
+
+/// The bedtime instant that closes the day [date] for a `HH:MM` target, or null if unset/invalid.
+DateTime? targetBedtimeOn(DateTime date, String? target) {
+  if (target == null || !RegExp(r'^([01]?\d|2[0-3]):[0-5]\d$').hasMatch(target.trim())) return null; // hhmmOn would roll '25:99' over silently
+  try {
+    final t = hhmmOn(toIsoDate(date), target.trim());
+    return t.hour >= 12 ? t : DateTime(t.year, t.month, t.day + 1, t.hour, t.minute);
+  } on FormatException {
+    return null;
+  } on RangeError {
+    return null;
+  }
 }
 
 /// Commute blocks that can be invested (shown with a suggestion but not counted as free gaps).

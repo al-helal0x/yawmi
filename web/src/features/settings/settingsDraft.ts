@@ -1,13 +1,16 @@
 // OWNER: Member 2 — pure draft/validation logic for settings & onboarding.
 import type { UserSettings } from '@/shared/types/entities';
+import { DEFAULT_BEDTIME_TOLERANCE_MIN, DEFAULT_WAKE_TOLERANCE_MIN } from '@/shared/constants/phase2';
 import { strings } from './strings';
 import type { SettingsPatch } from './useSettings';
 
 export interface SettingsDraft {
   display_name: string; city: string; latitude: string; longitude: string;
   prayer_method: number; timezone: string; week_start_day: number; bedtime_after_isha_min: string; safety_margin_pct: string;
+  /** Sleep goals ('' = not set). Times are HH:MM, tolerances 5–180 minutes (the DB enforces the same). */
+  target_bedtime: string; bedtime_tolerance_min: string; target_wake_time: string; wake_tolerance_min: string;
 }
-export type SettingsErrors = Partial<Record<'latitude' | 'longitude' | 'location' | 'timezone' | 'bedtime_after_isha_min' | 'safety_margin_pct', string>>;
+export type SettingsErrors = Partial<Record<'latitude' | 'longitude' | 'location' | 'timezone' | 'bedtime_after_isha_min' | 'safety_margin_pct' | 'target_bedtime' | 'bedtime_tolerance_min' | 'target_wake_time' | 'wake_tolerance_min', string>>;
 
 export function draftFromSettings(s: UserSettings, hasRow: boolean): SettingsDraft {
   return {
@@ -18,6 +21,8 @@ export function draftFromSettings(s: UserSettings, hasRow: boolean): SettingsDra
     longitude: hasRow && s.longitude != null ? String(s.longitude) : '',
     prayer_method: s.prayer_method, timezone: s.timezone, week_start_day: s.week_start_day,
     bedtime_after_isha_min: String(s.bedtime_after_isha_min), safety_margin_pct: String(s.safety_margin_pct),
+    target_bedtime: s.target_bedtime ?? '', bedtime_tolerance_min: String(s.bedtime_tolerance_min ?? DEFAULT_BEDTIME_TOLERANCE_MIN),
+    target_wake_time: s.target_wake_time ?? '', wake_tolerance_min: String(s.wake_tolerance_min ?? DEFAULT_WAKE_TOLERANCE_MIN),
   };
 }
 
@@ -25,6 +30,12 @@ const num = (s: string) => (s.trim() === '' ? NaN : Number(s));
 export function isValidTimezone(tz: string): boolean {
   try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; }
 }
+
+const HHMM = /^([01]?\d|2[0-3]):[0-5]\d$/;
+/** '7:05' → '07:05' (the database only accepts two-digit hours). */
+export const normalizeHHMM = (t: string) => t.trim().padStart(5, '0');
+export const isValidHHMM = (t: string) => HHMM.test(t.trim());
+const isTolerance = (s: string) => /^\d+$/.test(s.trim()) && Number(s) >= 5 && Number(s) <= 180;
 
 export function validateSettings(d: SettingsDraft, opts: { requireLocation: boolean }): SettingsErrors {
   const V = strings.validation;
@@ -39,6 +50,10 @@ export function validateSettings(d: SettingsDraft, opts: { requireLocation: bool
   if (!Number.isInteger(b) || b < 0 || b > 300) e.bedtime_after_isha_min = V.bedtime;
   const m = num(d.safety_margin_pct);
   if (!Number.isInteger(m) || m < 0 || m > 90) e.safety_margin_pct = V.safety;
+  if (d.target_bedtime.trim() !== '' && !isValidHHMM(d.target_bedtime)) e.target_bedtime = V.time;
+  if (d.target_wake_time.trim() !== '' && !isValidHHMM(d.target_wake_time)) e.target_wake_time = V.time;
+  if (!isTolerance(d.bedtime_tolerance_min)) e.bedtime_tolerance_min = V.tolerance;
+  if (!isTolerance(d.wake_tolerance_min)) e.wake_tolerance_min = V.tolerance;
   return e;
 }
 
@@ -54,6 +69,10 @@ export function draftToPatch(d: SettingsDraft): SettingsPatch {
     week_start_day: d.week_start_day,
     bedtime_after_isha_min: Number(d.bedtime_after_isha_min),
     safety_margin_pct: Number(d.safety_margin_pct),
+    target_bedtime: d.target_bedtime.trim() ? normalizeHHMM(d.target_bedtime) : null,
+    bedtime_tolerance_min: Number(d.bedtime_tolerance_min),
+    target_wake_time: d.target_wake_time.trim() ? normalizeHHMM(d.target_wake_time) : null,
+    wake_tolerance_min: Number(d.wake_tolerance_min),
   };
 }
 

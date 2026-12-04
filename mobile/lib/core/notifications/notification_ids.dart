@@ -3,6 +3,7 @@ import '../../shared/engine_types.dart';
 import '../../shared/enums.dart';
 import '../../shared/models/models.dart';
 import '../../shared/time_utils.dart';
+import '../../features/schedule/engine/compute_gaps.dart' show targetBedtimeOn;
 import '../prayer/prayer_logic.dart';
 
 /// flutter_local_notifications needs a 31-bit int id; derive it from the string id (FNV-1a, stable across runs).
@@ -64,6 +65,26 @@ List<PlannedReminder> planBlockReminders(
     ));
   }
   out.sort((a, b) => a.at.compareTo(b.at));
+  return out;
+}
+
+/// "Bedtime is close" reminders for the next [days] nights, [leadMin] minutes before `target_bedtime`.
+/// One-off notifications re-planned on every run (that is how a daily reminder works with `scheduleReminder`).
+List<PlannedReminder> planBedtimeReminders(UserSettings settings, DateTime now, {int days = 7, int leadMin = 30}) {
+  final out = <PlannedReminder>[];
+  for (var i = 0; i < days; i++) {
+    final day = DateTime(now.year, now.month, now.day + i);
+    final bedtime = targetBedtimeOn(day, settings.targetBedtime);
+    if (bedtime == null) return const []; // no target set
+    final at = bedtime.subtract(Duration(minutes: leadMin));
+    if (!at.isAfter(now)) continue;
+    out.add(PlannedReminder(
+      id: 'bedtime:${toIsoDate(day)}',
+      title: 'اقترب موعد النوم',
+      body: 'موعد نومك ${_hhmm(bedtime)} (بعد $leadMin دقيقة)',
+      at: at,
+    ));
+  }
   return out;
 }
 

@@ -7,6 +7,12 @@ class ScheduleStrings {
   static const addRoutine = 'إضافة روتين';
   static const editRoutine = 'تعديل الروتين';
   static const addEvent = 'إضافة حدث';
+  static const editEvent = 'تعديل الحدث';
+  static const anchorToPrayer = 'اربط بوقت الصلاة';
+  static const anchorHint = 'يتحرك الحدث تلقائياً مع تغيّر مواقيت الصلاة (التاريخ أو الموقع)';
+  static const resultTime = 'الوقت الناتج';
+  static const approxTimes = 'أوقات تقريبية';
+  static const bedtimeMark = 'موعد النوم';
   static const noBlocks = 'لا توجد مواعيد لهذا اليوم';
   static const noBlocksHint = 'أضف روتينك الأسبوعي ليظهر جدولك وفراغاتك هنا.';
   static const noRoutines = 'لم تضف أي روتين بعد';

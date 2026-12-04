@@ -1,7 +1,7 @@
 // OWNER: Member 2 — day timeline: blocks, free gaps with suggestions, prayer strip, quick actions.
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Pencil, Plus, SkipForward } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Moon, Pencil, Plus, SkipForward } from 'lucide-react';
 import { Button, Card, EmptyState, PageHeader, Spinner } from '@/shared/ui';
 import { useRows, useUpsertRow } from '@/shared/lib/useTable';
 import type { CalEvent } from '@/shared/types/entities';
@@ -14,7 +14,7 @@ import EventForm from './EventForm';
 import { addDaysISO, isValidISODate, weekStartISOFor } from './dates';
 import { buildTimeline, dayTotals, gapRemaining } from './engine/buildDay';
 import { draftFromBlock, eventDraftToPayload } from './eventDraft';
-import { formatClock, formatDayLabel, formatDuration } from './format';
+import { anchorBadge, formatClock, formatDayLabel, formatDuration } from './format';
 import { useDay, useLogActivity, useNow } from './hooks';
 import { strings } from './strings';
 
@@ -73,6 +73,7 @@ export default function TodayPage() {
     [actsQ.data, weekStartISO],
   );
 
+  const bedtime = /^([01]?\d|2[0-3]):[0-5]\d$/.test(day.settings.target_bedtime ?? '') ? (day.settings.target_bedtime as string).padStart(5, '0') : null;
   const timeline = useMemo(() => buildTimeline(day.blocks, day.gaps), [day.blocks, day.gaps]);
   const totals = useMemo(() => dayTotals(day.blocks, day.gaps), [day.blocks, day.gaps]);
 
@@ -191,6 +192,7 @@ export default function TodayPage() {
                       <span className={`font-medium ${event?.status === 'done' ? 'line-through' : ''}`}>{b.title}</span>
                       <span className="rounded-full px-2 py-0.5 text-xs text-white" style={{ background: color }}>{BlockKindLabelAr[b.kind]}</span>
                       {event && <span className="rounded-full bg-canvas px-2 py-0.5 text-xs text-muted">{event.is_exception ? strings.block.exception : strings.block.event} · {EventStatusLabelAr[event.status]}</span>}
+                      {event?.anchor_prayer && <span className="rounded-full bg-brand-light px-2 py-0.5 text-xs text-brand-dark" title={strings.eventForm.anchor}>{anchorBadge(event.anchor_prayer, event.anchor_offset_min)}</span>}
                     </div>
                     <div className="mt-0.5 text-xs text-muted">
                       <span className="tabular-nums" dir="ltr">{formatClock(b.start)} – {formatClock(b.end)}</span> · {formatDuration(mins)}{place ? ` · ${place.name}` : ''}
@@ -221,6 +223,14 @@ export default function TodayPage() {
             );
           })}
         </ol>
+      )}
+
+      {bedtime && (
+        <div className="flex items-center gap-2 rounded-xl bg-indigo-50 px-3 py-2 text-sm text-indigo-900" role="note">
+          <Moon size={16} aria-hidden />
+          <span className="font-medium">{S.bedtime}</span>
+          <span className="tabular-nums" dir="ltr">{bedtime}</span>
+        </div>
       )}
 
       <div className="text-center"><Link to="/routines" className="text-sm text-brand hover:underline">{S.manageRoutines}</Link></div>

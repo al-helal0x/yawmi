@@ -15,6 +15,8 @@ final reminderSyncProvider = FutureProvider<void>((ref) async {
   final tomorrowIso = toIsoDate(DateTime(now.year, now.month, now.day + 1));
   final prayerOn = await LocalPrefs.getBool(LocalPrefs.prayerRemindersKey, fallback: true);
   final prepOn = await LocalPrefs.getBool(LocalPrefs.prepRemindersKey, fallback: true);
+  final bedtimeOn = await LocalPrefs.getBool(LocalPrefs.bedtimeReminderKey, fallback: false);
+  final settings = ref.watch(effectiveSettingsProvider); // re-plan when the bedtime target changes
 
   final today = await ref.watch(dayPlanProvider(todayIso).future);
   final tomorrow = await ref.watch(dayPlanProvider(tomorrowIso).future);
@@ -22,5 +24,6 @@ final reminderSyncProvider = FutureProvider<void>((ref) async {
   // Approximate fallback times must not produce wrong alarms.
   final days = [today.prayer, tomorrow.prayer].where((d) => !isFallbackPrayer(d)).toList();
   await replaceReminders('prayer', prayerOn ? planPrayerReminders(days, now) : const []);
+  await replaceReminders('bedtime', bedtimeOn ? planBedtimeReminders(settings, now) : const []);
   await replaceReminders('prep', prepOn ? planBlockReminders([...today.blocks, ...tomorrow.blocks], now) : const []);
 });

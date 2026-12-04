@@ -4,7 +4,12 @@ import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Toolt
 import type { SleepLog } from '@/shared/types/entities';
 import { Button, Card, EmptyState, PageHeader, Spinner } from '@/shared/ui';
 import { ErrorNote, fmtDate, fmtMinutes, fmtTime } from '../ideas/ui';
+import { Link } from 'react-router-dom';
 import SleepForm from './SleepForm';
+import AdherenceChart from './AdherenceChart';
+import { sleepAdherence } from './sleepAdherence';
+import { useSleepTargets } from './hooksSettings';
+import { adherenceStrings as ad } from './strings';
 import { useSleepLogs } from './hooks';
 import { nightly, sleepMinutes, summarize } from './sleepStats';
 import { strings as s } from './strings';
@@ -15,12 +20,38 @@ export default function SleepPage() {
   const live = useMemo(() => logs.filter((l) => !l.deleted_at).sort((a, b) => b.sleep_end.localeCompare(a.sleep_end)), [logs]);
   const sum = useMemo(() => summarize(live.slice(0, 14)), [live]);
   const data = useMemo(() => nightly(live, 14), [live]);
+  const targets = useSleepTargets();
+  const adh = useMemo(() => sleepAdherence(targets, live), [targets, live]);
+  const last14 = adh.nights.slice(-14);
+
+  const adherenceCard = (
+    <div data-testid="adherence-card">
+    <Card className="space-y-3">
+      <div className="flex items-baseline justify-between"><h2 className="font-medium">{ad.title}</h2>{targets.target_bedtime && <span className="text-xs text-muted">{ad.target}: <span dir="ltr">{targets.target_bedtime}</span></span>}</div>
+      {!targets.target_bedtime ? (
+        <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{ad.setTargetHint} — <Link to="/settings" className="font-medium text-brand underline">{ad.setTarget}</Link></div>
+      ) : adh.tracked_nights === 0 ? <div className="p-4 text-center text-sm text-muted">{ad.noNights}</div> : (
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div><div className="text-xs text-muted">{ad.rate}</div><div className="text-2xl font-bold">{adh.bedtime_rate_pct ?? 0}%</div></div>
+            <div><div className="text-xs text-muted">{ad.streak}</div><div className="text-2xl font-bold">{adh.bedtime_streak ?? 0}</div><div className="text-xs text-muted">{ad.streakUnit(adh.bedtime_streak ?? 0)}</div></div>
+            <div><div className="text-xs text-muted">{ad.met}</div><div className="text-2xl font-bold text-green-600">{adh.bedtime_met_nights ?? 0}</div></div>
+            <div><div className="text-xs text-muted">{ad.missed}</div><div className="text-2xl font-bold text-red-600">{adh.tracked_nights - (adh.bedtime_met_nights ?? 0)}</div></div>
+          </div>
+          {adh.avg_bedtime_dev_min != null && <div className="text-xs text-muted">{ad.avgDev}: {Math.abs(adh.avg_bedtime_dev_min)} {ad.min} {adh.avg_bedtime_dev_min >= 0 ? ad.late : ad.early}{adh.wake_met_nights != null ? ` · ${ad.wakeMet}: ${adh.wake_met_nights}/${adh.tracked_nights}` : ''}</div>}
+          <p className="text-xs text-muted">{ad.chartDesc}</p>
+          <AdherenceChart nights={last14} targetBedtime={targets.target_bedtime} tolerance={targets.bedtime_tolerance_min} />
+        </>
+      )}
+    </Card>
+    </div>
+  );
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <PageHeader title={s.title} actions={<Button onClick={() => setEditing('new')}>{s.add}</Button>} />
       <ErrorNote error={error} />
-      {isLoading ? <Spinner /> : live.length === 0 ? <EmptyState title={s.empty} hint={s.emptyHint} /> : (
+      {isLoading ? <Spinner /> : live.length === 0 ? <><EmptyState title={s.empty} hint={s.emptyHint} />{adherenceCard}</> : (
         <>
           <div className="grid grid-cols-2 gap-3">
             <Card><div className="text-sm text-muted">{s.avg}</div><div className="text-2xl font-bold">{fmtMinutes(sum.avgMin)}</div></Card>
@@ -30,6 +61,7 @@ export default function SleepPage() {
               <div className="text-xs text-muted">{sum.bedtimeStdMin != null ? `${s.regularityHint}: ±${sum.bedtimeStdMin} د` : s.notEnough}</div>
             </Card>
           </div>
+          {adherenceCard}
           <Card>
             <div className="mb-2 text-sm font-medium">{s.chartTitle}</div>
             <div dir="ltr" style={{ height: 220 }}>

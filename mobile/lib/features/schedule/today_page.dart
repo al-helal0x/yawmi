@@ -14,6 +14,7 @@ import '../prayer/prayer_providers.dart';
 import '../prayer/prayer_strip.dart';
 import '../settings/settings_providers.dart';
 import 'engine/compute_gaps.dart';
+import 'engine/resolve_routines.dart' show anchorLabel;
 import 'event_form.dart';
 import 'schedule_providers.dart';
 import 'schedule_strings.dart';
@@ -63,10 +64,16 @@ class _Body extends ConsumerWidget {
     final activities = ref.watch(scheduleActivitiesProvider).valueOrNull ?? const <Activity>[];
     final weekStart = weekStartFor(plan.date, settings.weekStartDay);
     final activeGoals = goals.where((g) => g.active && g.deletedAt == null).toList();
+    final events = ref.watch(eventsProvider).valueOrNull ?? const <CalEvent>[];
+    final anchors = {
+      for (final e in events)
+        if (e.anchorPrayer != null && e.deletedAt == null) e.id: anchorLabel(e.anchorPrayer!, e.anchorOffsetMin),
+    };
+    final bedtime = targetBedtimeOn(plan.date, settings.targetBedtime);
 
     // Timeline = blocks + gaps ordered by start.
     final items = <({DateTime start, Widget w})>[
-      for (final b in plan.blocks) (start: b.start, w: _BlockTile(block: b, date: plan.date, goals: activeGoals, activities: activities, weekStart: weekStart, margin: settings.safetyMarginPct)),
+      for (final b in plan.blocks) (start: b.start, w: _BlockTile(block: b, date: plan.date, goals: activeGoals, activities: activities, weekStart: weekStart, margin: settings.safetyMarginPct, anchor: anchors[b.eventId])),
       for (final g in plan.gaps) (start: g.start, w: _GapCard(gap: g, goals: activeGoals, activities: activities, weekStart: weekStart)),
     ]..sort((a, b) => a.start.compareTo(b.start));
 
@@ -99,6 +106,13 @@ class _Body extends ConsumerWidget {
             ),
           ),
         for (final it in items) it.w,
+        if (bedtime != null)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.bedtime_outlined, color: kBrand),
+            title: const Text(ScheduleStrings.bedtimeMark),
+            trailing: Text(_hhmm(bedtime), style: const TextStyle(fontWeight: FontWeight.w700)),
+          ),
         if (dayActs.isNotEmpty) ...[
           const SizedBox(height: 16),
           Text(ScheduleStrings.todayActivities, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
@@ -128,13 +142,16 @@ class _Chip extends StatelessWidget {
 }
 
 class _BlockTile extends StatelessWidget {
-  const _BlockTile({required this.block, required this.date, required this.goals, required this.activities, required this.weekStart, required this.margin});
+  const _BlockTile({required this.block, required this.date, required this.goals, required this.activities, required this.weekStart, required this.margin, this.anchor});
   final ResolvedBlock block;
   final DateTime date;
   final List<Goal> goals;
   final List<Activity> activities;
   final DateTime weekStart;
   final int margin;
+
+  /// "الفجر + 15" when the event is tied to a prayer time.
+  final String? anchor;
 
   @override
   Widget build(BuildContext context) {
@@ -168,6 +185,7 @@ class _BlockTile extends StatelessWidget {
                         PopupMenuItem(value: 'skip', child: Text(ScheduleStrings.skipToday)),
                       ],
                       if (block.eventId != null) ...const [
+                        PopupMenuItem(value: 'editEvent', child: Text(ScheduleStrings.editEvent)),
                         PopupMenuItem(value: 'done', child: Text(ScheduleStrings.markDone)),
                         PopupMenuItem(value: 'delete', child: Text(ScheduleStrings.delete)),
                       ],
@@ -175,6 +193,15 @@ class _BlockTile extends StatelessWidget {
                   ),
                 ]),
                 Text('${_hhmm(block.start)} – ${_hhmm(block.end)} · ${block.kind.labelAr} · ${ScheduleStrings.duration2(minutes)}', style: Theme.of(context).textTheme.bodySmall),
+                if (anchor != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Row(children: [
+                      Icon(Icons.mosque_outlined, size: 13, color: color),
+                      const SizedBox(width: 4),
+                      Text(anchor!, style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.w600)),
+                    ]),
+                  ),
                 if (isCommute && usable >= 15) ...[
                   const SizedBox(height: 6),
                   Text(ScheduleStrings.investableCommute, style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 12)),
@@ -192,6 +219,10 @@ class _BlockTile extends StatelessWidget {
     switch (v) {
       case 'edit':
         await showEventForm(context, date: date, exceptionFor: block);
+        break;
+      case 'editEvent':
+        final ev = await repoOf<CalEvent>().get(block.eventId!);
+        if (ev != null && context.mounted) await showEventForm(context, date: date, existing: ev);
         break;
       case 'skip':
         await repoOf<CalEvent>().upsert(CalEvent.create(

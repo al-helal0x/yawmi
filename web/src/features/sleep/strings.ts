@@ -32,3 +32,27 @@ export const strings = {
   bedAt: 'نام',
   wakeAt: 'استيقظ',
 } as const;
+
+// ── phase 2 ──
+export const adherenceStrings = {
+  title: 'الالتزام بموعد النوم',
+  rate: 'نسبة الالتزام',
+  streak: 'السلسلة الحالية',
+  streakUnit: (n: number) => `${n} ${n === 1 ? 'ليلة' : n === 2 ? 'ليلتان' : n <= 10 ? 'ليالٍ' : 'ليلة'}`,
+  met: 'ليالٍ محققة',
+  missed: 'ليالٍ فائتة',
+  wakeMet: 'استيقاظ في موعده',
+  avgDev: 'متوسط الانحراف',
+  late: 'تأخر',
+  early: 'تبكير',
+  min: 'د',
+  target: 'موعدك',
+  setTarget: 'حدّد موعد نومك',
+  setTargetHint: 'اضبط موعد النوم من الإعدادات لنقيس التزامك كل ليلة',
+  noNights: 'لا ليالٍ مسجلة بعد (القيلولة أقل من 3 ساعات لا تُحسب)',
+  chartDesc: 'نقطة خضراء = محققة، حمراء = فائتة، والحزمة هي هامش التسامح حول موعدك',
+  metLabel: 'محققة',
+  missedLabel: 'فائتة',
+  nightOf: (d: string) => `ليلة ${d}`,
+  bedAt: 'نمتَ',
+} as const;

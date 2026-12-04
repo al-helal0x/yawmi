@@ -5,12 +5,15 @@ import 'package:flutter/foundation.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import '../../core/notifications/notification_service.dart';
 import '../../shared/enums.dart';
+import 'idea_reminders.dart';
 import 'ideas_providers.dart';
 import 'ideas_strings.dart';
 
 StreamSubscription<List<SharedMediaFile>>? _sub;
 
 Future<void> initShareReceiver() async {
+  // Prayer times may have changed since the reminders were scheduled: recompute them (fire-and-forget, never throws).
+  unawaited(rescheduleIdeaReminders());
   if (kIsWeb) return;
   if (defaultTargetPlatform != TargetPlatform.android && defaultTargetPlatform != TargetPlatform.iOS) return;
   try {

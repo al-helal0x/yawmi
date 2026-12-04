@@ -31,3 +31,14 @@ describe('ideas helpers', () => {
     expect(allTags(xs)).toEqual(['a', 'z']);
   });
 });
+
+import { prayerReminderLabel } from './filter';
+describe('prayerReminderLabel', () => {
+  it('formats prayer + offset, null when unlinked', () => {
+    expect(prayerReminderLabel({ remind_prayer: 'fajr', remind_offset_min: 15 })).toBe('الفجر + 15 د');
+    expect(prayerReminderLabel({ remind_prayer: 'maghrib', remind_offset_min: -30 })).toBe('المغرب − 30 د');
+    expect(prayerReminderLabel({ remind_prayer: 'isha', remind_offset_min: 0 })).toBe('عند العشاء');
+    expect(prayerReminderLabel({ remind_prayer: null, remind_offset_min: 5 })).toBeNull();
+    expect(prayerReminderLabel({})).toBeNull();
+  });
+});

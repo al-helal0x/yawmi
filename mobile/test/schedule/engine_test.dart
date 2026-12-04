@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yawmi/features/schedule/engine/compute_gaps.dart';
 import 'package:yawmi/features/schedule/engine/resolve_routines.dart';
+import 'package:yawmi/core/prayer/prayer_logic.dart' show fallbackPrayerDay;
 import 'package:yawmi/shared/engine_types.dart';
 import 'package:yawmi/shared/enums.dart';
 import 'package:yawmi/shared/models/models.dart';
@@ -248,6 +249,110 @@ void main() {
 
     test('empty / inverted window returns nothing', () {
       expect(computeGaps(const [], end, start, 10), isEmpty);
+    });
+  });
+  group('phase 2 — fixed bedtime + prayer-anchored events (free_gaps_fixed_bedtime.json)', () {
+    final v2 = jsonDecode(File('../contracts/test_vectors/free_gaps_fixed_bedtime.json').readAsStringSync()) as Map<String, dynamic>;
+    final iso2 = v2['date'] as String;
+    final date2 = DateTime.parse(iso2);
+    final prayer2 = _prayer(iso2, Map<String, dynamic>.from(v2['prayer'] as Map));
+    final st2 = v2['settings'] as Map<String, dynamic>;
+    UserSettings settings2([String? bedtime]) => UserSettings.fromJson({
+          'id': 's2',
+          'created_at': _stamp,
+          'updated_at': _stamp,
+          'safety_margin_pct': st2['safety_margin_pct'],
+          'bedtime_after_isha_min': st2['bedtime_after_isha_min'],
+          'target_bedtime': bedtime ?? st2['target_bedtime'],
+        });
+    final routines2 = [for (final r in v2['routines'] as List) _routine({'user_id': 'u', ...(r as Map<String, dynamic>)})];
+    List<CalEvent> events2() => [
+          for (final e in v2['events'] as List)
+            CalEvent.fromJson({
+              'created_at': _stamp,
+              'updated_at': _stamp,
+              ...(e as Map<String, dynamic>),
+              // the vector stores local times without a zone
+              'starts_at': DateTime.parse(e['starts_at'] as String).toUtc().toIso8601String(),
+              'ends_at': DateTime.parse(e['ends_at'] as String).toUtc().toIso8601String(),
+            }),
+        ];
+
+    test('blocks: the anchored event moves to maghrib-30 and keeps its 20 min duration', () {
+      final blocks = resolveDay(date2, routines2, events2(), prayer2, settings2());
+      final expected = v2['expected_blocks'] as List;
+      expect(blocks.length, expected.length);
+      for (var i = 0; i < expected.length; i++) {
+        final e = expected[i] as Map<String, dynamic>;
+        expect(blocks[i].title, e['title']);
+        expect(_hhmm(blocks[i].start), e['start']);
+        expect(_hhmm(blocks[i].end), e['end']);
+      }
+    });
+
+    test('gaps: all three, the last one closed by target_bedtime 23:00', () {
+      final s = settings2();
+      final blocks = resolveDay(date2, routines2, events2(), prayer2, s);
+      final b = dayBounds(date2, prayer2, s);
+      expect(_hhmm(b.start), '05:10');
+      expect(_hhmm(b.end), '23:00');
+      final gaps = computeGaps(blocks, b.start, b.end, s.safetyMarginPct);
+      final expected = v2['expected_gaps'] as List;
+      expect(gaps.length, expected.length);
+      for (var i = 0; i < expected.length; i++) {
+        final e = expected[i] as Map<String, dynamic>;
+        expect(_hhmm(gaps[i].start), e['start']);
+        expect(_hhmm(gaps[i].end), e['end']);
+        expect(gaps[i].minutes, e['minutes']);
+        expect(gaps[i].usableMinutes, e['usableMinutes']);
+      }
+    });
+
+    test('the anchored event follows the prayer when the date/location changes (other day, other times)', () {
+      final other = _prayer('2026-11-22', {'fajr': '05:20', 'sunrise': '06:40', 'dhuhr': '11:45', 'asr': '14:25', 'maghrib': '16:40', 'isha': '18:05'});
+      // same stored event but on the next Sunday: starts_at keeps its own date
+      final ev = _event('e9', '2026-11-22', '16:00', '16:20').toJson()..addAll({'anchor_prayer': 'maghrib', 'anchor_offset_min': -30});
+      final blocks = resolveDay(DateTime(2026, 11, 22), const [], [CalEvent.fromJson(ev)], other, settings2());
+      expect(_hhmm(blocks.single.start), '16:10');
+      expect(_hhmm(blocks.single.end), '16:30');
+    });
+
+    test('target_bedtime after midnight closes the day on the next calendar day', () {
+      final b = dayBounds(date2, prayer2, settings2('00:30'));
+      expect(b.end, DateTime(2026, 11, 16, 0, 30));
+      final b2 = dayBounds(date2, prayer2, settings2('12:00'));
+      expect(b2.end, DateTime(2026, 11, 15, 12, 0));
+    });
+
+    test('no target_bedtime (or an unreadable one) keeps isha + bedtime_after_isha_min', () {
+      final noTarget = UserSettings.fromJson({'id': 's', 'created_at': _stamp, 'updated_at': _stamp, 'bedtime_after_isha_min': 90});
+      expect(_hhmm(dayBounds(date2, prayer2, noTarget).end), '19:50');
+      expect(_hhmm(dayBounds(date2, prayer2, settings2('25:99')).end), '19:50');
+      expect(_hhmm(dayBounds(date2, prayer2, settings2('soon')).end), '19:50');
+    });
+
+    test('no real prayer times (approximate fallback) => stored times are used as they are', () {
+      final fb = fallbackPrayerDay(iso2);
+      final blocks = resolveDay(date2, const [], events2(), fb, settings2());
+      expect(_hhmm(blocks.single.start), '16:00');
+      expect(_hhmm(blocks.single.end), '16:20');
+    });
+
+    test('a skipped anchored exception does not appear; a skipped plain event is kept (contract wording)', () {
+      final skippedExc = _event('e5', iso2, '16:00', '16:20', routineId: 'r4', exception: true, status: 'skipped').toJson()
+        ..addAll({'anchor_prayer': 'maghrib', 'anchor_offset_min': -30});
+      final blocks = resolveDay(date2, routines2, [CalEvent.fromJson(skippedExc)], prayer2, settings2());
+      expect(blocks.where((b) => b.title == 'دوام الجامعة').isEmpty, true);
+      expect(blocks.where((b) => b.eventId == 'e5').isEmpty, true);
+    });
+
+    test('anchorLabel / anchoredWindow', () {
+      expect(anchorLabel(PrayerName.fajr, 15), 'الفجر + 15');
+      expect(anchorLabel(PrayerName.maghrib, -30), 'المغرب − 30');
+      expect(anchorLabel(PrayerName.dhuhr, 0), 'الظهر');
+      final w = anchoredWindow(date2, prayer2, PrayerName.isha, 300, const Duration(minutes: 30))!; // crosses midnight
+      expect(w.start, DateTime(2026, 11, 15, 23, 20));
+      expect(w.end, DateTime(2026, 11, 15, 23, 50));
     });
   });
 }

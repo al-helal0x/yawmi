@@ -1,0 +1,71 @@
+// OWNER: Member 2 — column specs for the 11 synced tables, transcribed from contracts/schema.sql (+ 0007).
+// Column DSL:  type + flag.   '!' = NOT NULL without a default (required)   '?' = nullable   '' = NOT NULL with a default.
+//   types: uuid text int float bool ts date tags json, or  e:<enum>
+import { ActivityStatusValues, BlockKindValues, EndModeValues, EventStatusValues, GoalDomainValues, IdeaKindValues, IdeaSourceValues, IdeaStatusValues, PlaceKindValues, PrayerNameValues, SleepSourceValues, StartModeValues, ThemePrefValues, TripSourceValues } from '@/shared/types/enums';
+import { TABLES, type TableName } from '@/shared/types/entities';
+
+export const ENUMS: Record<string, readonly string[]> = {
+  block_kind: BlockKindValues, start_mode: StartModeValues, end_mode: EndModeValues, prayer_name: PrayerNameValues, place_kind: PlaceKindValues,
+  event_status: EventStatusValues, goal_domain: GoalDomainValues, activity_status: ActivityStatusValues, idea_kind: IdeaKindValues,
+  idea_status: IdeaStatusValues, idea_source: IdeaSourceValues, trip_source: TripSourceValues, sleep_source: SleepSourceValues, theme_pref: ThemePrefValues,
+};
+
+/** Columns every table has. `user_id` is deliberately absent: it is always stripped (the owner is the current user). */
+const BASE: Record<string, string> = { id: 'uuid!', created_at: 'ts', updated_at: 'ts', deleted_at: 'ts?' };
+
+const T: Record<TableName, Record<string, string>> = {
+  user_settings: {
+    display_name: 'text?', locale: 'text', timezone: 'text', city: 'text?', latitude: 'float?', longitude: 'float?', prayer_method: 'int', theme: 'e:theme_pref',
+    week_start_day: 'int', bedtime_after_isha_min: 'int', safety_margin_pct: 'int', target_bedtime: 'text?', bedtime_tolerance_min: 'int', target_wake_time: 'text?', wake_tolerance_min: 'int',
+  },
+  places: { name: 'text!', kind: 'e:place_kind', latitude: 'float!', longitude: 'float!', radius_m: 'int', note: 'text?' },
+  goals: { title: 'text!', domain: 'e:goal_domain', weekly_target_min: 'int', color: 'text?', active: 'bool' },
+  routines: {
+    title: 'text!', kind: 'e:block_kind', day_of_week: 'int!', sort_order: 'int', start_mode: 'e:start_mode', start_time: 'text?', start_prayer: 'e:prayer_name?', start_offset_min: 'int',
+    end_mode: 'e:end_mode', end_time: 'text?', end_prayer: 'e:prayer_name?', end_offset_min: 'int', duration_min: 'int?', place_id: 'uuid?', companion_goal_id: 'uuid?', color: 'text?', active: 'bool',
+  },
+  events: {
+    title: 'text!', kind: 'e:block_kind', starts_at: 'ts!', ends_at: 'ts!', status: 'e:event_status', place_id: 'uuid?', routine_id: 'uuid?', notes: 'text?', is_exception: 'bool',
+    anchor_prayer: 'e:prayer_name?', anchor_offset_min: 'int',
+  },
+  trips: { from_place_id: 'uuid?', to_place_id: 'uuid?', started_at: 'ts!', ended_at: 'ts?', duration_min: 'int?', distance_m: 'int?', source: 'e:trip_source', notes: 'text?' },
+  sleep_logs: { sleep_start: 'ts!', sleep_end: 'ts!', source: 'e:sleep_source', quality: 'int?', notes: 'text?' },
+  activities: { goal_id: 'uuid?', title: 'text!', domain: 'e:goal_domain', started_at: 'ts!', duration_min: 'int', status: 'e:activity_status', event_id: 'uuid?', notes: 'text?' },
+  journal_entries: { entry_date: 'date!', body: 'text', mood: 'int?', energy: 'int?', audio_path: 'text?' },
+  ideas: {
+    title: 'text!', body: 'text?', kind: 'e:idea_kind', status: 'e:idea_status', priority: 'int', tags: 'tags', source: 'e:idea_source', remind_at: 'ts?', link_url: 'text?', meta: 'json',
+    pinned: 'bool', remind_prayer: 'e:prayer_name?', remind_offset_min: 'int', remind_date: 'date?',
+  },
+  prayer_cache: { date: 'date!', latitude: 'float!', longitude: 'float!', method: 'int!', fajr: 'text!', sunrise: 'text!', dhuhr: 'text!', asr: 'text!', maghrib: 'text!', isha: 'text!' },
+};
+
+/** Foreign keys: column → referenced table (all `on delete set null`). */
+export const FKS: Partial<Record<TableName, Record<string, TableName>>> = {
+  routines: { place_id: 'places', companion_goal_id: 'goals' },
+  events: { place_id: 'places', routine_id: 'routines' },
+  trips: { from_place_id: 'places', to_place_id: 'places' },
+  activities: { goal_id: 'goals', event_id: 'events' },
+};
+
+export interface ColSpec { name: string; type: string; enumValues?: readonly string[]; required: boolean; nullable: boolean }
+
+function parse(name: string, dsl: string): ColSpec {
+  const flag = /[!?]$/.test(dsl) ? dsl.slice(-1) : '';
+  const type = flag ? dsl.slice(0, -1) : dsl;
+  const isEnum = type.startsWith('e:');
+  return { name, type: isEnum ? 'enum' : type, enumValues: isEnum ? ENUMS[type.slice(2)] : undefined, required: flag === '!', nullable: flag === '?' };
+}
+
+/** Importable tables, in FK-safe order (the order of TABLES). */
+export const SYNC_TABLES: readonly TableName[] = TABLES;
+export const SPECS: Record<TableName, ColSpec[]> = Object.fromEntries(
+  TABLES.map((t) => [t, Object.entries({ ...BASE, ...T[t] }).map(([n, d]) => parse(n, d))]),
+) as Record<TableName, ColSpec[]>;
+
+/** Column names in export order (base first, then the table's own columns). `user_id` and `search` never appear. */
+export const columnsOf = (t: TableName): string[] => SPECS[t].map((c) => c.name);
+
+export const TABLE_LABEL_AR: Record<TableName, string> = {
+  user_settings: 'الإعدادات', places: 'الأماكن', goals: 'الأهداف', routines: 'الروتين', events: 'الأحداث', trips: 'الرحلات',
+  sleep_logs: 'سجلات النوم', activities: 'الأنشطة', journal_entries: 'اليوميات', ideas: 'الأفكار', prayer_cache: 'كاش أوقات الصلاة',
+};

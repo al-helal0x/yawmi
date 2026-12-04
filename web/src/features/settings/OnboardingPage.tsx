@@ -2,15 +2,16 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Card } from '@/shared/ui';
-import { LocationFields, PrayerFields, ProfileFields, ScheduleFields } from './SettingsFields';
+import { LocationFields, PrayerFields, ProfileFields, ScheduleFields, SleepFields } from './SettingsFields';
 import { draftFromSettings, draftToPatch, validateSettings, type SettingsDraft, type SettingsErrors } from './settingsDraft';
 import { useSaveSettings, useUserSettings } from './useSettings';
 import { strings } from './strings';
 
-const TOTAL = 4;
+const TOTAL = 5;
 /** Which error keys block leaving each step. */
 const STEP_KEYS: Record<number, (keyof SettingsErrors)[]> = {
   1: [], 2: ['latitude', 'longitude', 'location'], 3: ['timezone'], 4: ['bedtime_after_isha_min', 'safety_margin_pct'],
+  5: ['target_bedtime', 'bedtime_tolerance_min', 'target_wake_time', 'wake_tolerance_min'],
 };
 
 export default function OnboardingPage() {
@@ -58,6 +59,7 @@ export default function OnboardingPage() {
         {step === 2 && <LocationFields {...props} />}
         {step === 3 && <PrayerFields {...props} />}
         {step === 4 && <ScheduleFields {...props} />}
+        {step === 5 && (<><p className="mb-3 text-sm text-muted">{strings.sleepOptional}</p><SleepFields {...props} /></>)}
 
         {failed && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{strings.saveFailed}</p>}
         <div className="mt-5 flex justify-between gap-2">
