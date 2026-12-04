@@ -1,0 +1,252 @@
+{
+  "description": "Full Monday from the owner's real week. Window = wake (fajr+0) .. target_bedtime. Rules: earliest block wins overlaps; commute blocks get margin before/after (trip_margin_min=15) clipped by other blocks; free = gaps >= 15 min; usable = minutes*(100-safety_margin_pct)/100 floored; crumbs = gaps < 15. Invariant: sum(accounts)+free+crumbs = window.",
+  "settings": {
+    "trip_margin_min": 15,
+    "safety_margin_pct": 10,
+    "target_bedtime": "22:30",
+    "wake_prayer": "fajr",
+    "wake_offset_min": 0
+  },
+  "date": "2026-11-16",
+  "prayer_times": {
+    "2026-11-16": {
+      "fajr": "05:10"
+    }
+  },
+  "routines": [
+    {
+      "id": "m1",
+      "title": "المشي إلى محطة العاصمة",
+      "kind": "commute",
+      "sort_order": 1,
+      "day_of_week": 1,
+      "days_mask": 1,
+      "day_overrides": {},
+      "start_mode": "fixed",
+      "start_time": "07:50",
+      "end_mode": "duration",
+      "end_time": null,
+      "duration_min": 30,
+      "active": true,
+      "learn": true
+    },
+    {
+      "id": "m2",
+      "title": "الباص إلى الجامعة",
+      "kind": "commute",
+      "sort_order": 2,
+      "day_of_week": 1,
+      "days_mask": 1,
+      "day_overrides": {},
+      "start_mode": "fixed",
+      "start_time": "08:30",
+      "end_mode": "duration",
+      "end_time": null,
+      "duration_min": 120,
+      "active": true,
+      "learn": true
+    },
+    {
+      "id": "m3",
+      "title": "محاضرة 1",
+      "kind": "university",
+      "sort_order": 3,
+      "day_of_week": 1,
+      "days_mask": 1,
+      "day_overrides": {},
+      "start_mode": "fixed",
+      "start_time": "10:30",
+      "end_mode": "fixed",
+      "end_time": "12:20",
+      "duration_min": null,
+      "active": true,
+      "learn": true
+    },
+    {
+      "id": "m4",
+      "title": "محاضرة 2",
+      "kind": "university",
+      "sort_order": 4,
+      "day_of_week": 1,
+      "days_mask": 1,
+      "day_overrides": {},
+      "start_mode": "fixed",
+      "start_time": "12:30",
+      "end_mode": "fixed",
+      "end_time": "13:30",
+      "duration_min": null,
+      "active": true,
+      "learn": true
+    },
+    {
+      "id": "m5",
+      "title": "صلاة الظهر",
+      "kind": "prayer",
+      "sort_order": 5,
+      "day_of_week": 1,
+      "days_mask": 1,
+      "day_overrides": {},
+      "start_mode": "fixed",
+      "start_time": "13:30",
+      "end_mode": "duration",
+      "end_time": null,
+      "duration_min": 15,
+      "active": true,
+      "learn": true
+    },
+    {
+      "id": "m6",
+      "title": "الباص إلى المعهد",
+      "kind": "commute",
+      "sort_order": 6,
+      "day_of_week": 1,
+      "days_mask": 1,
+      "day_overrides": {},
+      "start_mode": "fixed",
+      "start_time": "14:45",
+      "end_mode": "duration",
+      "end_time": null,
+      "duration_min": 105,
+      "active": true,
+      "learn": true
+    },
+    {
+      "id": "m7",
+      "title": "المعهد",
+      "kind": "course",
+      "sort_order": 7,
+      "day_of_week": 1,
+      "days_mask": 1,
+      "day_overrides": {},
+      "start_mode": "fixed",
+      "start_time": "17:00",
+      "end_mode": "fixed",
+      "end_time": "19:00",
+      "duration_min": null,
+      "active": true,
+      "learn": true
+    },
+    {
+      "id": "m8",
+      "title": "صلاة العشاء",
+      "kind": "prayer",
+      "sort_order": 8,
+      "day_of_week": 1,
+      "days_mask": 1,
+      "day_overrides": {},
+      "start_mode": "fixed",
+      "start_time": "19:00",
+      "end_mode": "duration",
+      "end_time": null,
+      "duration_min": 30,
+      "active": true,
+      "learn": true
+    },
+    {
+      "id": "m9",
+      "title": "العودة إلى البيت",
+      "kind": "commute",
+      "sort_order": 9,
+      "day_of_week": 1,
+      "days_mask": 1,
+      "day_overrides": {},
+      "start_mode": "fixed",
+      "start_time": "19:30",
+      "end_mode": "duration",
+      "end_time": null,
+      "duration_min": 40,
+      "active": true,
+      "learn": true
+    }
+  ],
+  "window": [
+    "05:10",
+    "22:30"
+  ],
+  "expected_blocks": [
+    [
+      "المشي إلى محطة العاصمة",
+      "07:50",
+      "08:20"
+    ],
+    [
+      "الباص إلى الجامعة",
+      "08:30",
+      "10:30"
+    ],
+    [
+      "محاضرة 1",
+      "10:30",
+      "12:20"
+    ],
+    [
+      "محاضرة 2",
+      "12:30",
+      "13:30"
+    ],
+    [
+      "صلاة الظهر",
+      "13:30",
+      "13:45"
+    ],
+    [
+      "الباص إلى المعهد",
+      "14:45",
+      "16:30"
+    ],
+    [
+      "المعهد",
+      "17:00",
+      "19:00"
+    ],
+    [
+      "صلاة العشاء",
+      "19:00",
+      "19:30"
+    ],
+    [
+      "العودة إلى البيت",
+      "19:30",
+      "20:10"
+    ]
+  ],
+  "expected_gaps": [
+    {
+      "start": "05:10",
+      "end": "07:35",
+      "minutes": 145,
+      "usable_min": 130
+    },
+    {
+      "start": "13:45",
+      "end": "14:30",
+      "minutes": 45,
+      "usable_min": 40
+    },
+    {
+      "start": "16:45",
+      "end": "17:00",
+      "minutes": 15,
+      "usable_min": 13
+    },
+    {
+      "start": "20:25",
+      "end": "22:30",
+      "minutes": 125,
+      "usable_min": 112
+    }
+  ],
+  "expected_ledger": {
+    "accounts": {
+      "commute": 295,
+      "course": 120,
+      "margin": 70,
+      "prayer": 45,
+      "university": 170
+    },
+    "free_min": 330,
+    "crumbs_min": 10,
+    "window_min": 1040,
+    "balanced": true
+  }
+}

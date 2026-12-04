@@ -114,6 +114,27 @@ P2 = {
 for _t, _f in P2.items():
     E[_t] = E[_t] + _f
 
+# Phase 3 additions (routines as ONE entity over many days, trip margins, prayer-anchored sleep, actual times).
+# Again ALL nullable or defaulted. Weekday numbering = ISO (Mon=1..Sun=7); days_mask bit (isoDow-1).
+P3 = {
+    "user_settings": [
+        ("bedtime_prayer", "enum:prayer_name?", None), ("bedtime_offset_min", "int", "0"),
+        ("wake_prayer", "enum:prayer_name?", None), ("wake_offset_min", "int", "0"),
+        ("trip_margin_min", "int", "15"),
+    ],
+    "routines": [
+        ("days_mask", "int?", None), ("day_overrides", "jsonb", "'{}'"),
+        ("from_place_id", "uuid?", None), ("to_place_id", "uuid?", None),
+        ("margin_min", "int?", None), ("learn", "bool", "true"),
+    ],
+    "events": [
+        ("actual_start_at", "timestamptz?", None), ("actual_end_at", "timestamptz?", None),
+        ("from_place_id", "uuid?", None), ("to_place_id", "uuid?", None),
+    ],
+}
+for _t, _f in P3.items():
+    E[_t] = E[_t] + _f
+
 COMMON = [("id", "uuid"), ("user_id", "uuid"), ("created_at", "timestamptz"),
           ("updated_at", "timestamptz"), ("deleted_at", "timestamptz?")]
 
@@ -121,7 +142,9 @@ EXTRA_SQL = {
     "user_settings": "  unique (user_id)",
     "prayer_cache": "  unique (user_id, date, method)",
 }
-FK = {("routines", "place_id"): "places", ("routines", "companion_goal_id"): "goals",
+FK = {("routines", "from_place_id"): "places", ("routines", "to_place_id"): "places",
+      ("events", "from_place_id"): "places", ("events", "to_place_id"): "places",
+      ("routines", "place_id"): "places", ("routines", "companion_goal_id"): "goals",
       ("events", "place_id"): "places", ("events", "routine_id"): "routines",
       ("trips", "from_place_id"): "places", ("trips", "to_place_id"): "places",
       ("activities", "goal_id"): "goals", ("activities", "event_id"): "events"}
@@ -158,7 +181,7 @@ def sql_type(t):
 
 def gen_sql(base=False):
     E_ = E_BASE if base else E
-    o = ["-- GENERATED from build/spec.py. DO NOT EDIT. Owner: Manager. %s" % ("(Member 1 adds 0002+ migrations.)" if base else "(REFERENCE: full schema = 0001 + 0007; apply migrations, not this file)"),
+    o = ["-- GENERATED from build/spec.py. DO NOT EDIT. Owner: Manager. %s" % ("(Member 1 adds 0002+ migrations.)" if base else "(REFERENCE: full schema = 0001 + 0007 + 0008; apply migrations, not this file)"),
          "create extension if not exists pgcrypto;", ""]
     for n, vals in ENUMS.items():
         o.append("create type %s as enum (%s);" % (n, ", ".join("'%s'" % v for v in vals)))
@@ -428,6 +451,37 @@ def gen_migration_p2():
         "alter table events add constraint events_anchor_check check (anchor_offset_min between -720 and 720);",
         "alter table ideas drop constraint if exists ideas_remind_check;",
         "alter table ideas add constraint ideas_remind_check check (remind_offset_min between -720 and 720);",
+        "",
+    ]
+    return "\n".join(o)
+
+
+def gen_migration_p3():
+    o = ["-- GENERATED from build/spec.py (phase 3). DO NOT EDIT. Owner: Manager.",
+         "-- Additive only: every column is nullable or has a default. Safe to re-run.", ""]
+    for tb, fs in P3.items():
+        for (n, t, d) in fs:
+            bt, nl = split_type(t)
+            line = "alter table %s add column if not exists %s %s" % (tb, n, sql_type(bt))
+            if not nl:
+                line += " not null"
+            if d is not None:
+                line += " default %s" % d
+            if (tb, n) in FK:
+                line += " references %s(id) on delete set null" % FK[(tb, n)]
+            o.append(line + ";")
+        o.append("")
+    o += [
+        "-- value checks",
+        "alter table user_settings drop constraint if exists user_settings_p3_check;",
+        "alter table user_settings add constraint user_settings_p3_check check (",
+        "  bedtime_offset_min between -720 and 720 and wake_offset_min between -720 and 720",
+        "  and trip_margin_min between 0 and 60);",
+        "alter table routines drop constraint if exists routines_p3_check;",
+        "alter table routines add constraint routines_p3_check check (",
+        "  (days_mask is null or days_mask between 0 and 127)",
+        "  and (margin_min is null or margin_min between 0 and 60)",
+        "  and jsonb_typeof(day_overrides) = 'object');",
         "",
     ]
     return "\n".join(o)

@@ -9,6 +9,7 @@ def w(p, s):
 w("contracts/schema.sql", spec.gen_sql())                       # full reference
 w("supabase/migrations/0001_init.sql", spec.gen_sql(base=True))  # phase 1, never changes
 w("supabase/migrations/0007_phase2_columns.sql", spec.gen_migration_p2())
+w("supabase/migrations/0008_phase3_routines.sql", spec.gen_migration_p3())
 w("contracts/entities.md", spec.gen_entities_md())
 w("web/src/shared/types/entities.ts", spec.gen_ts_entities())
 w("web/src/shared/types/enums.ts", spec.gen_ts_enums())

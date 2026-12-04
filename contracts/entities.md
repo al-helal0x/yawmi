@@ -22,6 +22,11 @@ Conventions: `day_of_week` is ISO (1=Mon … 7=Sun). Times of day are `'HH:MM'` 
 | `bedtime_tolerance_min` | int | 30 | `bedtimeToleranceMin` |
 | `target_wake_time` | text? | — | `targetWakeTime` |
 | `wake_tolerance_min` | int | 30 | `wakeToleranceMin` |
+| `bedtime_prayer` | enum:prayer_name? | — | `bedtimePrayer` |
+| `bedtime_offset_min` | int | 0 | `bedtimeOffsetMin` |
+| `wake_prayer` | enum:prayer_name? | — | `wakePrayer` |
+| `wake_offset_min` | int | 0 | `wakeOffsetMin` |
+| `trip_margin_min` | int | 15 | `tripMarginMin` |
 
 ## `places`  (TS: `Place`, Dart: `Place`)
 | column | type | default | Dart field |
@@ -62,6 +67,12 @@ Conventions: `day_of_week` is ISO (1=Mon … 7=Sun). Times of day are `'HH:MM'` 
 | `companion_goal_id` | uuid? | — | `companionGoalId` |
 | `color` | text? | — | `color` |
 | `active` | bool | true | `active` |
+| `days_mask` | int? | — | `daysMask` |
+| `day_overrides` | jsonb | '{}' | `dayOverrides` |
+| `from_place_id` | uuid? | — | `fromPlaceId` |
+| `to_place_id` | uuid? | — | `toPlaceId` |
+| `margin_min` | int? | — | `marginMin` |
+| `learn` | bool | true | `learn` |
 
 ## `events`  (TS: `CalEvent`, Dart: `CalEvent`)
 | column | type | default | Dart field |
@@ -77,6 +88,10 @@ Conventions: `day_of_week` is ISO (1=Mon … 7=Sun). Times of day are `'HH:MM'` 
 | `is_exception` | bool | false | `isException` |
 | `anchor_prayer` | enum:prayer_name? | — | `anchorPrayer` |
 | `anchor_offset_min` | int | 0 | `anchorOffsetMin` |
+| `actual_start_at` | timestamptz? | — | `actualStartAt` |
+| `actual_end_at` | timestamptz? | — | `actualEndAt` |
+| `from_place_id` | uuid? | — | `fromPlaceId` |
+| `to_place_id` | uuid? | — | `toPlaceId` |
 
 ## `trips`  (TS: `Trip`, Dart: `Trip`)
 | column | type | default | Dart field |

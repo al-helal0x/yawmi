@@ -1,4 +1,4 @@
--- GENERATED from build/spec.py. DO NOT EDIT. Owner: Manager. (REFERENCE: full schema = 0001 + 0007; apply migrations, not this file)
+-- GENERATED from build/spec.py. DO NOT EDIT. Owner: Manager. (REFERENCE: full schema = 0001 + 0007 + 0008; apply migrations, not this file)
 create extension if not exists pgcrypto;
 
 create type block_kind as enum ('university', 'course', 'commute', 'prayer', 'sleep', 'free', 'work', 'other');
@@ -40,6 +40,11 @@ create table user_settings (
   bedtime_tolerance_min integer not null default 30,
   target_wake_time text,
   wake_tolerance_min integer not null default 30,
+  bedtime_prayer prayer_name,
+  bedtime_offset_min integer not null default 0,
+  wake_prayer prayer_name,
+  wake_offset_min integer not null default 0,
+  trip_margin_min integer not null default 15,
   unique (user_id)
 );
 create index user_settings_user_updated_idx on user_settings (user_id, updated_at);
@@ -113,7 +118,13 @@ create table routines (
   place_id uuid references places(id) on delete set null,
   companion_goal_id uuid references goals(id) on delete set null,
   color text,
-  active boolean not null default true
+  active boolean not null default true,
+  days_mask integer,
+  day_overrides jsonb not null default '{}',
+  from_place_id uuid references places(id) on delete set null,
+  to_place_id uuid references places(id) on delete set null,
+  margin_min integer,
+  learn boolean not null default true
 );
 create index routines_user_updated_idx on routines (user_id, updated_at);
 create trigger routines_set_updated before update on routines for each row execute function set_updated_at();
@@ -139,7 +150,11 @@ create table events (
   notes text,
   is_exception boolean not null default false,
   anchor_prayer prayer_name,
-  anchor_offset_min integer not null default 0
+  anchor_offset_min integer not null default 0,
+  actual_start_at timestamptz,
+  actual_end_at timestamptz,
+  from_place_id uuid references places(id) on delete set null,
+  to_place_id uuid references places(id) on delete set null
 );
 create index events_user_updated_idx on events (user_id, updated_at);
 create trigger events_set_updated before update on events for each row execute function set_updated_at();

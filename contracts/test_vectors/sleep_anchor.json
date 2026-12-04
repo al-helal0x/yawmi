@@ -1,0 +1,81 @@
+{
+  "description": "Rule S. A prayer-anchored target (isha+90, fajr+0) moves with each night's prayer times; if *_prayer is null the fixed target_bedtime/target_wake_time rule is unchanged. Bedtime target belongs to night_date; wake target to the date of sleep_end. dev = actual - target in minutes (positive = later).",
+  "prayer_times": {
+    "2026-11-15": {
+      "fajr": "05:10",
+      "isha": "18:20"
+    },
+    "2026-11-16": {
+      "fajr": "05:11",
+      "isha": "18:19"
+    },
+    "2026-11-17": {
+      "fajr": "05:12",
+      "isha": "18:18"
+    }
+  },
+  "settings_anchored": {
+    "bedtime_prayer": "isha",
+    "bedtime_offset_min": 90,
+    "wake_prayer": "fajr",
+    "wake_offset_min": 0,
+    "target_bedtime": "22:30",
+    "target_wake_time": "05:30",
+    "bedtime_tolerance_min": 30,
+    "wake_tolerance_min": 30
+  },
+  "settings_fixed": {
+    "bedtime_prayer": null,
+    "bedtime_offset_min": 90,
+    "wake_prayer": null,
+    "wake_offset_min": 0,
+    "target_bedtime": "22:30",
+    "target_wake_time": "05:30",
+    "bedtime_tolerance_min": 30,
+    "wake_tolerance_min": 30
+  },
+  "logs": [
+    {
+      "night_date": "2026-11-15",
+      "sleep_start": "2026-11-15T19:55",
+      "sleep_end": "2026-11-16T05:20"
+    },
+    {
+      "night_date": "2026-11-16",
+      "sleep_start": "2026-11-16T21:30",
+      "sleep_end": "2026-11-17T05:12"
+    }
+  ],
+  "expected_anchored": [
+    {
+      "night_date": "2026-11-15",
+      "bedtime_dev_min": 5,
+      "bedtime_met": true,
+      "wake_dev_min": 9,
+      "wake_met": true
+    },
+    {
+      "night_date": "2026-11-16",
+      "bedtime_dev_min": 101,
+      "bedtime_met": false,
+      "wake_dev_min": 0,
+      "wake_met": true
+    }
+  ],
+  "expected_fixed": [
+    {
+      "night_date": "2026-11-15",
+      "bedtime_dev_min": -155,
+      "bedtime_met": false,
+      "wake_dev_min": -10,
+      "wake_met": true
+    },
+    {
+      "night_date": "2026-11-16",
+      "bedtime_dev_min": -60,
+      "bedtime_met": false,
+      "wake_dev_min": -18,
+      "wake_met": true
+    }
+  ]
+}

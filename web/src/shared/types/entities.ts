@@ -21,6 +21,11 @@ export interface UserSettings extends BaseRow {
   bedtime_tolerance_min?: number;
   target_wake_time?: string | null;
   wake_tolerance_min?: number;
+  bedtime_prayer: PrayerName | null;
+  bedtime_offset_min: number;
+  wake_prayer: PrayerName | null;
+  wake_offset_min: number;
+  trip_margin_min: number;
 }
 
 export interface Place extends BaseRow {
@@ -58,6 +63,12 @@ export interface Routine extends BaseRow {
   companion_goal_id: string | null;
   color: string | null;
   active: boolean;
+  days_mask: number | null;
+  day_overrides: Record<string, unknown>;
+  from_place_id: string | null;
+  to_place_id: string | null;
+  margin_min: number | null;
+  learn: boolean;
 }
 
 export interface CalEvent extends BaseRow {
@@ -72,6 +83,10 @@ export interface CalEvent extends BaseRow {
   is_exception: boolean;
   anchor_prayer?: PrayerName | null;
   anchor_offset_min?: number;
+  actual_start_at: string | null;
+  actual_end_at: string | null;
+  from_place_id: string | null;
+  to_place_id: string | null;
 }
 
 export interface Trip extends BaseRow {

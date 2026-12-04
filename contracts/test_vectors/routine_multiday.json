@@ -1,0 +1,226 @@
+{
+  "description": "ONE routine over many days (days_mask, ISO bit=isoDow-1) with per-weekday overrides, legacy day_of_week fallback, active:false override, and an exception event. Blocks listed as [title,start,end] sorted by start.",
+  "routines": [
+    {
+      "id": "r-uni",
+      "title": "الدوام الجامعي",
+      "kind": "university",
+      "sort_order": 1,
+      "day_of_week": 1,
+      "days_mask": 65,
+      "day_overrides": {
+        "1": {
+          "end_time": "14:45"
+        }
+      },
+      "start_mode": "fixed",
+      "start_time": "08:35",
+      "end_mode": "fixed",
+      "end_time": "13:30",
+      "duration_min": null,
+      "active": true,
+      "learn": true
+    },
+    {
+      "id": "r-inst",
+      "title": "معهد المحاسبة البريطاني",
+      "kind": "course",
+      "sort_order": 2,
+      "day_of_week": 1,
+      "days_mask": 5,
+      "day_overrides": {
+        "3": {
+          "start_time": "17:30"
+        }
+      },
+      "start_mode": "fixed",
+      "start_time": "17:00",
+      "end_mode": "fixed",
+      "end_time": "19:00",
+      "duration_min": null,
+      "active": true,
+      "learn": true
+    },
+    {
+      "id": "r-acc",
+      "title": "كورس المحاسبة",
+      "kind": "course",
+      "sort_order": 3,
+      "day_of_week": 6,
+      "days_mask": null,
+      "day_overrides": {},
+      "start_mode": "fixed",
+      "start_time": "17:00",
+      "end_mode": "fixed",
+      "end_time": "19:00",
+      "duration_min": null,
+      "active": true,
+      "learn": true
+    },
+    {
+      "id": "r-read",
+      "title": "قراءة الصباح",
+      "kind": "other",
+      "sort_order": 4,
+      "day_of_week": 1,
+      "days_mask": 127,
+      "day_overrides": {
+        "5": {
+          "active": false
+        }
+      },
+      "start_mode": "fixed",
+      "start_time": "06:00",
+      "end_mode": "fixed",
+      "end_time": "06:30",
+      "duration_min": null,
+      "active": true,
+      "learn": true
+    }
+  ],
+  "events": [
+    {
+      "id": "e-skip",
+      "routine_id": "r-inst",
+      "is_exception": true,
+      "status": "skipped",
+      "title": "معهد",
+      "kind": "course",
+      "starts_at": "2026-11-16T17:00",
+      "ends_at": "2026-11-16T19:00"
+    }
+  ],
+  "prayer_times": {
+    "2026-11-15": {
+      "fajr": "05:10",
+      "dhuhr": "11:40"
+    },
+    "2026-11-16": {
+      "fajr": "05:10",
+      "dhuhr": "11:40"
+    },
+    "2026-11-17": {
+      "fajr": "05:10",
+      "dhuhr": "11:40"
+    },
+    "2026-11-18": {
+      "fajr": "05:10",
+      "dhuhr": "11:40"
+    },
+    "2026-11-20": {
+      "fajr": "05:10",
+      "dhuhr": "11:40"
+    },
+    "2026-11-21": {
+      "fajr": "05:10",
+      "dhuhr": "11:40"
+    },
+    "2026-11-23": {
+      "fajr": "05:10",
+      "dhuhr": "11:40"
+    }
+  },
+  "cases": [
+    {
+      "date": "2026-11-15",
+      "iso_dow": 7,
+      "expected_blocks": [
+        [
+          "قراءة الصباح",
+          "06:00",
+          "06:30"
+        ],
+        [
+          "الدوام الجامعي",
+          "08:35",
+          "13:30"
+        ]
+      ]
+    },
+    {
+      "date": "2026-11-16",
+      "iso_dow": 1,
+      "expected_blocks": [
+        [
+          "قراءة الصباح",
+          "06:00",
+          "06:30"
+        ],
+        [
+          "الدوام الجامعي",
+          "08:35",
+          "14:45"
+        ]
+      ]
+    },
+    {
+      "date": "2026-11-17",
+      "iso_dow": 2,
+      "expected_blocks": [
+        [
+          "قراءة الصباح",
+          "06:00",
+          "06:30"
+        ]
+      ]
+    },
+    {
+      "date": "2026-11-18",
+      "iso_dow": 3,
+      "expected_blocks": [
+        [
+          "قراءة الصباح",
+          "06:00",
+          "06:30"
+        ],
+        [
+          "معهد المحاسبة البريطاني",
+          "17:30",
+          "19:00"
+        ]
+      ]
+    },
+    {
+      "date": "2026-11-20",
+      "iso_dow": 5,
+      "expected_blocks": []
+    },
+    {
+      "date": "2026-11-21",
+      "iso_dow": 6,
+      "expected_blocks": [
+        [
+          "قراءة الصباح",
+          "06:00",
+          "06:30"
+        ],
+        [
+          "كورس المحاسبة",
+          "17:00",
+          "19:00"
+        ]
+      ]
+    },
+    {
+      "date": "2026-11-23",
+      "iso_dow": 1,
+      "expected_blocks": [
+        [
+          "قراءة الصباح",
+          "06:00",
+          "06:30"
+        ],
+        [
+          "الدوام الجامعي",
+          "08:35",
+          "14:45"
+        ],
+        [
+          "معهد المحاسبة البريطاني",
+          "17:00",
+          "19:00"
+        ]
+      ]
+    }
+  ]
+}

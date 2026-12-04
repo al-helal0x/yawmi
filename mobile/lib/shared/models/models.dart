@@ -26,6 +26,11 @@ class UserSettings implements Entity {
   final int bedtimeToleranceMin;
   final String? targetWakeTime;
   final int wakeToleranceMin;
+  final PrayerName? bedtimePrayer;
+  final int bedtimeOffsetMin;
+  final PrayerName? wakePrayer;
+  final int wakeOffsetMin;
+  final int tripMarginMin;
   const UserSettings({required this.id, required this.userId, required this.createdAt, required this.updatedAt, this.deletedAt,
     this.displayName,
     this.locale = 'ar',
@@ -42,6 +47,11 @@ class UserSettings implements Entity {
     this.bedtimeToleranceMin = 30,
     this.targetWakeTime,
     this.wakeToleranceMin = 30,
+    this.bedtimePrayer,
+    this.bedtimeOffsetMin = 0,
+    this.wakePrayer,
+    this.wakeOffsetMin = 0,
+    this.tripMarginMin = 15,
   });
   /// New local row: id generated here, userId empty (server fills it from auth.uid()).
   factory UserSettings.create({
@@ -60,10 +70,15 @@ class UserSettings implements Entity {
     int bedtimeToleranceMin = 30,
     String? targetWakeTime,
     int wakeToleranceMin = 30,
+    PrayerName? bedtimePrayer,
+    int bedtimeOffsetMin = 0,
+    PrayerName? wakePrayer,
+    int wakeOffsetMin = 0,
+    int tripMarginMin = 15,
   }) {
     final now = DateTime.now().toUtc();
     return UserSettings(id: const Uuid().v4(), userId: '', createdAt: now, updatedAt: now,
-      displayName: displayName, locale: locale, timezone: timezone, city: city, latitude: latitude, longitude: longitude, prayerMethod: prayerMethod, theme: theme, weekStartDay: weekStartDay, bedtimeAfterIshaMin: bedtimeAfterIshaMin, safetyMarginPct: safetyMarginPct, targetBedtime: targetBedtime, bedtimeToleranceMin: bedtimeToleranceMin, targetWakeTime: targetWakeTime, wakeToleranceMin: wakeToleranceMin);
+      displayName: displayName, locale: locale, timezone: timezone, city: city, latitude: latitude, longitude: longitude, prayerMethod: prayerMethod, theme: theme, weekStartDay: weekStartDay, bedtimeAfterIshaMin: bedtimeAfterIshaMin, safetyMarginPct: safetyMarginPct, targetBedtime: targetBedtime, bedtimeToleranceMin: bedtimeToleranceMin, targetWakeTime: targetWakeTime, wakeToleranceMin: wakeToleranceMin, bedtimePrayer: bedtimePrayer, bedtimeOffsetMin: bedtimeOffsetMin, wakePrayer: wakePrayer, wakeOffsetMin: wakeOffsetMin, tripMarginMin: tripMarginMin);
   }
   factory UserSettings.fromJson(Map<String, dynamic> j) => UserSettings(
     id: j['id'] as String, userId: (j['user_id'] as String?) ?? '',
@@ -84,6 +99,11 @@ class UserSettings implements Entity {
     bedtimeToleranceMin: j['bedtime_tolerance_min'] == null ? 30 : (j['bedtime_tolerance_min'] as num).toInt(),
     targetWakeTime: j['target_wake_time'] as String?,
     wakeToleranceMin: j['wake_tolerance_min'] == null ? 30 : (j['wake_tolerance_min'] as num).toInt(),
+    bedtimePrayer: j['bedtime_prayer'] == null ? null : PrayerName.fromWire(j['bedtime_prayer'] as String),
+    bedtimeOffsetMin: j['bedtime_offset_min'] == null ? 0 : (j['bedtime_offset_min'] as num).toInt(),
+    wakePrayer: j['wake_prayer'] == null ? null : PrayerName.fromWire(j['wake_prayer'] as String),
+    wakeOffsetMin: j['wake_offset_min'] == null ? 0 : (j['wake_offset_min'] as num).toInt(),
+    tripMarginMin: j['trip_margin_min'] == null ? 15 : (j['trip_margin_min'] as num).toInt(),
   );
   @override
   Map<String, dynamic> toJson() => {
@@ -105,6 +125,11 @@ class UserSettings implements Entity {
     'bedtime_tolerance_min': bedtimeToleranceMin,
     'target_wake_time': targetWakeTime,
     'wake_tolerance_min': wakeToleranceMin,
+    'bedtime_prayer': bedtimePrayer?.wire,
+    'bedtime_offset_min': bedtimeOffsetMin,
+    'wake_prayer': wakePrayer?.wire,
+    'wake_offset_min': wakeOffsetMin,
+    'trip_margin_min': tripMarginMin,
   };
   /// Patch with JSON keys (snake_case), e.g. item.copyWithJson({'status': 'done'}).
   UserSettings copyWithJson(Map<String, dynamic> patch) => UserSettings.fromJson({...toJson(), ...patch});
@@ -251,6 +276,12 @@ class Routine implements Entity {
   final String? companionGoalId;
   final String? color;
   final bool active;
+  final int? daysMask;
+  final Map<String, dynamic> dayOverrides;
+  final String? fromPlaceId;
+  final String? toPlaceId;
+  final int? marginMin;
+  final bool learn;
   const Routine({required this.id, required this.userId, required this.createdAt, required this.updatedAt, this.deletedAt,
     required this.title,
     this.kind = BlockKind.other,
@@ -269,6 +300,12 @@ class Routine implements Entity {
     this.companionGoalId,
     this.color,
     this.active = true,
+    this.daysMask,
+    this.dayOverrides = const {},
+    this.fromPlaceId,
+    this.toPlaceId,
+    this.marginMin,
+    this.learn = true,
   });
   /// New local row: id generated here, userId empty (server fills it from auth.uid()).
   factory Routine.create({
@@ -289,10 +326,16 @@ class Routine implements Entity {
     String? companionGoalId,
     String? color,
     bool active = true,
+    int? daysMask,
+    Map<String, dynamic> dayOverrides = const {},
+    String? fromPlaceId,
+    String? toPlaceId,
+    int? marginMin,
+    bool learn = true,
   }) {
     final now = DateTime.now().toUtc();
     return Routine(id: const Uuid().v4(), userId: '', createdAt: now, updatedAt: now,
-      title: title, kind: kind, dayOfWeek: dayOfWeek, sortOrder: sortOrder, startMode: startMode, startTime: startTime, startPrayer: startPrayer, startOffsetMin: startOffsetMin, endMode: endMode, endTime: endTime, endPrayer: endPrayer, endOffsetMin: endOffsetMin, durationMin: durationMin, placeId: placeId, companionGoalId: companionGoalId, color: color, active: active);
+      title: title, kind: kind, dayOfWeek: dayOfWeek, sortOrder: sortOrder, startMode: startMode, startTime: startTime, startPrayer: startPrayer, startOffsetMin: startOffsetMin, endMode: endMode, endTime: endTime, endPrayer: endPrayer, endOffsetMin: endOffsetMin, durationMin: durationMin, placeId: placeId, companionGoalId: companionGoalId, color: color, active: active, daysMask: daysMask, dayOverrides: dayOverrides, fromPlaceId: fromPlaceId, toPlaceId: toPlaceId, marginMin: marginMin, learn: learn);
   }
   factory Routine.fromJson(Map<String, dynamic> j) => Routine(
     id: j['id'] as String, userId: (j['user_id'] as String?) ?? '',
@@ -315,6 +358,12 @@ class Routine implements Entity {
     companionGoalId: j['companion_goal_id'] as String?,
     color: j['color'] as String?,
     active: j['active'] == null ? true : j['active'] as bool,
+    daysMask: (j['days_mask'] as num?)?.toInt(),
+    dayOverrides: j['day_overrides'] == null ? const {} : Map<String, dynamic>.from((j['day_overrides'] as Map?) ?? const {}),
+    fromPlaceId: j['from_place_id'] as String?,
+    toPlaceId: j['to_place_id'] as String?,
+    marginMin: (j['margin_min'] as num?)?.toInt(),
+    learn: j['learn'] == null ? true : j['learn'] as bool,
   );
   @override
   Map<String, dynamic> toJson() => {
@@ -338,6 +387,12 @@ class Routine implements Entity {
     'companion_goal_id': companionGoalId,
     'color': color,
     'active': active,
+    'days_mask': daysMask,
+    'day_overrides': dayOverrides,
+    'from_place_id': fromPlaceId,
+    'to_place_id': toPlaceId,
+    'margin_min': marginMin,
+    'learn': learn,
   };
   /// Patch with JSON keys (snake_case), e.g. item.copyWithJson({'status': 'done'}).
   Routine copyWithJson(Map<String, dynamic> patch) => Routine.fromJson({...toJson(), ...patch});
@@ -361,6 +416,10 @@ class CalEvent implements Entity {
   final bool isException;
   final PrayerName? anchorPrayer;
   final int anchorOffsetMin;
+  final DateTime? actualStartAt;
+  final DateTime? actualEndAt;
+  final String? fromPlaceId;
+  final String? toPlaceId;
   const CalEvent({required this.id, required this.userId, required this.createdAt, required this.updatedAt, this.deletedAt,
     required this.title,
     this.kind = BlockKind.other,
@@ -373,6 +432,10 @@ class CalEvent implements Entity {
     this.isException = false,
     this.anchorPrayer,
     this.anchorOffsetMin = 0,
+    this.actualStartAt,
+    this.actualEndAt,
+    this.fromPlaceId,
+    this.toPlaceId,
   });
   /// New local row: id generated here, userId empty (server fills it from auth.uid()).
   factory CalEvent.create({
@@ -387,10 +450,14 @@ class CalEvent implements Entity {
     bool isException = false,
     PrayerName? anchorPrayer,
     int anchorOffsetMin = 0,
+    DateTime? actualStartAt,
+    DateTime? actualEndAt,
+    String? fromPlaceId,
+    String? toPlaceId,
   }) {
     final now = DateTime.now().toUtc();
     return CalEvent(id: const Uuid().v4(), userId: '', createdAt: now, updatedAt: now,
-      title: title, kind: kind, startsAt: startsAt, endsAt: endsAt, status: status, placeId: placeId, routineId: routineId, notes: notes, isException: isException, anchorPrayer: anchorPrayer, anchorOffsetMin: anchorOffsetMin);
+      title: title, kind: kind, startsAt: startsAt, endsAt: endsAt, status: status, placeId: placeId, routineId: routineId, notes: notes, isException: isException, anchorPrayer: anchorPrayer, anchorOffsetMin: anchorOffsetMin, actualStartAt: actualStartAt, actualEndAt: actualEndAt, fromPlaceId: fromPlaceId, toPlaceId: toPlaceId);
   }
   factory CalEvent.fromJson(Map<String, dynamic> j) => CalEvent(
     id: j['id'] as String, userId: (j['user_id'] as String?) ?? '',
@@ -407,6 +474,10 @@ class CalEvent implements Entity {
     isException: j['is_exception'] == null ? false : j['is_exception'] as bool,
     anchorPrayer: j['anchor_prayer'] == null ? null : PrayerName.fromWire(j['anchor_prayer'] as String),
     anchorOffsetMin: j['anchor_offset_min'] == null ? 0 : (j['anchor_offset_min'] as num).toInt(),
+    actualStartAt: j['actual_start_at'] == null ? null : DateTime.parse(j['actual_start_at'] as String).toUtc(),
+    actualEndAt: j['actual_end_at'] == null ? null : DateTime.parse(j['actual_end_at'] as String).toUtc(),
+    fromPlaceId: j['from_place_id'] as String?,
+    toPlaceId: j['to_place_id'] as String?,
   );
   @override
   Map<String, dynamic> toJson() => {
@@ -424,6 +495,10 @@ class CalEvent implements Entity {
     'is_exception': isException,
     'anchor_prayer': anchorPrayer?.wire,
     'anchor_offset_min': anchorOffsetMin,
+    'actual_start_at': actualStartAt?.toUtc().toIso8601String(),
+    'actual_end_at': actualEndAt?.toUtc().toIso8601String(),
+    'from_place_id': fromPlaceId,
+    'to_place_id': toPlaceId,
   };
   /// Patch with JSON keys (snake_case), e.g. item.copyWithJson({'status': 'done'}).
   CalEvent copyWithJson(Map<String, dynamic> patch) => CalEvent.fromJson({...toJson(), ...patch});

@@ -51,7 +51,8 @@
   },
   "readonly": [
     "supabase/migrations/0001_init.sql",
-    "supabase/migrations/0007_phase2_columns.sql"
+    "supabase/migrations/0007_phase2_columns.sql",
+    "supabase/migrations/0008_phase3_routines.sql"
   ],
   "note": "Everything not listed belongs to the Manager (member 0)."
 }

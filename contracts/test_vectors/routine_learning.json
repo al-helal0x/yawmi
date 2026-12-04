@@ -1,0 +1,202 @@
+{
+  "description": "Rule L. shift = floor((2*S+n)/(2*n)) over the last 8 values; values = [0 (the plan, only while there is room)] + deviations (actual_end - planned ends_at, minutes, oldest first); |deviation| > 90 is ignored. Learning key = (routine, ISO weekday). Round half UP (not banker's, not away-from-zero).",
+  "shift_cases": [
+    {
+      "name": "no observations",
+      "deviations": [],
+      "expected_shift_min": 0
+    },
+    {
+      "name": "one early finish (-10): plan 20:10 -> 20:05",
+      "deviations": [
+        -10
+      ],
+      "expected_shift_min": -5
+    },
+    {
+      "name": "then on time: 20:10, 20:00, 20:10 -> 20:07",
+      "deviations": [
+        -10,
+        0
+      ],
+      "expected_shift_min": -3
+    },
+    {
+      "name": "-5 -> mean -2.5 rounds half up",
+      "deviations": [
+        -5
+      ],
+      "expected_shift_min": -2
+    },
+    {
+      "name": "+5 -> mean 2.5 rounds half up",
+      "deviations": [
+        5
+      ],
+      "expected_shift_min": 3
+    },
+    {
+      "name": "outlier > 90 min ignored",
+      "deviations": [
+        -10,
+        120
+      ],
+      "expected_shift_min": -5
+    },
+    {
+      "name": "full window of 10 values, no seed",
+      "deviations": [
+        -10,
+        -10,
+        -10,
+        -10,
+        -10,
+        -10,
+        -10,
+        -10,
+        -10,
+        -10
+      ],
+      "expected_shift_min": -10
+    },
+    {
+      "name": "7 values + seed fills the window of 8",
+      "deviations": [
+        -8,
+        -8,
+        -8,
+        -8,
+        -8,
+        -8,
+        -8
+      ],
+      "expected_shift_min": -7
+    },
+    {
+      "name": "window keeps the 8 most recent",
+      "deviations": [
+        -60,
+        -60,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected_shift_min": 0
+    }
+  ],
+  "from_events": {
+    "routine": {
+      "id": "h1",
+      "title": "العودة إلى البيت",
+      "kind": "commute",
+      "sort_order": 1,
+      "day_of_week": 1,
+      "days_mask": 1,
+      "day_overrides": {},
+      "start_mode": "fixed",
+      "start_time": "19:30",
+      "end_mode": "fixed",
+      "end_time": "20:10",
+      "duration_min": null,
+      "active": true,
+      "learn": true
+    },
+    "prayer_times": {
+      "2026-11-16": {
+        "fajr": "05:10"
+      },
+      "2026-11-17": {
+        "fajr": "05:10"
+      }
+    },
+    "cases": [
+      {
+        "name": "no occurrences",
+        "events": [],
+        "date": "2026-11-16",
+        "expected_end": "20:10"
+      },
+      {
+        "name": "one early arrival (20:00 vs plan 20:10)",
+        "events": [
+          {
+            "id": "o2026-11-02",
+            "routine_id": "h1",
+            "is_exception": true,
+            "status": "done",
+            "title": "العودة إلى البيت",
+            "kind": "commute",
+            "starts_at": "2026-11-02T19:30",
+            "ends_at": "2026-11-02T20:10",
+            "actual_end_at": "2026-11-02T20:00"
+          }
+        ],
+        "date": "2026-11-16",
+        "expected_end": "20:05"
+      },
+      {
+        "name": "then arrival on plan",
+        "events": [
+          {
+            "id": "o2026-11-02",
+            "routine_id": "h1",
+            "is_exception": true,
+            "status": "done",
+            "title": "العودة إلى البيت",
+            "kind": "commute",
+            "starts_at": "2026-11-02T19:30",
+            "ends_at": "2026-11-02T20:10",
+            "actual_end_at": "2026-11-02T20:00"
+          },
+          {
+            "id": "o2026-11-09",
+            "routine_id": "h1",
+            "is_exception": true,
+            "status": "done",
+            "title": "العودة إلى البيت",
+            "kind": "commute",
+            "starts_at": "2026-11-09T19:30",
+            "ends_at": "2026-11-09T20:10",
+            "actual_end_at": "2026-11-09T20:10"
+          }
+        ],
+        "date": "2026-11-16",
+        "expected_end": "20:07"
+      },
+      {
+        "name": "other weekday is not affected",
+        "events": [
+          {
+            "id": "o2026-11-02",
+            "routine_id": "h1",
+            "is_exception": true,
+            "status": "done",
+            "title": "العودة إلى البيت",
+            "kind": "commute",
+            "starts_at": "2026-11-02T19:30",
+            "ends_at": "2026-11-02T20:10",
+            "actual_end_at": "2026-11-02T20:00"
+          },
+          {
+            "id": "o2026-11-09",
+            "routine_id": "h1",
+            "is_exception": true,
+            "status": "done",
+            "title": "العودة إلى البيت",
+            "kind": "commute",
+            "starts_at": "2026-11-09T19:30",
+            "ends_at": "2026-11-09T20:10",
+            "actual_end_at": "2026-11-09T20:10"
+          }
+        ],
+        "date": "2026-11-17",
+        "expected_end": null
+      }
+    ]
+  }
+}
