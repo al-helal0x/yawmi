@@ -10,7 +10,7 @@ class AdherenceChart extends StatelessWidget {
     super.key,
     required this.adherence,
     required this.from,
-    required this.targetBedtime,
+    this.targetBedtime,
     required this.tolerance,
     this.days = 14,
     this.height = 190,
@@ -20,7 +20,8 @@ class AdherenceChart extends StatelessWidget {
   final Adherence adherence;
   /// Local date of the first of the [days] nights shown on the x axis.
   final DateTime from;
-  final String targetBedtime;
+  /// Fixed bedtime clock for the axis labels. null (prayer-anchored target) => the axis shows minutes (+/-).
+  final String? targetBedtime;
   final int tolerance;
   final int days;
   final double height;
@@ -78,7 +79,11 @@ class AdherenceChart extends StatelessWidget {
                 showTitles: true,
                 reservedSize: 40,
                 interval: 60,
-                getTitlesWidget: (v, meta) => Text(clockAfter(targetBedtime, v.round()), style: const TextStyle(fontSize: 10)),
+                getTitlesWidget: (v, meta) => Text(
+                  targetBedtime == null ? '${v.round() > 0 ? '+' : ''}${v.round()}' : clockAfter(targetBedtime!, v.round()),
+                  style: const TextStyle(fontSize: 10),
+                  textDirection: TextDirection.ltr,
+                ),
               ),
             ),
             bottomTitles: AxisTitles(
@@ -102,7 +107,7 @@ class AdherenceChart extends StatelessWidget {
                     if (n == null) return null;
                     final dev = n.bedtimeDevMin!;
                     return LineTooltipItem(
-                      SleepStrings.tooltip(n.nightDate, clockAfter(targetBedtime, dev), dev),
+                      SleepStrings.tooltip(n.nightDate, '${n.sleepStart.hour.toString().padLeft(2, '0')}:${n.sleepStart.minute.toString().padLeft(2, '0')}', dev),
                       const TextStyle(color: Colors.white, fontSize: 12),
                     );
                   }(),

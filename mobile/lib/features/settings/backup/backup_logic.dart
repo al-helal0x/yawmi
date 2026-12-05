@@ -13,8 +13,8 @@ const int kMaxBackupBytes = 20 * 1024 * 1024;
 
 /// Foreign keys per table: column -> referenced table.
 const Map<String, Map<String, String>> kForeignKeys = {
-  'routines': {'place_id': 'places', 'companion_goal_id': 'goals'},
-  'events': {'place_id': 'places', 'routine_id': 'routines'},
+  'routines': {'place_id': 'places', 'companion_goal_id': 'goals', 'from_place_id': 'places', 'to_place_id': 'places'},
+  'events': {'place_id': 'places', 'routine_id': 'routines', 'from_place_id': 'places', 'to_place_id': 'places'},
   'trips': {'from_place_id': 'places', 'to_place_id': 'places'},
   'activities': {'goal_id': 'goals', 'event_id': 'events'},
 };

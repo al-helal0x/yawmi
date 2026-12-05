@@ -6,9 +6,11 @@ import { Button, Card, EmptyState, PageHeader, Spinner } from '@/shared/ui';
 import { ErrorNote, fmtDate, fmtMinutes, fmtTime } from '../ideas/ui';
 import { Link } from 'react-router-dom';
 import SleepForm from './SleepForm';
+import { PrayerNameLabelAr } from '@/shared/types/enums';
 import AdherenceChart from './AdherenceChart';
 import { sleepAdherence } from './sleepAdherence';
-import { useSleepTargets } from './hooksSettings';
+import { useSleepPrayerMap, useSleepTargets } from './hooksSettings';
+import { hasBedtimeTarget } from './sleepAdherence';
 import { adherenceStrings as ad } from './strings';
 import { useSleepLogs } from './hooks';
 import { nightly, sleepMinutes, summarize } from './sleepStats';
@@ -21,14 +23,19 @@ export default function SleepPage() {
   const sum = useMemo(() => summarize(live.slice(0, 14)), [live]);
   const data = useMemo(() => nightly(live, 14), [live]);
   const targets = useSleepTargets();
-  const adh = useMemo(() => sleepAdherence(targets, live), [targets, live]);
+  const prayerMap = useSleepPrayerMap(targets, live);
+  const prayerKey = JSON.stringify(prayerMap);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const adh = useMemo(() => sleepAdherence(targets, live, prayerMap), [targets, live, prayerKey]);
+  const hasTarget = hasBedtimeTarget(targets);
+  const targetText = targets.bedtime_prayer ? `${PrayerNameLabelAr[targets.bedtime_prayer]} ${(targets.bedtime_offset_min ?? 0) >= 0 ? '+' : '−'} ${Math.abs(targets.bedtime_offset_min ?? 0)}` : targets.target_bedtime;
   const last14 = adh.nights.slice(-14);
 
   const adherenceCard = (
     <div data-testid="adherence-card">
     <Card className="space-y-3">
-      <div className="flex items-baseline justify-between"><h2 className="font-medium">{ad.title}</h2>{targets.target_bedtime && <span className="text-xs text-muted">{ad.target}: <span dir="ltr">{targets.target_bedtime}</span></span>}</div>
-      {!targets.target_bedtime ? (
+      <div className="flex items-baseline justify-between"><h2 className="font-medium">{ad.title}</h2>{hasTarget && <span className="text-xs text-muted">{ad.target}: <span dir="ltr">{targetText}</span></span>}</div>
+      {!hasTarget ? (
         <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{ad.setTargetHint} — <Link to="/settings" className="font-medium text-brand underline">{ad.setTarget}</Link></div>
       ) : adh.tracked_nights === 0 ? <div className="p-4 text-center text-sm text-muted">{ad.noNights}</div> : (
         <>
@@ -40,7 +47,7 @@ export default function SleepPage() {
           </div>
           {adh.avg_bedtime_dev_min != null && <div className="text-xs text-muted">{ad.avgDev}: {Math.abs(adh.avg_bedtime_dev_min)} {ad.min} {adh.avg_bedtime_dev_min >= 0 ? ad.late : ad.early}{adh.wake_met_nights != null ? ` · ${ad.wakeMet}: ${adh.wake_met_nights}/${adh.tracked_nights}` : ''}</div>}
           <p className="text-xs text-muted">{ad.chartDesc}</p>
-          <AdherenceChart nights={last14} targetBedtime={targets.target_bedtime} tolerance={targets.bedtime_tolerance_min} />
+          <AdherenceChart nights={last14} targetBedtime={targets.target_bedtime} anchorLabel={targets.bedtime_prayer ? (targetText ?? undefined) : undefined} tolerance={targets.bedtime_tolerance_min} />
         </>
       )}
     </Card>

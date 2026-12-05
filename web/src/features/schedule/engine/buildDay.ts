@@ -3,15 +3,19 @@ import type { CalEvent, PrayerDay, Routine, UserSettings } from '@/shared/types/
 import type { Gap, ResolvedBlock } from '@/shared/types/engine';
 import { resolveDay } from './resolveRoutines';
 import { computeGaps, dayBounds } from './computeGaps';
+import { marginSpans } from './margins';
+import { buildLedger } from './ledger';
+import type { EngineBlock, Ledger } from './types';
 
-export interface DayResult { blocks: ResolvedBlock[]; gaps: Gap[]; dayStart: Date; dayEnd: Date }
+/** `blocks` are `EngineBlock`s (a `ResolvedBlock` plus margin/learning info); `gaps` already exclude trip margins (rule M). */
+export interface DayResult { blocks: EngineBlock[]; gaps: Gap[]; dayStart: Date; dayEnd: Date; ledger: Ledger }
 
 /** `prayer` may be undefined (not loaded / unavailable): prayer-relative routines are then skipped. */
 export function buildDay(dateISO: string, routines: Routine[], events: CalEvent[], prayer: PrayerDay | undefined, settings: UserSettings): DayResult {
   const blocks = resolveDay(dateISO, routines, events, prayer as PrayerDay, settings);
   const { dayStart, dayEnd } = dayBounds(dateISO, prayer, settings);
-  const gaps = computeGaps(blocks, dayStart, dayEnd, settings.safety_margin_pct);
-  return { blocks, gaps, dayStart, dayEnd };
+  const gaps = computeGaps(blocks, dayStart, dayEnd, settings.safety_margin_pct, 15, marginSpans(blocks, settings));
+  return { blocks, gaps, dayStart, dayEnd, ledger: buildLedger(blocks, dayStart, dayEnd, settings) };
 }
 
 export type TimelineItem = { type: 'block'; block: ResolvedBlock } | { type: 'gap'; gap: Gap };

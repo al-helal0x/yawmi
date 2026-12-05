@@ -7,6 +7,7 @@ import '../../app/env.dart';
 import '../../core/db/repo_bootstrap.dart' show localDatabase;
 import '../../core/sync/sync_engine.dart';
 import '../auth/auth_controller.dart';
+import '../schedule/engine/sleep_targets.dart' show hasBedtimeTarget;
 import '../schedule/schedule_reminders.dart';
 import 'backup/backup_section.dart';
 import 'settings_form.dart';
@@ -117,9 +118,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text(SettingsStrings.bedtimeReminder),
-                  subtitle: settings.targetBedtime == null ? const Text(SettingsStrings.bedtimeReminderNeedsTarget) : null,
-                  value: _bedtimeReminder && settings.targetBedtime != null,
-                  onChanged: _prefsLoaded && settings.targetBedtime != null ? (v) => _toggle(LocalPrefs.bedtimeReminderKey, v, (x) => _bedtimeReminder = x, reminders: true) : null,
+                  subtitle: !hasBedtimeTarget(settings) ? const Text(SettingsStrings.bedtimeReminderNeedsTarget) : null,
+                  value: _bedtimeReminder && hasBedtimeTarget(settings),
+                  onChanged: _prefsLoaded && hasBedtimeTarget(settings) ? (v) => _toggle(LocalPrefs.bedtimeReminderKey, v, (x) => _bedtimeReminder = x, reminders: true) : null,
                 ),
                 title(SettingsStrings.trips),
                 SwitchListTile(

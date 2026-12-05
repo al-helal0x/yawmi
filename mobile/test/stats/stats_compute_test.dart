@@ -1,4 +1,6 @@
 // OWNER: Member 5. Dashboard maths + insight rules (dashboard_spec.md).
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yawmi/features/sleep/sleep_adherence.dart';
 import 'package:yawmi/features/stats/stats_compute.dart';
@@ -20,8 +22,7 @@ Trip trip(int min, DateTime at) => Trip(id: '$min${at.day}', userId: '', created
 Idea idea(int i, {IdeaStatus s = IdeaStatus.inbox}) => Idea(id: 'i$i', userId: '', createdAt: t, updatedAt: t, title: 't$i', status: s);
 SleepLog sleep(String a, String b) => SleepLog(
     id: a, userId: '', createdAt: t, updatedAt: t, sleepStart: DateTime.parse(a), sleepEnd: DateTime.parse(b));
-ResolvedBlock block(BlockKind k, DateTime s, DateTime e) => ResolvedBlock(title: 'b', kind: k, start: s, end: e);
-Gap gap(DateTime s, DateTime e) => Gap(start: s, end: e, minutes: e.difference(s).inMinutes, usableMinutes: 0);
+ResolvedBlock block(BlockKind k, DateTime s, DateTime e, {String? routineId}) => ResolvedBlock(title: 'b', kind: k, start: s, end: e, routineId: routineId);
 
 void main() {
   group('pctChange', () {
@@ -32,39 +33,166 @@ void main() {
     });
   });
 
-  group('timeByKind', () {
-    final day = DateTime(2026, 11, 14);
-    test('يقصّ الكتل على حدود اليوم ويجمع الفراغات', () {
-      final d = DayEngine(
-        date: day,
-        dayStart: DateTime(2026, 11, 14, 5),
-        dayEnd: DateTime(2026, 11, 14, 23),
-        blocks: [
-          block(BlockKind.university, DateTime(2026, 11, 14, 8), DateTime(2026, 11, 14, 12)),
-          block(BlockKind.sleep, DateTime(2026, 11, 14, 22), DateTime(2026, 11, 15, 6)), // clipped at 23:00
-        ],
-        gaps: [gap(DateTime(2026, 11, 14, 12), DateTime(2026, 11, 14, 14))],
+  // ------------------------------------------------------------------ rule A: the ledger
+  group('الميزان (القاعدة A) — monday_full_day.json', () {
+    Map<String, dynamic> vector() {
+      for (final p in ['../contracts/test_vectors/monday_full_day.json', 'contracts/test_vectors/monday_full_day.json']) {
+        final f = File(p);
+        if (f.existsSync()) return jsonDecode(f.readAsStringSync()) as Map<String, dynamic>;
+      }
+      throw StateError('monday_full_day.json not found (run flutter test from mobile/)');
+    }
+
+    DateTime at(String date, String hm) {
+      final d = date.split('-').map(int.parse).toList();
+      final h = hm.split(':').map(int.parse).toList();
+      return DateTime(d[0], d[1], d[2], h[0], h[1]);
+    }
+
+    List<LedgerBlock> blocksOf(Map<String, dynamic> v) {
+      final date = v['date'] as String;
+      final kindByTitle = {for (final r in (v['routines'] as List)) (r as Map)['title'] as String: BlockKind.values.firstWhere((k) => k.wire == r['kind'])};
+      final marginByTitle = {for (final r in (v['routines'] as List)) (r as Map)['title'] as String: r['margin_min'] as int?};
+      return [
+        for (final b in (v['expected_blocks'] as List))
+          LedgerBlock(kind: kindByTitle[b[0]]!, start: at(date, b[1] as String), end: at(date, b[2] as String), marginMin: marginByTitle[b[0]]),
+      ];
+    }
+
+    DayLedger run(Map<String, dynamic> v, {int? tripMargin, int? safety}) {
+      final st = v['settings'] as Map<String, dynamic>;
+      final date = v['date'] as String;
+      final w = v['window'] as List;
+      return computeDayLedger(
+        blocks: blocksOf(v),
+        winStart: at(date, w[0] as String),
+        winEnd: at(date, w[1] as String),
+        tripMargin: tripMargin ?? st['trip_margin_min'] as int,
+        safetyPct: safety ?? st['safety_margin_pct'] as int,
       );
-      final r = timeByKind([d]);
-      expect(r[BlockKind.university], 240);
-      expect(r[BlockKind.sleep], 60);
-      expect(r[BlockKind.free], 120);
-      expect(r[BlockKind.work], 0);
+    }
+
+    test('الحسابات والفراغ والفتات والتوازن تطابق expected_ledger حرفياً', () {
+      final v = vector();
+      final exp = v['expected_ledger'] as Map<String, dynamic>;
+      final l = run(v);
+      final accounts = <String, int>{for (final e in l.kinds.entries) e.key.wire: e.value, if (l.margin > 0) 'margin': l.margin};
+      final expAccounts = (exp['accounts'] as Map<String, dynamic>).map((k, x) => MapEntry(k, x as int));
+      expect(accounts.length, expAccounts.length);
+      for (final k in expAccounts.keys) {
+        expect(accounts[k], expAccounts[k], reason: 'account $k');
+      }
+      expect(l.free, exp['free_min']);
+      expect(l.crumbs, exp['crumbs_min']);
+      expect(l.windowMin, exp['window_min']);
+      expect(l.balanced, exp['balanced']);
+      expect(l.balanced, isTrue);
     });
-    test('التداخل يُحتسب مرة واحدة', () {
-      final d = DayEngine(
-        date: day,
-        dayStart: DateTime(2026, 11, 14, 5),
-        dayEnd: DateTime(2026, 11, 14, 23),
-        blocks: [
-          block(BlockKind.course, DateTime(2026, 11, 14, 9), DateTime(2026, 11, 14, 11)),
-          block(BlockKind.commute, DateTime(2026, 11, 14, 10), DateTime(2026, 11, 14, 12)),
-        ],
-        gaps: const [],
+
+    test('الفجوات (≥ 15 د) مع usable_min تطابق expected_gaps', () {
+      final v = vector();
+      final l = run(v);
+      final exp = (v['expected_gaps'] as List).cast<Map<String, dynamic>>();
+      String hm(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+      expect(l.gaps.length, exp.length);
+      for (var i = 0; i < exp.length; i++) {
+        expect(hm(l.gaps[i].start), exp[i]['start'], reason: 'gap $i start');
+        expect(hm(l.gaps[i].end), exp[i]['end'], reason: 'gap $i end');
+        expect(l.gaps[i].minutes, exp[i]['minutes'], reason: 'gap $i minutes');
+        expect(l.gaps[i].usableMinutes, exp[i]['usable_min'], reason: 'gap $i usable');
+      }
+    });
+
+    test('المجموع = طول النافذة دائماً (هوامش وهوامش مختلفة ونسب أمان)', () {
+      final v = vector();
+      for (final m in [0, 5, 15, 40, 200]) {
+        for (final sf in [0, 10, 50]) {
+          expect(run(v, tripMargin: m, safety: sf).balanced, isTrue, reason: 'margin $m safety $sf');
+        }
+      }
+    });
+
+    test('بلا هامش: لا حساب margin، وكل الدقائق إما حساب أو فراغ أو فتات', () {
+      final l = run(vector(), tripMargin: 0);
+      expect(l.margin, 0);
+      expect(l.balanced, isTrue);
+    });
+
+    test('margin_min للروتين يغلب هامش الإعدادات', () {
+      final day = DateTime(2026, 11, 16);
+      final l = computeDayLedger(
+        blocks: [LedgerBlock(kind: BlockKind.commute, start: DateTime(2026, 11, 16, 10), end: DateTime(2026, 11, 16, 11), marginMin: 5)],
+        winStart: DateTime(2026, 11, 16, 8), winEnd: DateTime(2026, 11, 16, 14), tripMargin: 30, safetyPct: 0,
       );
-      final r = timeByKind([d]);
-      expect(r[BlockKind.course], 120);
-      expect(r[BlockKind.commute], 60);
+      expect(day.day, 16);
+      expect(l.margin, 10); // 5 before + 5 after, not 30 + 30
+      expect(l.kinds[BlockKind.commute], 60);
+      expect(l.balanced, isTrue);
+    });
+
+    test('الهوامش تتنازل لكل كتلة وتُقصّ بحدود النافذة', () {
+      // commute 08:10-08:40; a lecture starts 08:40 (kills the after-margin); the window starts 08:00 (clips the before-margin to 10)
+      final l = computeDayLedger(
+        blocks: [
+          LedgerBlock(kind: BlockKind.commute, start: DateTime(2026, 11, 16, 8, 10), end: DateTime(2026, 11, 16, 8, 40)),
+          LedgerBlock(kind: BlockKind.university, start: DateTime(2026, 11, 16, 8, 40), end: DateTime(2026, 11, 16, 10)),
+        ],
+        winStart: DateTime(2026, 11, 16, 8), winEnd: DateTime(2026, 11, 16, 10), tripMargin: 30, safetyPct: 10,
+      );
+      expect(l.margin, 10);
+      expect(l.kinds[BlockKind.commute], 30);
+      expect(l.kinds[BlockKind.university], 80);
+      expect(l.free, 0);
+      expect(l.balanced, isTrue);
+    });
+
+    test('الأسبق بداية يربح التداخل، والتعادل بترتيب الإدخال', () {
+      final l = computeDayLedger(
+        blocks: [
+          LedgerBlock(kind: BlockKind.course, start: DateTime(2026, 11, 16, 9), end: DateTime(2026, 11, 16, 11)),
+          LedgerBlock(kind: BlockKind.commute, start: DateTime(2026, 11, 16, 10), end: DateTime(2026, 11, 16, 12)),
+          LedgerBlock(kind: BlockKind.work, start: DateTime(2026, 11, 16, 9), end: DateTime(2026, 11, 16, 9, 30)),
+        ],
+        winStart: DateTime(2026, 11, 16, 9), winEnd: DateTime(2026, 11, 16, 12), tripMargin: 0, safetyPct: 0,
+      );
+      expect(l.kinds[BlockKind.course], 120); // first of the two blocks starting at 09:00
+      expect(l.kinds[BlockKind.work], isNull);
+      expect(l.kinds[BlockKind.commute], 60); // 11:00-12:00 only
+    });
+
+    test('الفتات: فجوة أقل من 15 د لا تُحسب فراغاً ولا usable', () {
+      final l = computeDayLedger(
+        blocks: [
+          LedgerBlock(kind: BlockKind.course, start: DateTime(2026, 11, 16, 8), end: DateTime(2026, 11, 16, 9)),
+          LedgerBlock(kind: BlockKind.course, start: DateTime(2026, 11, 16, 9, 14), end: DateTime(2026, 11, 16, 10)),
+        ],
+        winStart: DateTime(2026, 11, 16, 8), winEnd: DateTime(2026, 11, 16, 10), tripMargin: 0, safetyPct: 10,
+      );
+      expect(l.crumbs, 14);
+      expect(l.free, 0);
+      expect(l.gaps, isEmpty);
+      expect(l.balanced, isTrue);
+    });
+
+    test('نافذة فارغة أو معكوسة → ميزان صفري', () {
+      final l = computeDayLedger(blocks: const [], winStart: DateTime(2026, 11, 16, 10), winEnd: DateTime(2026, 11, 16, 9), tripMargin: 15, safetyPct: 10);
+      expect(l.windowMin, 0);
+      expect(l.balanced, isTrue);
+    });
+
+    test('weekLedger يجمع الأيام ويبقى متوازناً، وهامش routine من DayEngine', () {
+      DayEngine d(int day, {Map<String, int> m = const {}}) => DayEngine(
+            date: DateTime(2026, 11, day),
+            dayStart: DateTime(2026, 11, day, 8),
+            dayEnd: DateTime(2026, 11, day, 12),
+            routineMargins: m,
+            blocks: [block(BlockKind.commute, DateTime(2026, 11, day, 9), DateTime(2026, 11, day, 10), routineId: 'r1')],
+          );
+      final w = weekLedger([d(14), d(15, m: {'r1': 5})], tripMargin: 15, safetyPct: 10);
+      expect(w.windowMin, 480);
+      expect(w.kind(BlockKind.commute), 120);
+      expect(w.margin, 30 + 10);
+      expect(w.balanced, isTrue);
     });
   });
 
@@ -325,7 +453,6 @@ void main() {
           dayStart: DateTime(day.year, day.month, day.day, 5),
           dayEnd: DateTime(day.year, day.month, day.day, 23),
           blocks: [block(BlockKind.commute, DateTime(day.year, day.month, day.day, 7), DateTime(day.year, day.month, day.day, 7).add(Duration(minutes: minutes)))],
-          gaps: const [],
         );
 
     test('المواصلات من trips عند وجودها (ولا تُجمع مع كتل الجدول)', () {
@@ -350,6 +477,62 @@ void main() {
       expect(s.commuteKpi.value, 120);
       expect(s.commuteKpi.changePct, 20); // 120 vs 100
       expect(s.insights.any((i) => i.kind == InsightKind.commute), isTrue);
+    });
+  });
+
+  group('المرحلة 3 داخل buildStats', () {
+    test('نوم مربوط بالصلاة: الانحراف يُحسب على هدف كل ليلة (العشاء+90)، والمحور بالدقائق', () {
+      final anchored = UserSettings(
+        id: 's', userId: '', createdAt: t, updatedAt: t,
+        bedtimePrayer: PrayerName.isha, bedtimeOffsetMin: 90, bedtimeToleranceMin: 30,
+      );
+      final s = buildStats(
+        settings: anchored, goals: const [], activities: const [], trips: const [], ideas: const [], days: const [],
+        sleepLogs: [sleep('2026-11-15T19:55', '2026-11-16T05:20'), sleep('2026-11-16T21:30', '2026-11-17T05:12')],
+        prayer: (iso, p) => const {'2026-11-15': '18:20', '2026-11-16': '18:19'}[iso],
+        weekStart: ws, today: DateTime(2026, 11, 18),
+      );
+      expect(s.hasBedtimeTarget, isTrue);
+      expect(s.bedtimeAnchored, isTrue);
+      expect(s.targetBedtime, isNull); // chart axis in minutes
+      expect(s.sleepWindow.nights.map((n) => n.bedtimeDevMin).toList(), [5, 101]);
+      expect(s.sleepKpi.value, 50);
+    });
+
+    test('نوم ثابت: لا ربط، والمحور بساعة الهدف', () {
+      final s = buildStats(
+        settings: settings(bed: '23:00'), goals: const [], activities: const [], trips: const [], ideas: const [], days: const [],
+        sleepLogs: [sleep('2026-11-15T23:10', '2026-11-16T06:00')], weekStart: ws, today: DateTime(2026, 11, 18),
+      );
+      expect(s.bedtimeAnchored, isFalse);
+      expect(s.targetBedtime, '23:00');
+    });
+
+    test('الفراغ في الرؤية 5 هو حساب الفراغ في الميزان (يستثني الهوامش والفتات)', () {
+      // window 08:00-18:00 (600 min) per day x1: lecture 09:00-10:00, commute 12:00-13:00 (margin 15+15)
+      final day = DateTime(2026, 11, 14);
+      final d = DayEngine(
+        date: day,
+        dayStart: DateTime(2026, 11, 14, 8),
+        dayEnd: DateTime(2026, 11, 14, 18),
+        blocks: [
+          block(BlockKind.university, DateTime(2026, 11, 14, 9), DateTime(2026, 11, 14, 10)),
+          block(BlockKind.commute, DateTime(2026, 11, 14, 12), DateTime(2026, 11, 14, 13)),
+        ],
+      );
+      final s = buildStats(
+        settings: settings(), goals: const [], activities: [act('x', 60, DateTime(2026, 11, 15))],
+        sleepLogs: const [], trips: const [], ideas: const [], days: [d], weekStart: ws, today: DateTime(2026, 11, 16),
+      );
+      expect(s.ledger.windowMin, 600);
+      expect(s.ledger.kind(BlockKind.university), 60);
+      expect(s.ledger.kind(BlockKind.commute), 60);
+      expect(s.ledger.margin, 30);
+      expect(s.ledger.free, 450);
+      expect(s.ledger.crumbs, 0);
+      expect(s.ledger.balanced, isTrue);
+      // free 450 - invested 60 = 390 >= 300 -> idle-free insight with round(390/60)=7 hours (6.5 rounds half up)
+      expect(s.insights.any((i) => i.kind == InsightKind.idleFree && i.text.contains('7')), isTrue);
     });
   });
 }

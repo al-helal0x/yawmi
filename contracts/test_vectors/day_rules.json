@@ -1,0 +1,126 @@
+{
+  "description": "Rule W (day window) and the skipped rule. Window start = wake_prayer+offset, else target_wake_time, else fajr; end = bedtime_prayer+offset, else target_bedtime (hour>=12 same day, else next day), else isha+bedtime_after_isha_min. Minutes since 00:00 of the date (end may exceed 1440). ANY event with status 'skipped' (exception or not) occupies no time: it is not a block, not in gaps, not in the ledger (the UI may still list it struck-through).",
+  "date": "2026-11-16",
+  "prayer_times": {
+    "2026-11-16": {
+      "fajr": "05:10",
+      "isha": "18:20"
+    }
+  },
+  "window_cases": [
+    {
+      "name": "legacy: nothing set -> fajr .. isha+90",
+      "settings": {
+        "bedtime_after_isha_min": 90,
+        "target_bedtime": null,
+        "target_wake_time": null,
+        "wake_prayer": null,
+        "wake_offset_min": 0,
+        "bedtime_prayer": null,
+        "bedtime_offset_min": 0
+      },
+      "expected_start_min": 310,
+      "expected_end_min": 1190
+    },
+    {
+      "name": "fixed wake 05:30 and no wake_prayer -> starts 05:30",
+      "settings": {
+        "bedtime_after_isha_min": 90,
+        "target_bedtime": null,
+        "target_wake_time": "05:30",
+        "wake_prayer": null,
+        "wake_offset_min": 0,
+        "bedtime_prayer": null,
+        "bedtime_offset_min": 0
+      },
+      "expected_start_min": 330,
+      "expected_end_min": 1190
+    },
+    {
+      "name": "wake_prayer fajr+10 -> 05:20",
+      "settings": {
+        "bedtime_after_isha_min": 90,
+        "target_bedtime": null,
+        "target_wake_time": null,
+        "wake_prayer": "fajr",
+        "wake_offset_min": 10,
+        "bedtime_prayer": null,
+        "bedtime_offset_min": 0
+      },
+      "expected_start_min": 320,
+      "expected_end_min": 1190
+    },
+    {
+      "name": "wake_prayer wins over target_wake_time",
+      "settings": {
+        "bedtime_after_isha_min": 90,
+        "target_bedtime": null,
+        "target_wake_time": "05:30",
+        "wake_prayer": "fajr",
+        "wake_offset_min": 10,
+        "bedtime_prayer": null,
+        "bedtime_offset_min": 0
+      },
+      "expected_start_min": 320,
+      "expected_end_min": 1190
+    },
+    {
+      "name": "target_bedtime 22:30 -> same day",
+      "settings": {
+        "bedtime_after_isha_min": 90,
+        "target_bedtime": "22:30",
+        "target_wake_time": null,
+        "wake_prayer": null,
+        "wake_offset_min": 0,
+        "bedtime_prayer": null,
+        "bedtime_offset_min": 0
+      },
+      "expected_start_min": 310,
+      "expected_end_min": 1350
+    },
+    {
+      "name": "target_bedtime 01:00 -> next day (1500)",
+      "settings": {
+        "bedtime_after_isha_min": 90,
+        "target_bedtime": "01:00",
+        "target_wake_time": null,
+        "wake_prayer": null,
+        "wake_offset_min": 0,
+        "bedtime_prayer": null,
+        "bedtime_offset_min": 0
+      },
+      "expected_start_min": 310,
+      "expected_end_min": 1500
+    },
+    {
+      "name": "bedtime_prayer isha+90 wins over target_bedtime",
+      "settings": {
+        "bedtime_after_isha_min": 90,
+        "target_bedtime": "22:30",
+        "target_wake_time": null,
+        "wake_prayer": null,
+        "wake_offset_min": 0,
+        "bedtime_prayer": "isha",
+        "bedtime_offset_min": 90
+      },
+      "expected_start_min": 310,
+      "expected_end_min": 1190
+    }
+  ],
+  "skipped_case": {
+    "routines": [],
+    "events": [
+      {
+        "id": "e-sk",
+        "routine_id": null,
+        "is_exception": false,
+        "status": "skipped",
+        "title": "حدث مُلغى",
+        "kind": "other",
+        "starts_at": "2026-11-16T10:00",
+        "ends_at": "2026-11-16T11:00"
+      }
+    ],
+    "expected_blocks": []
+  }
+}

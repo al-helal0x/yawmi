@@ -12,7 +12,9 @@ import { anchorPreview, draftFromBlock, draftFromEvent, durationFromTimes, empty
 import { usePrayerTimes } from '@/features/prayer/usePrayerTimes';
 import { isValidISODate } from './dates';
 import { formatClock } from './format';
+import { routineDays } from './engine/phase3';
 import { strings } from './strings';
+import { occ } from './strings.occurrence';
 
 const S = strings.eventForm;
 
@@ -44,7 +46,7 @@ export default function EventForm({ dateISO, event, fromBlock, onClose }: Props)
       : { anchored: false, ...(preview ? { start: formatClock(preview.start), end: formatClock(preview.end) } : {}) });
 
   const dow = /^\d{4}-\d{2}-\d{2}$/.test(d.date) ? isoDow(hhmmOn(d.date, '12:00')) : null;
-  const dayRoutines = (routines.data ?? []).filter((r) => !dow || r.day_of_week === dow);
+  const dayRoutines = (routines.data ?? []).filter((r) => !dow || routineDays(r).includes(dow));
   const title = event ? S.editTitle : fromBlock ? S.exceptionTitle : S.addTitle;
 
   const submit = async (e: FormEvent) => {
@@ -134,6 +136,26 @@ export default function EventForm({ dateISO, event, fromBlock, onClose }: Props)
             {errors.times && <p role="alert" className="-mt-3 text-xs text-red-600">{errors.times}</p>}
             {endsNextDay(d) && <p className="-mt-3 text-xs text-muted">{S.nextDayHint}</p>}
           </>
+        )}
+
+        {d.kind === 'commute' && (
+          <div className="space-y-1">
+            <div className="grid grid-cols-2 gap-2">
+              <Field label={occ.trip.from}>
+                <Select value={d.from_place_id} onChange={(e) => set({ from_place_id: e.target.value })}>
+                  <option value="">{occ.trip.noPlace}</option>
+                  {(places.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </Select>
+              </Field>
+              <Field label={occ.trip.to}>
+                <Select value={d.to_place_id} onChange={(e) => set({ to_place_id: e.target.value })}>
+                  <option value="">{occ.trip.noPlace}</option>
+                  {(places.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </Select>
+              </Field>
+            </div>
+            {errors.route && <p role="alert" className="text-xs text-red-600">{errors.route}</p>}
+          </div>
         )}
 
         <Field label={S.place}>

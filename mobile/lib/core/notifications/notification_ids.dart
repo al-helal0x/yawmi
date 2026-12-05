@@ -3,7 +3,7 @@ import '../../shared/engine_types.dart';
 import '../../shared/enums.dart';
 import '../../shared/models/models.dart';
 import '../../shared/time_utils.dart';
-import '../../features/schedule/engine/compute_gaps.dart' show targetBedtimeOn;
+import '../../features/schedule/engine/sleep_targets.dart' show bedtimeTargetOn;
 import '../prayer/prayer_logic.dart';
 
 /// flutter_local_notifications needs a 31-bit int id; derive it from the string id (FNV-1a, stable across runs).
@@ -68,14 +68,30 @@ List<PlannedReminder> planBlockReminders(
   return out;
 }
 
-/// "Bedtime is close" reminders for the next [days] nights, [leadMin] minutes before `target_bedtime`.
-/// One-off notifications re-planned on every run (that is how a daily reminder works with `scheduleReminder`).
-List<PlannedReminder> planBedtimeReminders(UserSettings settings, DateTime now, {int days = 7, int leadMin = 30}) {
+/// "Bedtime is close" reminders for the next [days] nights, [leadMin] minutes before the bedtime target.
+/// The target is fixed (`target_bedtime`) or anchored to a prayer (`bedtime_prayer + offset`, phase 3 rule S): for an
+/// anchored target [prayerFor] must return that night's prayer times (null / approximate times => that night is skipped,
+/// a wrong alarm is worse than none). One-off notifications re-planned on every run.
+List<PlannedReminder> planBedtimeReminders(
+  UserSettings settings,
+  DateTime now, {
+  int days = 7,
+  int leadMin = 30,
+  PrayerDay? Function(DateTime day)? prayerFor,
+}) {
   final out = <PlannedReminder>[];
   for (var i = 0; i < days; i++) {
     final day = DateTime(now.year, now.month, now.day + i);
-    final bedtime = targetBedtimeOn(day, settings.targetBedtime);
-    if (bedtime == null) return const []; // no target set
+    PrayerDay? prayer;
+    if (settings.bedtimePrayer != null) {
+      prayer = prayerFor?.call(day);
+      if (prayer == null || isFallbackPrayer(prayer)) continue;
+    }
+    final bedtime = bedtimeTargetOn(day, settings, prayer);
+    if (bedtime == null) {
+      if (settings.bedtimePrayer == null) return const []; // no fixed target set
+      continue;
+    }
     final at = bedtime.subtract(Duration(minutes: leadMin));
     if (!at.isAfter(now)) continue;
     out.add(PlannedReminder(

@@ -32,6 +32,11 @@ class _SettingsFormState extends ConsumerState<SettingsForm> {
   late final TextEditingController _margin;
   late final TextEditingController _bedTol;
   late final TextEditingController _wakeTol;
+  late final TextEditingController _bedOffset;
+  late final TextEditingController _wakeOffset;
+  late final TextEditingController _tripMargin;
+  PrayerName? _bedPrayer; // phase 3: anchored sleep targets (null = the fixed time)
+  PrayerName? _wakePrayer;
   String? _bedtime; // 'HH:MM' or null
   String? _wake;
   late int _method;
@@ -54,6 +59,11 @@ class _SettingsFormState extends ConsumerState<SettingsForm> {
     _margin = TextEditingController(text: '${s.safetyMarginPct}');
     _bedTol = TextEditingController(text: '${s.bedtimeToleranceMin}');
     _wakeTol = TextEditingController(text: '${s.wakeToleranceMin}');
+    _bedOffset = TextEditingController(text: '${s.bedtimeOffsetMin}');
+    _wakeOffset = TextEditingController(text: '${s.wakeOffsetMin}');
+    _tripMargin = TextEditingController(text: '${s.tripMarginMin}');
+    _bedPrayer = s.bedtimePrayer;
+    _wakePrayer = s.wakePrayer;
     _bedtime = s.targetBedtime;
     _wake = s.targetWakeTime;
     _method = SettingsStrings.prayerMethods.containsKey(s.prayerMethod) ? s.prayerMethod : 3;
@@ -65,7 +75,7 @@ class _SettingsFormState extends ConsumerState<SettingsForm> {
 
   @override
   void dispose() {
-    for (final c in [_name, _city, _lat, _lng, _afterIsha, _margin, _bedTol, _wakeTol]) {
+    for (final c in [_name, _city, _lat, _lng, _afterIsha, _margin, _bedTol, _wakeTol, _bedOffset, _wakeOffset, _tripMargin]) {
       c.dispose();
     }
     super.dispose();
@@ -115,6 +125,11 @@ class _SettingsFormState extends ConsumerState<SettingsForm> {
         'bedtime_tolerance_min': parseIntBounded(_bedTol.text, min: 5, max: 180) ?? 30,
         'target_wake_time': _wake,
         'wake_tolerance_min': parseIntBounded(_wakeTol.text, min: 5, max: 180) ?? 30,
+        'bedtime_prayer': _bedPrayer?.wire,
+        'bedtime_offset_min': parseIntBounded(_bedOffset.text, min: -600, max: 600) ?? 0,
+        'wake_prayer': _wakePrayer?.wire,
+        'wake_offset_min': parseIntBounded(_wakeOffset.text, min: -600, max: 600) ?? 0,
+        'trip_margin_min': parseIntBounded(_tripMargin.text, min: 0, max: 120) ?? 15,
       });
       ref.invalidate(reminderSyncProvider);
       ref.invalidate(prayerDayProvider);
@@ -144,6 +159,29 @@ class _SettingsFormState extends ConsumerState<SettingsForm> {
           TextButton(onPressed: () => _pickTime(bed), child: const Text(SettingsStrings.setTime)),
           if (value != null) IconButton(tooltip: SettingsStrings.clearTime, icon: const Icon(Icons.clear), onPressed: () => setState(() => bed ? _bedtime = null : _wake = null)),
         ]),
+      );
+
+  Widget _anchorRow(String label, PrayerName? value, TextEditingController offset, void Function(PrayerName?) onChanged) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PickerField<PrayerName?>(
+            label: label,
+            value: value,
+            options: [null, ...PrayerName.values],
+            labelOf: (p) => p == null ? SettingsStrings.fixedTimeOption : p.labelAr,
+            onChanged: (p) => setState(() => onChanged(p)),
+            icon: Icons.mosque_outlined,
+          ),
+          if (value != null) ...[
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: offset,
+              keyboardType: const TextInputType.numberWithOptions(signed: true),
+              decoration: const InputDecoration(labelText: SettingsStrings.anchorOffset, border: OutlineInputBorder()),
+              validator: (v) => parseIntBounded(v, min: -600, max: 600) == null ? SettingsStrings.invalidNumber : null,
+            ),
+          ],
+        ],
       );
 
   String? _tolerance(String? v) => parseIntBounded(v, min: 5, max: 180) == null ? SettingsStrings.toleranceRange : null;
@@ -251,10 +289,19 @@ class _SettingsFormState extends ConsumerState<SettingsForm> {
                 ),
               ),
             ]),
+            gap,
+            TextFormField(
+              controller: _tripMargin,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: SettingsStrings.tripMargin, helperText: SettingsStrings.tripMarginHint, border: OutlineInputBorder()),
+              validator: (v) => parseIntBounded(v, min: 0, max: 120) == null ? SettingsStrings.invalidNumber : null,
+            ),
             _section(SettingsStrings.sleep),
             Text(SettingsStrings.sleepHint, style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 10),
             _timeRow(SettingsStrings.targetBedtime, _bedtime, true),
+            const SizedBox(height: 10),
+            _anchorRow(SettingsStrings.bedtimeAnchor, _bedPrayer, _bedOffset, (p) => _bedPrayer = p),
             gap,
             TextFormField(
               controller: _bedTol,
@@ -264,6 +311,8 @@ class _SettingsFormState extends ConsumerState<SettingsForm> {
             ),
             gap,
             _timeRow(SettingsStrings.targetWake, _wake, false),
+            const SizedBox(height: 10),
+            _anchorRow(SettingsStrings.wakeAnchor, _wakePrayer, _wakeOffset, (p) => _wakePrayer = p),
             gap,
             TextFormField(
               controller: _wakeTol,

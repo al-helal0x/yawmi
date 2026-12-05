@@ -35,6 +35,10 @@ jobs:
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase2_test.sql
       - name: Migration 0007 is re-runnable
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0007_phase2_columns.sql
+      - name: Phase 3 tests
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase3_test.sql
+      - name: Migration 0008 is re-runnable
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0008_phase3_routines.sql
       - name: Seed is re-runnable
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/seed/seed.sql
       - name: Stop

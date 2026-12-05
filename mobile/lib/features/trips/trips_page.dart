@@ -51,6 +51,7 @@ class _TripsPageState extends ConsumerState<TripsPage> {
     final names = ref.watch(placeNamesProvider);
     final stats = ref.watch(routeStatsProvider);
     final places = ref.watch(tripPlacesProvider).valueOrNull ?? const <Place>[];
+    final routines = ref.watch(tripRoutinesProvider).valueOrNull ?? const <Routine>[];
     final cs = Theme.of(context).colorScheme;
     String nameOf(String? id) => id == null ? TripsStrings.unknownPlace : (names[id] ?? TripsStrings.unknownPlace);
 
@@ -58,7 +59,7 @@ class _TripsPageState extends ConsumerState<TripsPage> {
       appBar: AppBar(
         title: const Text(TripsStrings.title),
         actions: [
-          IconButton(tooltip: TripsStrings.add, icon: const Icon(Icons.add), onPressed: () => showTripForm(context, places: places)),
+          IconButton(tooltip: TripsStrings.add, icon: const Icon(Icons.add), onPressed: () => showTripForm(context, places: places, routines: routines, trips: trips.valueOrNull ?? const <Trip>[])),
         ],
       ),
       body: trips.when(
@@ -114,7 +115,7 @@ class _TripsPageState extends ConsumerState<TripsPage> {
                   margin: const EdgeInsets.only(bottom: 8),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   child: ListTile(
-                    onTap: () => showTripForm(context, trip: t, places: places),
+                    onTap: () => showTripForm(context, trip: t, places: places, routines: routines, trips: all),
                     leading: Icon(t.source == TripSource.auto ? Icons.gps_fixed : Icons.edit_road),
                     title: Text(TripsStrings.route(nameOf(t.fromPlaceId), nameOf(t.toPlaceId))),
                     subtitle: Text('${_fmt(t.startedAt)} · ${t.source == TripSource.auto ? TripsStrings.auto : TripsStrings.manual}'),

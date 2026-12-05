@@ -13,7 +13,8 @@ const hm = (iso: string) => {
 };
 const settings = (o: Partial<UserSettings> = {}): UserSettings => ({
   ...base, id: 's', display_name: null, locale: 'ar', timezone: 'UTC', city: null, latitude: 0, longitude: 0,
-  prayer_method: 3, theme: 'system', week_start_day: 6, bedtime_after_isha_min: 90, safety_margin_pct: 10, ...o,
+  prayer_method: 3, theme: 'system', week_start_day: 6, bedtime_after_isha_min: 90, safety_margin_pct: 10,
+  bedtime_prayer: null, bedtime_offset_min: 0, wake_prayer: null, wake_offset_min: 0, trip_margin_min: 0 /* pre-Phase-3 vectors have no trip margins */, ...o,
 });
 const prayerOf = (p: Record<string, string>, date: string): PrayerDay => ({
   ...base, id: 'p', date, latitude: 0, longitude: 0, method: 3, ...p,
@@ -22,10 +23,11 @@ const routine = (o: Partial<Routine> & { id: string }): Routine => ({
   ...base, title: o.id, kind: 'other', day_of_week: 7, sort_order: 0,
   start_mode: 'fixed', start_time: null, start_prayer: null, start_offset_min: 0,
   end_mode: 'fixed', end_time: null, end_prayer: null, end_offset_min: 0,
-  duration_min: null, place_id: null, companion_goal_id: null, color: null, active: true, ...o,
+  duration_min: null, place_id: null, companion_goal_id: null, color: null, active: true,
+  days_mask: null, day_overrides: {}, from_place_id: null, to_place_id: null, margin_min: null, learn: true, ...o,
 });
 const event = (o: Partial<CalEvent> & { id: string; starts_at: string; ends_at: string }): CalEvent => ({
-  ...base, title: o.id, kind: 'other', status: 'planned', place_id: null, routine_id: null, notes: null, is_exception: false, ...o,
+  ...base, title: o.id, kind: 'other', status: 'planned', place_id: null, routine_id: null, notes: null, is_exception: false, actual_start_at: null, actual_end_at: null, from_place_id: null, to_place_id: null, ...o,
 });
 const at = (date: string, t: string) => new Date(`${date}T${t}:00`).toISOString();
 

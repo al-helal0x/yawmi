@@ -26,4 +26,8 @@ class TripsStrings {
   static String route(String from, String to) => '$from ← $to';
   static String avg(int min, int count) => '$min د · $count ${count == 1 ? 'رحلة' : 'رحلات'}';
   static String minutes(int m) => '$m د';
+  // rule P: prefilled duration
+  static const prefillFromRoutine = 'مقترحة من مدة روتين المواصلات المعروف (يمكنك تعديلها)';
+  static String prefillFromTrips(int n) => 'مقترحة من متوسط آخر $n ${n == 1 ? 'رحلة' : 'رحلات'} (يمكنك تعديلها)';
+  static String prefillFromBoth(int n) => 'مقترحة من الروتين وآخر $n ${n == 1 ? 'رحلة' : 'رحلات'} (يمكنك تعديلها)';
 }

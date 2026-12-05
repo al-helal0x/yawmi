@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yawmi/features/sleep/sleep_adherence.dart';
+import 'package:yawmi/shared/enums.dart';
 import 'package:yawmi/shared/models/models.dart';
 
 Map<String, dynamic> _loadVector() {
@@ -109,5 +110,118 @@ void main() {
     expect(full.bedtimeRatePct, 50);
     expect(sub.trackedNights, 1);
     expect(sub.bedtimeRatePct, 100);
+  });
+
+  // ---------------------------------------------------------------- rule S (phase 3)
+  group('القاعدة S: النوم المربوط بالصلاة (sleep_anchor.json)', () {
+    Map<String, dynamic> anchorVector() {
+      for (final p in ['../contracts/test_vectors/sleep_anchor.json', 'contracts/test_vectors/sleep_anchor.json']) {
+        final f = File(p);
+        if (f.existsSync()) return jsonDecode(f.readAsStringSync()) as Map<String, dynamic>;
+      }
+      throw StateError('sleep_anchor.json not found (run flutter test from mobile/)');
+    }
+
+    UserSettings anchorSettings(Map<String, dynamic> s) => UserSettings(
+          id: 's', userId: '', createdAt: DateTime.utc(2026), updatedAt: DateTime.utc(2026),
+          targetBedtime: s['target_bedtime'] as String?,
+          targetWakeTime: s['target_wake_time'] as String?,
+          bedtimeToleranceMin: s['bedtime_tolerance_min'] as int,
+          wakeToleranceMin: s['wake_tolerance_min'] as int,
+          bedtimePrayer: s['bedtime_prayer'] == null ? null : PrayerName.fromWire(s['bedtime_prayer'] as String),
+          bedtimeOffsetMin: s['bedtime_offset_min'] as int,
+          wakePrayer: s['wake_prayer'] == null ? null : PrayerName.fromWire(s['wake_prayer'] as String),
+          wakeOffsetMin: s['wake_offset_min'] as int,
+        );
+
+    PrayerTimeLookup lookupOf(Map<String, dynamic> times) => (iso, p) {
+          final day = times[iso] as Map<String, dynamic>?;
+          return day?[p.wire] as String?;
+        };
+
+    List<SleepLog> anchorLogs(Map<String, dynamic> v) =>
+        [for (var i = 0; i < (v['logs'] as List).length; i++) _log(i, (v['logs'] as List)[i] as Map<String, dynamic>)];
+
+    void check(String label, Adherence r, List expected, List logsJson) {
+      expect(r.nights.length, expected.length, reason: '$label nights');
+      for (var i = 0; i < expected.length; i++) {
+        final e = expected[i] as Map<String, dynamic>;
+        final n = r.nights[i];
+        expect(n.nightDate, e['night_date'], reason: '$label night $i date');
+        expect(n.bedtimeDevMin, e['bedtime_dev_min'], reason: '$label night $i bed dev');
+        expect(n.bedtimeMet, e['bedtime_met'], reason: '$label night $i bed met');
+        expect(n.wakeDevMin, e['wake_dev_min'], reason: '$label night $i wake dev');
+        expect(n.wakeMet, e['wake_met'], reason: '$label night $i wake met');
+      }
+    }
+
+    test('الهدف المربوط (العشاء+90، الفجر+0) يطابق expected_anchored حرفياً', () {
+      final v = anchorVector();
+      final r = sleepAdherence(anchorSettings(v['settings_anchored'] as Map<String, dynamic>), anchorLogs(v),
+          prayer: lookupOf(v['prayer_times'] as Map<String, dynamic>));
+      check('anchored', r, v['expected_anchored'] as List, v['logs'] as List);
+    });
+
+    test('إن كان *_prayer فارغاً فالقاعدة الثابتة بلا تغيير (expected_fixed)', () {
+      final v = anchorVector();
+      final r = sleepAdherence(anchorSettings(v['settings_fixed'] as Map<String, dynamic>), anchorLogs(v),
+          prayer: lookupOf(v['prayer_times'] as Map<String, dynamic>));
+      check('fixed', r, v['expected_fixed'] as List, v['logs'] as List);
+      // and the prayer lookup is irrelevant for fixed targets
+      final noLookup = sleepAdherence(anchorSettings(v['settings_fixed'] as Map<String, dynamic>), anchorLogs(v));
+      check('fixed/no lookup', noLookup, v['expected_fixed'] as List, v['logs'] as List);
+    });
+
+    test('الهدف يتحرك مع أوقات الصلاة: الليلة نفسها بعشاءين مختلفين تعطي انحرافين مختلفين', () {
+      final v = anchorVector();
+      final s = anchorSettings(v['settings_anchored'] as Map<String, dynamic>);
+      final logs = [_log(0, {'sleep_start': '2026-11-15T19:55', 'sleep_end': '2026-11-16T05:20'})];
+      final a = sleepAdherence(s, logs, prayer: (iso, p) => p == PrayerName.isha ? '18:20' : '05:10');
+      final b = sleepAdherence(s, logs, prayer: (iso, p) => p == PrayerName.isha ? '18:50' : '05:10');
+      expect(a.nights.first.bedtimeDevMin, 5);
+      expect(b.nights.first.bedtimeDevMin, -25);
+    });
+
+    test('إزاحة سالبة وهدف بعد منتصف الليل (العشاء 22:30 + 120 = 00:30 من اليوم التالي)', () {
+      final s = UserSettings(
+        id: 's', userId: '', createdAt: DateTime.utc(2026), updatedAt: DateTime.utc(2026),
+        bedtimePrayer: PrayerName.isha, bedtimeOffsetMin: 120, wakePrayer: PrayerName.fajr, wakeOffsetMin: -15,
+      );
+      final r = sleepAdherence(
+        s,
+        [_log(0, {'sleep_start': '2026-11-16T00:40', 'sleep_end': '2026-11-16T05:00'}),
+         _log(1, {'sleep_start': '2026-11-16T23:50', 'sleep_end': '2026-11-17T06:00'})],
+        prayer: (iso, p) => p == PrayerName.isha ? '22:30' : '05:10',
+      );
+      // first log belongs to the night of 11-15: target 22:30+120min = 00:30 on 11-16 → +10
+      expect(r.nights[0].nightDate, '2026-11-15');
+      expect(r.nights[0].bedtimeDevMin, 10);
+      expect(r.nights[0].wakeDevMin, 5); // fajr 05:10 - 15 = 04:55 → 05:00 is +5
+      // second: night 11-16, target 22:30+120 = 00:30 on 11-17 → 23:50 is -40 (not met, tolerance 30)
+      expect(r.nights[1].bedtimeDevMin, -40);
+      expect(r.nights[1].bedtimeMet, false);
+    });
+
+    test('أوقات الصلاة غير متاحة لتاريخ: يرجع للهدف الثابت إن وُجد وإلا لا انحراف', () {
+      final fixedToo = UserSettings(
+        id: 's', userId: '', createdAt: DateTime.utc(2026), updatedAt: DateTime.utc(2026),
+        bedtimePrayer: PrayerName.isha, bedtimeOffsetMin: 90, targetBedtime: '22:30',
+      );
+      final logs = [_log(0, {'sleep_start': '2026-11-15T22:40', 'sleep_end': '2026-11-16T05:20'})];
+      expect(sleepAdherence(fixedToo, logs, prayer: (iso, p) => null).nights.first.bedtimeDevMin, 10);
+      final anchoredOnly = UserSettings(
+        id: 's', userId: '', createdAt: DateTime.utc(2026), updatedAt: DateTime.utc(2026),
+        bedtimePrayer: PrayerName.isha, bedtimeOffsetMin: 90,
+      );
+      final r = sleepAdherence(anchoredOnly, logs);
+      expect(r.nights.first.bedtimeDevMin, isNull);
+      expect(r.trackedNights, 1);
+    });
+
+    test('hasBedtimeTarget/hasWakeTarget: الهدف المربوط يُحسب هدفاً', () {
+      final s = UserSettings(id: 's', userId: '', createdAt: DateTime.utc(2026), updatedAt: DateTime.utc(2026), bedtimePrayer: PrayerName.isha);
+      expect(hasBedtimeTarget(s), isTrue);
+      expect(hasWakeTarget(s), isFalse);
+    });
   });
 }

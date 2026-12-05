@@ -17,16 +17,22 @@ const T: Record<TableName, Record<string, string>> = {
   user_settings: {
     display_name: 'text?', locale: 'text', timezone: 'text', city: 'text?', latitude: 'float?', longitude: 'float?', prayer_method: 'int', theme: 'e:theme_pref',
     week_start_day: 'int', bedtime_after_isha_min: 'int', safety_margin_pct: 'int', target_bedtime: 'text?', bedtime_tolerance_min: 'int', target_wake_time: 'text?', wake_tolerance_min: 'int',
+    // Phase 3 (optional: an old file without them imports as before; the DB defaults apply)
+    bedtime_prayer: 'e:prayer_name?', bedtime_offset_min: 'int', wake_prayer: 'e:prayer_name?', wake_offset_min: 'int', trip_margin_min: 'int',
   },
   places: { name: 'text!', kind: 'e:place_kind', latitude: 'float!', longitude: 'float!', radius_m: 'int', note: 'text?' },
   goals: { title: 'text!', domain: 'e:goal_domain', weekly_target_min: 'int', color: 'text?', active: 'bool' },
   routines: {
     title: 'text!', kind: 'e:block_kind', day_of_week: 'int!', sort_order: 'int', start_mode: 'e:start_mode', start_time: 'text?', start_prayer: 'e:prayer_name?', start_offset_min: 'int',
     end_mode: 'e:end_mode', end_time: 'text?', end_prayer: 'e:prayer_name?', end_offset_min: 'int', duration_min: 'int?', place_id: 'uuid?', companion_goal_id: 'uuid?', color: 'text?', active: 'bool',
+    // Phase 3 (all optional)
+    days_mask: 'int?', day_overrides: 'json', from_place_id: 'uuid?', to_place_id: 'uuid?', margin_min: 'int?', learn: 'bool',
   },
   events: {
     title: 'text!', kind: 'e:block_kind', starts_at: 'ts!', ends_at: 'ts!', status: 'e:event_status', place_id: 'uuid?', routine_id: 'uuid?', notes: 'text?', is_exception: 'bool',
     anchor_prayer: 'e:prayer_name?', anchor_offset_min: 'int',
+    // Phase 3 (all optional)
+    actual_start_at: 'ts?', actual_end_at: 'ts?', from_place_id: 'uuid?', to_place_id: 'uuid?',
   },
   trips: { from_place_id: 'uuid?', to_place_id: 'uuid?', started_at: 'ts!', ended_at: 'ts?', duration_min: 'int?', distance_m: 'int?', source: 'e:trip_source', notes: 'text?' },
   sleep_logs: { sleep_start: 'ts!', sleep_end: 'ts!', source: 'e:sleep_source', quality: 'int?', notes: 'text?' },
@@ -41,8 +47,8 @@ const T: Record<TableName, Record<string, string>> = {
 
 /** Foreign keys: column → referenced table (all `on delete set null`). */
 export const FKS: Partial<Record<TableName, Record<string, TableName>>> = {
-  routines: { place_id: 'places', companion_goal_id: 'goals' },
-  events: { place_id: 'places', routine_id: 'routines' },
+  routines: { place_id: 'places', companion_goal_id: 'goals', from_place_id: 'places', to_place_id: 'places' },
+  events: { place_id: 'places', routine_id: 'routines', from_place_id: 'places', to_place_id: 'places' },
   trips: { from_place_id: 'places', to_place_id: 'places' },
   activities: { goal_id: 'goals', event_id: 'events' },
 };

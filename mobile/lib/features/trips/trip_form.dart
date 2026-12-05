@@ -3,22 +3,27 @@ import 'package:flutter/material.dart';
 import '../../shared/enums.dart';
 import '../../shared/models/models.dart';
 import '../../shared/repo.dart';
+import 'trip_prefill.dart';
 import 'trips_strings.dart';
 
-Future<void> showTripForm(BuildContext context, {Trip? trip, required List<Place> places}) async {
+/// [routines] and [trips] feed rule P (prefilled duration for a new trip from A to B).
+Future<void> showTripForm(BuildContext context,
+    {Trip? trip, required List<Place> places, List<Routine> routines = const [], List<Trip> trips = const []}) async {
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    builder: (_) => _TripForm(trip: trip, places: places),
+    builder: (_) => _TripForm(trip: trip, places: places, routines: routines, trips: trips),
   );
 }
 
 class _TripForm extends StatefulWidget {
-  const _TripForm({this.trip, required this.places});
+  const _TripForm({this.trip, required this.places, this.routines = const [], this.trips = const []});
   final Trip? trip;
   final List<Place> places;
+  final List<Routine> routines;
+  final List<Trip> trips;
   @override
   State<_TripForm> createState() => _TripFormState();
 }
@@ -30,6 +35,26 @@ class _TripFormState extends State<_TripForm> {
   late final TextEditingController _duration = TextEditingController(text: '${widget.trip?.durationMin ?? 30}');
   late final TextEditingController _notes = TextEditingController(text: widget.trip?.notes ?? '');
   String? _err;
+  bool _durationTouched = false;
+  String? _prefillNote;
+
+  /// Rule P: a NEW trip gets its duration prefilled from the known route and the last trips; the user can overwrite it.
+  void _applyPrefill() {
+    if (widget.trip != null || _durationTouched) return;
+    final p = tripPrefill(fromId: _from, toId: _to, routines: widget.routines, trips: widget.trips);
+    setState(() {
+      if (p == null) {
+        _prefillNote = null;
+        return;
+      }
+      _duration.text = '${p.minutes}';
+      _prefillNote = p.fromRoutine && p.tripCount > 0
+          ? TripsStrings.prefillFromBoth(p.tripCount)
+          : p.fromRoutine
+              ? TripsStrings.prefillFromRoutine
+              : TripsStrings.prefillFromTrips(p.tripCount);
+    });
+  }
 
   String? _valid(String? id) => widget.places.any((p) => p.id == id) ? id : null;
 
@@ -135,8 +160,14 @@ class _TripFormState extends State<_TripForm> {
           children: [
             Text(widget.trip == null ? TripsStrings.add : TripsStrings.edit, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
-            _placeDropdown(TripsStrings.fieldFrom, _from, (v) => setState(() => _from = v)),
-            _placeDropdown(TripsStrings.fieldTo, _to, (v) => setState(() => _to = v)),
+            _placeDropdown(TripsStrings.fieldFrom, _from, (v) {
+              setState(() => _from = v);
+              _applyPrefill();
+            }),
+            _placeDropdown(TripsStrings.fieldTo, _to, (v) {
+              setState(() => _to = v);
+              _applyPrefill();
+            }),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.schedule),
@@ -147,9 +178,14 @@ class _TripFormState extends State<_TripForm> {
             TextField(
               controller: _duration,
               keyboardType: TextInputType.number,
+              onChanged: (_) => setState(() {
+                _durationTouched = true;
+                _prefillNote = null;
+              }),
               decoration: InputDecoration(
                 labelText: TripsStrings.fieldDuration,
                 errorText: _err,
+                helperText: _prefillNote,
                 border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
               ),
             ),

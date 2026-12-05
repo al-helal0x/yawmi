@@ -13,9 +13,12 @@ import '../goals/suggest_for_gap.dart'; // Member 5 owns the logic; we only call
 import '../prayer/prayer_providers.dart';
 import '../prayer/prayer_strip.dart';
 import '../settings/settings_providers.dart';
+import 'engine/sleep_targets.dart' show hasBedtimeTarget;
 import 'engine/compute_gaps.dart';
-import 'engine/resolve_routines.dart' show anchorLabel;
+import 'engine/ledger.dart';
+import 'engine/resolve_routines.dart' show baselineWindow, anchorLabel;
 import 'event_form.dart';
+import 'routine_logic.dart';
 import 'schedule_providers.dart';
 import 'schedule_strings.dart';
 
@@ -69,11 +72,21 @@ class _Body extends ConsumerWidget {
       for (final e in events)
         if (e.anchorPrayer != null && e.deletedAt == null) e.id: anchorLabel(e.anchorPrayer!, e.anchorOffsetMin),
     };
-    final bedtime = targetBedtimeOn(plan.date, settings.targetBedtime);
+    final routines = ref.watch(routinesProvider).valueOrNull ?? const <Routine>[];
+    final bedtime = dayBounds(plan.date, plan.prayer, settings).end;
+    final showBedtime = hasBedtimeTarget(settings);
+    // learned average (rule L): "planned 20:10 · average 20:07" when the shown end differs from the baseline plan
+    String? learnedOf(ResolvedBlock b) {
+      if (b.routineId == null || b.eventId != null) return null;
+      final r = routines.where((x) => x.id == b.routineId).firstOrNull;
+      final base = r == null ? null : baselineWindow(r, plan.date, plan.prayer);
+      if (base == null) return null;
+      return learnedLabel(base.end, b.end.difference(base.end).inMinutes);
+    }
 
     // Timeline = blocks + gaps ordered by start.
     final items = <({DateTime start, Widget w})>[
-      for (final b in plan.blocks) (start: b.start, w: _BlockTile(block: b, date: plan.date, goals: activeGoals, activities: activities, weekStart: weekStart, margin: settings.safetyMarginPct, anchor: anchors[b.eventId])),
+      for (final b in plan.blocks) (start: b.start, w: _BlockTile(block: b, date: plan.date, goals: activeGoals, activities: activities, weekStart: weekStart, margin: settings.safetyMarginPct, anchor: anchors[b.eventId], learned: learnedOf(b), prayer: plan.prayer, routine: routines.where((x) => x.id == b.routineId).firstOrNull)),
       for (final g in plan.gaps) (start: g.start, w: _GapCard(gap: g, goals: activeGoals, activities: activities, weekStart: weekStart)),
     ]..sort((a, b) => a.start.compareTo(b.start));
 
@@ -89,6 +102,8 @@ class _Body extends ConsumerWidget {
           const SizedBox(width: 8),
           if (plan.commuteMin > 0) _Chip(icon: Icons.directions_bus_outlined, text: '${ScheduleStrings.commute}: ${ScheduleStrings.duration2(plan.commuteMin)}', color: kBlockColors[BlockKind.commute]!),
         ]),
+        const SizedBox(height: 10),
+        _LedgerCard(ledger: plan.ledger),
         const SizedBox(height: 14),
         if (plan.blocks.isEmpty)
           Card(
@@ -106,7 +121,7 @@ class _Body extends ConsumerWidget {
             ),
           ),
         for (final it in items) it.w,
-        if (bedtime != null)
+        if (showBedtime)
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.bedtime_outlined, color: kBrand),
@@ -142,7 +157,7 @@ class _Chip extends StatelessWidget {
 }
 
 class _BlockTile extends StatelessWidget {
-  const _BlockTile({required this.block, required this.date, required this.goals, required this.activities, required this.weekStart, required this.margin, this.anchor});
+  const _BlockTile({required this.block, required this.date, required this.goals, required this.activities, required this.weekStart, required this.margin, this.anchor, this.learned, required this.prayer, this.routine});
   final ResolvedBlock block;
   final DateTime date;
   final List<Goal> goals;
@@ -152,6 +167,11 @@ class _BlockTile extends StatelessWidget {
 
   /// "الفجر + 15" when the event is tied to a prayer time.
   final String? anchor;
+
+  /// "المخطط 20:10 · المتوسط 20:07" (learned finish time), null when there is no shift.
+  final String? learned;
+  final PrayerDay prayer;
+  final Routine? routine;
 
   @override
   Widget build(BuildContext context) {
@@ -181,6 +201,8 @@ class _BlockTile extends StatelessWidget {
                     onSelected: (v) => _onMenu(context, v),
                     itemBuilder: (_) => [
                       if (block.routineId != null && block.eventId == null) ...const [
+                        PopupMenuItem(value: 'doneNow', child: Text(ScheduleStrings.finishedNow)),
+                        PopupMenuItem(value: 'doneAt', child: Text(ScheduleStrings.finishedAt)),
                         PopupMenuItem(value: 'edit', child: Text(ScheduleStrings.editToday)),
                         PopupMenuItem(value: 'skip', child: Text(ScheduleStrings.skipToday)),
                       ],
@@ -202,6 +224,16 @@ class _BlockTile extends StatelessWidget {
                       Text(anchor!, style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.w600)),
                     ]),
                   ),
+                if (learned != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Row(children: [
+                      Icon(Icons.auto_graph, size: 13, color: color),
+                      const SizedBox(width: 4),
+                      Expanded(child: Text(learned!, style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.w600))),
+                      InkWell(onTap: () => _onMenu(context, 'reset'), child: const Padding(padding: EdgeInsets.all(4), child: Text(ScheduleStrings.resetLearning, style: TextStyle(fontSize: 11, decoration: TextDecoration.underline)))),
+                    ]),
+                  ),
                 if (isCommute && usable >= 15) ...[
                   const SizedBox(height: 6),
                   Text(ScheduleStrings.investableCommute, style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 12)),
@@ -219,6 +251,30 @@ class _BlockTile extends StatelessWidget {
     switch (v) {
       case 'edit':
         await showEventForm(context, date: date, exceptionFor: block);
+        break;
+      case 'doneNow':
+      case 'doneAt':
+        final r = routine;
+        if (r == null) break;
+        var end = DateTime.now();
+        if (v == 'doneAt') {
+          final t = await showTimePicker(context: context, initialTime: TimeOfDay(hour: block.end.hour, minute: block.end.minute));
+          if (t == null) break;
+          end = DateTime(date.year, date.month, date.day, t.hour, t.minute);
+          if (!end.isAfter(block.start)) end = end.add(const Duration(days: 1));
+        }
+        final occ = buildOccurrenceEvent(routine: r, date: date, prayer: prayer, actualStart: block.start, actualEnd: end);
+        if (occ != null) {
+          await repoOf<CalEvent>().upsert(occ);
+          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(ScheduleStrings.finishedSaved)));
+        }
+        break;
+      case 'reset':
+        final rr = routine;
+        if (rr != null) {
+          await repoOf<Routine>().upsert(rr.copyWithJson({'learn': false}));
+          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(ScheduleStrings.learningStopped)));
+        }
         break;
       case 'editEvent':
         final ev = await repoOf<CalEvent>().get(block.eventId!);
@@ -312,6 +368,43 @@ class _SuggestionRow extends StatelessWidget {
         ),
         FilledButton.tonal(onPressed: () => _start(context), child: const Text(ScheduleStrings.start)),
       ]),
+    );
+  }
+}
+
+/// Phase 3 rule A: every minute of the day window in exactly one account.
+class _LedgerCard extends StatelessWidget {
+  const _LedgerCard({required this.ledger});
+  final LedgerResult ledger;
+
+  String _label(String account) {
+    if (account == kMarginAccount) return ScheduleStrings.accountMargin;
+    for (final k in BlockKind.values) {
+      if (k.wire == account) return k.labelAr;
+    }
+    return account;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (ledger.windowMin == 0) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final rows = <(String, int)>[
+      for (final e in ledger.accounts.entries) (_label(e.key), e.value),
+      (ScheduleStrings.accountFree, ledger.freeMin),
+      if (ledger.crumbsMin > 0) (ScheduleStrings.accountCrumbs, ledger.crumbsMin),
+    ];
+    return Card(
+      margin: EdgeInsets.zero,
+      child: ExpansionTile(
+        shape: const Border(),
+        title: Text(ScheduleStrings.ledgerTitle, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+        subtitle: Text(ScheduleStrings.duration2(ledger.windowMin)),
+        children: [
+          for (final r in rows)
+            ListTile(dense: true, title: Text(r.$1), trailing: Text(ScheduleStrings.duration2(r.$2), style: const TextStyle(fontWeight: FontWeight.w600))),
+        ],
+      ),
     );
   }
 }

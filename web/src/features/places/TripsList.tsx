@@ -5,7 +5,8 @@ import type { Trip } from '@/shared/types/entities';
 import { Button, Card, EmptyState, Input, Spinner } from '@/shared/ui';
 import { ErrorNote, Modal, Select, Textarea, fmtDate, fmtMinutes, fmtTime, fromLocalInput, toLocalInput } from '../ideas/ui';
 import { useDeleteTrip, usePlaces, useSaveTrip, useTrips } from './hooks';
-import { routeStats, tripMinutes } from './tripStats';
+import { prefillDuration, routeStats, tripMinutes } from './tripStats';
+import { useRows } from '@/shared/lib/useTable';
 import { strings as s } from './strings';
 
 export default function TripsList() {
@@ -73,13 +74,19 @@ function TripForm({ onClose }: { onClose: () => void }) {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [started, setStarted] = useState(toLocalInput(new Date().toISOString()));
+  const { data: routines = [] } = useRows('routines');
+  const { data: allTrips = [] } = useTrips();
   const [duration, setDuration] = useState('30');
+  const [durTouched, setDurTouched] = useState(false);   // the user typed a value: never overwrite it
+  const auto = useMemo(() => prefillDuration(from || null, to || null, routines, allTrips), [from, to, routines, allTrips]);
+  const autoShown = !durTouched && auto != null;
+  const shownDuration = autoShown ? String(auto) : duration;
   const [notes, setNotes] = useState('');
   const [err, setErr] = useState('');
 
   const submit = () => {
     const iso = fromLocalInput(started);
-    const d = Number(duration);
+    const d = Number(shownDuration);
     if (!iso) return setErr(s.tripDateInvalid);
     if (!Number.isInteger(d) || d <= 0) return setErr(s.tripDurationInvalid);
     const row: Partial<Trip> & Record<string, unknown> = {
@@ -100,7 +107,8 @@ function TripForm({ onClose }: { onClose: () => void }) {
             <option value="">{s.tripNoPlace}</option>{list.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </Select>
           <Input label={s.tripStarted} type="datetime-local" value={started} onChange={(e) => setStarted(e.target.value)} />
-          <Input label={s.tripDuration} type="number" min={1} value={duration} onChange={(e) => setDuration(e.target.value)} />
+          <Input label={s.tripDuration} type="number" min={1} value={shownDuration} onChange={(e) => { setDurTouched(true); setDuration(e.target.value); }} />
+          {autoShown && <p className="col-span-2 -mt-1 text-xs text-muted" data-testid="trip-prefill-hint">{s.tripDurationAuto(auto as number)}</p>}
         </div>
         <Textarea label={s.tripNotes} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
         <ErrorNote error={err || null} />

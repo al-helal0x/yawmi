@@ -19,6 +19,10 @@ class StatsStrings {
   // time distribution
   static const timeTitle = 'توزيع الوقت';
   static const timeCaption = 'ساعات الأسبوع بحسب النوع';
+  static const ledgerCaption = 'كل دقيقة من نافذة يومك (من الاستيقاظ إلى النوم) في حساب واحد';
+  static const marginLabel = 'هوامش الرحلات';
+  static const crumbsLabel = 'فتات (أقل من 15 د)';
+  static const freeLabel = 'فراغ';
   static const timeEmpty = 'أضف روتينك الأسبوعي ليظهر توزيع وقتك هنا.';
   static const hoursUnit = 'س';
 

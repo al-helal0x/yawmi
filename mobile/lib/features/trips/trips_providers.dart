@@ -7,6 +7,8 @@ import 'trip_logic.dart';
 final tripsProvider = StreamProvider<List<Trip>>((ref) => repoOf<Trip>().watch());
 final tripPlacesProvider = StreamProvider<List<Place>>((ref) => repoOf<Place>().watch());
 
+final tripRoutinesProvider = StreamProvider<List<Routine>>((ref) => repoOf<Routine>().watch());
+
 final routeStatsProvider = Provider<List<RouteStat>>((ref) => routeStats(ref.watch(tripsProvider).valueOrNull ?? const []));
 
 /// placeId -> name

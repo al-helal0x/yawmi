@@ -6,6 +6,7 @@ import type { PrayerDay, UserSettings } from '@/shared/types/entities';
 import { usePrayerTimes, usePrayerTimesMany } from '@/features/prayer/usePrayerTimes';
 import { useUserSettings } from '@/features/settings/useSettings';
 import { buildDay, dayTotals, type DayTotals } from './engine/buildDay';
+import type { EngineBlock } from './engine/phase3';
 import { weekDates } from './dates';
 
 /** Re-renders every `ms` so "now" markers and in-progress gaps stay fresh. */
@@ -19,7 +20,7 @@ export function useNow(ms = 60_000): Date {
 }
 
 export interface UseDay {
-  blocks: ResolvedBlock[];
+  blocks: EngineBlock[];
   gaps: Gap[];
   prayer: PrayerDay | undefined;
   dayStart: Date;

@@ -8,6 +8,7 @@ import '../../shared/repo.dart';
 import '../../shared/theme.dart';
 import '../settings/settings_providers.dart';
 import 'routine_form.dart';
+import 'routine_logic.dart';
 import 'schedule_providers.dart';
 import 'schedule_strings.dart';
 
@@ -68,33 +69,32 @@ class RoutinesPage extends ConsumerWidget {
               ]),
             );
           }
-          // Days in the user's week order.
+          // ONE tile per routine (it may run on many days): ordered by sort_order, then by its first day.
+          final list = [...all]..sort((a, b) {
+              final c = a.sortOrder.compareTo(b.sortOrder);
+              return c != 0 ? c : a.dayOfWeek.compareTo(b.dayOfWeek);
+            });
           final order = [for (var i = 0; i < 7; i++) ((settings.weekStartDay - 1 + i) % 7) + 1];
+          String daysText(Routine r) {
+            final d = daysOfRoutine(r);
+            if (d.length == 7) return 'كل الأيام';
+            return [for (final x in order) if (d.contains(x)) ScheduleStrings.weekDays[x - 1]].join(' · ');
+          }
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
             children: [
-              for (final dow in order)
-                ...(() {
-                  final list = all.where((r) => r.dayOfWeek == dow).toList()..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
-                  if (list.isEmpty) return <Widget>[];
-                  return <Widget>[
-                    Padding(
-                      padding: const EdgeInsets.only(top: 14, bottom: 6),
-                      child: Text(ScheduleStrings.weekDays[dow - 1], style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                    ),
-                    for (final r in list)
-                      Card(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        child: ListTile(
-                          onTap: () => showRoutineForm(context, initial: r),
-                          leading: CircleAvatar(radius: 8, backgroundColor: kBlockColors[r.kind]),
-                          title: Text(r.title, style: TextStyle(decoration: r.active ? null : TextDecoration.lineThrough)),
-                          subtitle: Text('${r.kind.labelAr} · ${describeRoutine(r)}'),
-                          trailing: Switch(value: r.active, onChanged: (v) => repoOf<Routine>().upsert(r.copyWithJson({'active': v}))),
-                        ),
-                      ),
-                  ];
-                })(),
+              for (final r in list)
+                Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    onTap: () => showRoutineForm(context, initial: r),
+                    leading: CircleAvatar(radius: 8, backgroundColor: kBlockColors[r.kind]),
+                    title: Text(r.title, style: TextStyle(decoration: r.active ? null : TextDecoration.lineThrough)),
+                    subtitle: Text('${daysText(r)}\n${r.kind.labelAr} · ${describeRoutine(r)}${r.dayOverrides.isNotEmpty ? ' · ${ScheduleStrings.customDays}' : ''}'),
+                    isThreeLine: true,
+                    trailing: Switch(value: r.active, onChanged: (v) => repoOf<Routine>().upsert(r.copyWithJson({'active': v}))),
+                  ),
+                ),
             ],
           );
         },

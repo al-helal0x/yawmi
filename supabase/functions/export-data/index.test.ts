@@ -88,3 +88,32 @@ Deno.test('الرد قابل للاستيراد: يمرّ على قواعد ال
   assert.equal(j.tables.ideas[0].remind_prayer, 'fajr', 'الحقول الجديدة تُصدَّر كما هي');
   assert.ok(Date.parse(j.exported_at) > 0);
 });
+
+Deno.test('المرحلة 3: الأعمدة الجديدة تُصدَّر كما هي في routines و events و user_settings', async () => {
+  const routine = {
+    id: 'r1', user_id: USER, title: 'الدوام الجامعي', day_of_week: 1,
+    days_mask: 65, day_overrides: { '1': { end_time: '14:45' }, '5': { active: false } },
+    from_place_id: 'p-home', to_place_id: 'p-uni', margin_min: 10, learn: false,
+  };
+  const legacy = { id: 'r2', user_id: USER, title: 'قديم', day_of_week: 6, days_mask: null, day_overrides: {},
+    from_place_id: null, to_place_id: null, margin_min: null, learn: true };
+  const event = {
+    id: 'e1', user_id: USER, title: 'معهد', routine_id: 'r1', is_exception: true, status: 'done',
+    actual_start_at: '2026-11-16T14:00:00+00:00', actual_end_at: '2026-11-16T15:50:00+00:00',
+    from_place_id: 'p-uni', to_place_id: 'p-inst',
+  };
+  const settings = {
+    id: 's1', user_id: USER, bedtime_prayer: 'isha', bedtime_offset_min: 90,
+    wake_prayer: 'fajr', wake_offset_min: -10, trip_margin_min: 20,
+  };
+  const { handler } = setup({ routines: [routine, legacy], events: [event], user_settings: [settings] });
+  const j = await (await handler(get())).json();
+  // القيم تصل حرفياً (بما فيها كائن day_overrides والقيم null للصفوف القديمة)
+  assert.deepEqual(j.tables.routines, [routine, legacy]);
+  assert.deepEqual(j.tables.events, [event]);
+  assert.deepEqual(j.tables.user_settings, [settings]);
+  assert.deepEqual(j.tables.routines[0].day_overrides, { '1': { end_time: '14:45' }, '5': { active: false } });
+  assert.equal(j.tables.routines[1].days_mask, null);
+  assert.equal(j.format, 'yawmi-backup');
+  assert.equal(j.version, 2, 'الإصدار لم يتغيّر: الأعمدة الجديدة اختيارية بافتراضياتها');
+});

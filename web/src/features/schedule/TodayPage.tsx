@@ -1,9 +1,9 @@
 // OWNER: Member 2 — day timeline: blocks, free gaps with suggestions, prayer strip, quick actions.
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Moon, Pencil, Plus, SkipForward } from 'lucide-react';
+import { CalendarClock, CheckCheck, ChevronLeft, ChevronRight, Moon, Pencil, Plus, SkipForward, Timer } from 'lucide-react';
 import { Button, Card, EmptyState, PageHeader, Spinner } from '@/shared/ui';
-import { useRows, useUpsertRow } from '@/shared/lib/useTable';
+import { useRows } from '@/shared/lib/useTable';
 import type { CalEvent } from '@/shared/types/entities';
 import type { Gap, ResolvedBlock, Suggestion } from '@/shared/types/engine';
 import { BLOCK_KIND_COLORS, BlockKindLabelAr, EventStatusLabelAr } from '@/shared/types/enums';
@@ -13,10 +13,14 @@ import { suggestForGap } from '@/features/goals/suggest';
 import EventForm from './EventForm';
 import { addDaysISO, isValidISODate, weekStartISOFor } from './dates';
 import { buildTimeline, dayTotals, gapRemaining } from './engine/buildDay';
-import { draftFromBlock, eventDraftToPayload } from './eventDraft';
+import OccurrenceModal from './OccurrenceModal';
+import { availableActions, defaultTimes, type OccurrenceAction } from './occurrenceUi';
+import { useOccurrence } from './useOccurrence';
+import type { EngineBlock } from './engine/phase3';
 import { anchorBadge, formatClock, formatDayLabel, formatDuration } from './format';
 import { useDay, useLogActivity, useNow } from './hooks';
 import { strings } from './strings';
+import { occ } from './strings.occurrence';
 
 const S = strings.today;
 
@@ -54,12 +58,14 @@ export default function TodayPage() {
   const placesQ = useRows('places');
   const eventsQ = useRows('events');
   const routinesQ = useRows('routines');
-  const upsertEvent = useUpsertRow('events');
   const logger = useLogActivity();
+  const occurrence = useOccurrence(dateISO, day.prayer, day.settings);
 
   const [formState, setFormState] = useState<null | { event?: CalEvent; block?: ResolvedBlock }>(null);
   const [started, setStarted] = useState<Set<string>>(new Set());
   const [failedKey, setFailedKey] = useState<string | null>(null);
+  const [occModal, setOccModal] = useState<null | { mode: 'times' | 'dayOnly'; block: EngineBlock; routineId: string }>(null);
+  const [occError, setOccError] = useState<{ key: string; msg: string } | null>(null);
 
   const goals = useMemo(() => (goalsQ.data ?? []).filter((g) => g.active), [goalsQ.data]);
   const goalById = useMemo(() => new Map((goalsQ.data ?? []).map((g) => [g.id, g])), [goalsQ.data]);
@@ -73,7 +79,9 @@ export default function TodayPage() {
     [actsQ.data, weekStartISO],
   );
 
-  const bedtime = /^([01]?\d|2[0-3]):[0-5]\d$/.test(day.settings.target_bedtime ?? '') ? (day.settings.target_bedtime as string).padStart(5, '0') : null;
+  // Phase 3 rule S: an anchored bedtime (prayer + offset) moves with the day's prayer times; the engine already used it for the day window.
+  const anchoredBedtime = day.settings.bedtime_prayer && day.prayer ? formatClock(day.dayEnd) : null;
+  const bedtime = anchoredBedtime ?? (/^([01]?\d|2[0-3]):[0-5]\d$/.test(day.settings.target_bedtime ?? '') ? (day.settings.target_bedtime as string).padStart(5, '0') : null);
   const timeline = useMemo(() => buildTimeline(day.blocks, day.gaps), [day.blocks, day.gaps]);
   const totals = useMemo(() => dayTotals(day.blocks, day.gaps), [day.blocks, day.gaps]);
 
@@ -85,7 +93,15 @@ export default function TodayPage() {
     } catch { setFailedKey(key); }
   };
 
-  const skipRoutine = (b: ResolvedBlock) => upsertEvent.mutate(eventDraftToPayload(draftFromBlock(b, 'skipped')));
+  // §4 / §2 per-date actions: the engine builds the event, we only save it (an existing occurrence of that date is updated).
+  const doOccurrence = async (key: string, routineId: string, action: OccurrenceAction): Promise<boolean> => {
+    setOccError(null);
+    const routine = routineById.get(routineId);
+    if (!routine) return false;
+    const res = await occurrence.run(routine, action);
+    if (!res.ok) { setOccError({ key, msg: occ.errors[res.error] }); return false; }
+    return true;
+  };
 
   if (day.isLoading) return <Spinner />;
 
@@ -174,7 +190,7 @@ export default function TodayPage() {
               );
             }
 
-            const b = item.block;
+            const b = item.block as EngineBlock; // same object the engine produced (buildTimeline keeps the reference)
             const routine = b.routineId ? routineById.get(b.routineId) : undefined;
             const event = b.eventId ? eventById.get(b.eventId) : undefined;
             const color = (!event && routine?.color) || BLOCK_KIND_COLORS[b.kind];
@@ -182,6 +198,7 @@ export default function TodayPage() {
             const place = b.placeId ? placeById.get(b.placeId) : undefined;
             const companion = b.kind === 'commute' && b.companionGoalId ? goalById.get(b.companionGoalId) : undefined;
             const bk = `b-${b.routineId ?? ''}-${b.eventId ?? ''}-${b.start}`;
+            const avail = routine ? availableActions(dateISO, todayISO, event?.status) : null;
             const active = isToday && now >= new Date(b.start) && now < new Date(b.end);
             return (
               <li key={bk} className={`rounded-xl border bg-surface p-3 shadow-sm ${active ? 'border-accent' : 'border-slate-100'} ${event?.status === 'skipped' ? 'opacity-60' : ''}`}>
@@ -197,6 +214,12 @@ export default function TodayPage() {
                     <div className="mt-0.5 text-xs text-muted">
                       <span className="tabular-nums" dir="ltr">{formatClock(b.start)} – {formatClock(b.end)}</span> · {formatDuration(mins)}{place ? ` · ${place.name}` : ''}
                     </div>
+                    {(b.isActual || b.plannedEnd) && (
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
+                        {b.isActual && <span className="rounded-full bg-brand-light px-2 py-0.5 text-brand-dark">{occ.block.actual}</span>}
+                        {!b.isActual && b.plannedEnd && <span dir="auto">{occ.block.plannedAverage(formatClock(b.plannedEnd), formatClock(b.end))}</span>}
+                      </div>
+                    )}
                     {companion && (
                       <div className="mt-2 flex items-center gap-2 rounded-lg bg-slate-50 p-2">
                         <div className="min-w-0 flex-1">
@@ -207,15 +230,19 @@ export default function TodayPage() {
                         {isToday && <StartButton k={bk} s={{ goalId: companion.id, title: companion.title, domain: companion.domain, minutes: mins, reason: strings.commute.investable }} />}
                       </div>
                     )}
+                    {routine && avail && (avail.finishNow || avail.editTimes || avail.skip || avail.dayOnly) && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {avail.finishNow && <Button className="!px-2.5 !py-1 !text-xs" disabled={occurrence.isPending} onClick={() => void doOccurrence(bk, routine.id, { type: 'finishNow', now: new Date() })}><CheckCheck size={14} className="me-1 inline" />{occ.actions.finishNow}</Button>}
+                        {avail.editTimes && <Button variant="ghost" className="!px-2.5 !py-1 !text-xs border border-brand/30" onClick={() => { setOccError(null); setOccModal({ mode: 'times', block: b, routineId: routine.id }); }}><Timer size={14} className="me-1 inline" />{occ.actions.editTimes}</Button>}
+                        {avail.dayOnly && <Button variant="ghost" className="!px-2.5 !py-1 !text-xs border border-brand/30" onClick={() => { setOccError(null); setOccModal({ mode: 'dayOnly', block: b, routineId: routine.id }); }}><CalendarClock size={14} className="me-1 inline" />{occ.actions.dayOnly}</Button>}
+                        {avail.skip && <Button variant="ghost" className="!px-2.5 !py-1 !text-xs border border-red-200 !text-red-700" disabled={occurrence.isPending} onClick={() => void doOccurrence(bk, routine.id, { type: 'skip' })}><SkipForward size={14} className="me-1 inline" />{occ.actions.skipDay}</Button>}
+                      </div>
+                    )}
+                    {occError?.key === bk && <div role="alert" className="mt-1 text-xs text-red-600">{occError.msg}</div>}
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">
                     {event ? (
                       <button aria-label={strings.block.editEvent} title={strings.block.editEvent} onClick={() => setFormState({ event })} className="rounded-lg p-1.5 text-muted hover:bg-slate-100"><Pencil size={16} /></button>
-                    ) : b.routineId ? (
-                      <>
-                        <button aria-label={strings.block.editToday} title={strings.block.editToday} onClick={() => setFormState({ block: b })} className="rounded-lg p-1.5 text-muted hover:bg-slate-100"><Pencil size={16} /></button>
-                        <button aria-label={strings.block.skipToday} title={strings.block.skipToday} onClick={() => skipRoutine(b)} className="rounded-lg p-1.5 text-muted hover:bg-slate-100"><SkipForward size={16} /></button>
-                      </>
                     ) : null}
                   </div>
                 </div>
@@ -236,6 +263,14 @@ export default function TodayPage() {
       <div className="text-center"><Link to="/routines" className="text-sm text-brand hover:underline">{S.manageRoutines}</Link></div>
 
       {formState && <EventForm dateISO={dateISO} event={formState.event} fromBlock={formState.block} onClose={() => setFormState(null)} />}
+      {occModal && (
+        <OccurrenceModal
+          mode={occModal.mode} title={occModal.block.title} initial={defaultTimes(occModal.block)} busy={occurrence.isPending}
+          error={occError?.key === 'modal' ? occError.msg : null}
+          onClose={() => setOccModal(null)}
+          onSubmit={async (st, en) => { if (await doOccurrence('modal', occModal.routineId, occModal.mode === 'times' ? { type: 'editTimes', start: st, end: en } : { type: 'dayOnly', start: st, end: en })) setOccModal(null); }}
+        />
+      )}
     </div>
   );
 }

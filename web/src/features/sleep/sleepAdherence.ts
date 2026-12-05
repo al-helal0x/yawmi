@@ -1,9 +1,14 @@
 // Member 3 (phase 2) — sleepAdherence per contracts/algorithms.md §4. Pure; twin of M5's sleep_adherence.dart.
 import type { SleepLog, UserSettings } from '@/shared/types/entities';
+import type { PrayerName } from '@/shared/types/enums';
 import { toISODate } from '@/shared/lib/time';
 import { DEFAULT_BEDTIME_TOLERANCE_MIN, DEFAULT_WAKE_TOLERANCE_MIN, NAP_MAX_MINUTES } from '@/shared/constants/phase2';
 
-export type AdherenceSettings = Pick<UserSettings, 'target_bedtime' | 'bedtime_tolerance_min' | 'target_wake_time' | 'wake_tolerance_min'>;
+export type AdherenceSettings = Pick<UserSettings, 'target_bedtime' | 'bedtime_tolerance_min' | 'target_wake_time' | 'wake_tolerance_min'>
+  // Phase 3 Rule S: optional anchors (absent/null = fixed target, exactly the old behaviour)
+  & Partial<Pick<UserSettings, 'bedtime_prayer' | 'bedtime_offset_min' | 'wake_prayer' | 'wake_offset_min'>>;
+/** date 'YYYY-MM-DD' → prayer times 'HH:MM'. Only the dates of the nights being scored are needed. */
+export type PrayerTimesByDate = Record<string, Partial<Record<PrayerName, string | null | undefined>> | undefined>;
 export type AdherenceLog = Pick<SleepLog, 'sleep_start' | 'sleep_end'> & { deleted_at?: string | null };
 
 export interface NightResult {
@@ -57,11 +62,46 @@ export function bedtimeTargetFor(nightDate: string, target: string): Date | null
   return new Date(y, m - 1, d + (t.h >= 12 ? 0 : 1), t.h, t.m, 0, 0);
 }
 
+const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, d.getHours(), d.getMinutes());
+const atMinutes = (iso: string, min: number) => { const [y, m, d] = ymd(iso); return new Date(y, m - 1, d, 0, min, 0, 0); };
+
+/** Rule S: a target is anchored when *_prayer is set; it is then (prayer time of that date + offset). */
+export function hasBedtimeTarget(s: AdherenceSettings): boolean { return !!s.bedtime_prayer || !!parseHHMM(s.target_bedtime); }
+export function hasWakeTarget(s: AdherenceSettings): boolean { return !!s.wake_prayer || !!parseHHMM(s.target_wake_time); }
+
+/** Bedtime target of a night (belongs to night_date). Anchored → prayer(night_date)+offset; if that prayer time is unknown, falls back to the fixed target (or null). */
+export function bedtimeTargetOf(nightDate: string, s: AdherenceSettings, prayers?: PrayerTimesByDate): Date | null {
+  if (s.bedtime_prayer) {
+    const p = parseHHMM(prayers?.[nightDate]?.[s.bedtime_prayer]);
+    if (p) return atMinutes(nightDate, p.h * 60 + p.m + (s.bedtime_offset_min ?? 0));
+  }
+  return s.target_bedtime ? bedtimeTargetFor(nightDate, s.target_bedtime) : null;
+}
+/** Wake target (belongs to the calendar date of sleep_end). */
+export function wakeTargetOf(endDate: string, s: AdherenceSettings, prayers?: PrayerTimesByDate): Date | null {
+  if (s.wake_prayer) {
+    const p = parseHHMM(prayers?.[endDate]?.[s.wake_prayer]);
+    if (p) return atMinutes(endDate, p.h * 60 + p.m + (s.wake_offset_min ?? 0));
+  }
+  const w = parseHHMM(s.target_wake_time);
+  return w ? atMinutes(endDate, w.h * 60 + w.m) : null;
+}
+/** Dates whose prayer times are needed to score the given logs (night dates and wake dates). */
+export function prayerDatesNeeded(logs: AdherenceLog[]): string[] {
+  const out = new Set<string>();
+  for (const l of logs) {
+    if (l.deleted_at) continue;
+    const a = new Date(l.sleep_start), b = new Date(l.sleep_end);
+    if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) continue;
+    out.add(nightDateOf(a)); out.add(toISODate(b));
+  }
+  return [...out].sort();
+}
+
 /** Per-night results (steps 1–4). Sorted by night_date ascending. */
-export function buildNights(settings: AdherenceSettings, logs: AdherenceLog[]): NightResult[] {
+export function buildNights(settings: AdherenceSettings, logs: AdherenceLog[], prayers?: PrayerTimesByDate): NightResult[] {
   const bedTol = settings.bedtime_tolerance_min ?? DEFAULT_BEDTIME_TOLERANCE_MIN;
   const wakeTol = settings.wake_tolerance_min ?? DEFAULT_WAKE_TOLERANCE_MIN;
-  const wake = parseHHMM(settings.target_wake_time);
 
   const best = new Map<string, { start: Date; end: Date; dur: number; log: AdherenceLog }>();
   for (const l of logs) {
@@ -77,13 +117,13 @@ export function buildNights(settings: AdherenceSettings, logs: AdherenceLog[]): 
 
   return [...best.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([night_date, v]) => {
     const n: NightResult = { night_date, duration_min: v.dur, sleep_start: v.log.sleep_start, sleep_end: v.log.sleep_end };
-    const target = settings.target_bedtime ? bedtimeTargetFor(night_date, settings.target_bedtime) : null;
+    const target = bedtimeTargetOf(night_date, settings, prayers);
     if (target) {
       n.bedtime_dev_min = minutesBetween(target, v.start);
       n.bedtime_met = Math.abs(n.bedtime_dev_min) <= bedTol;
     }
-    if (wake) {
-      const w = new Date(v.end.getFullYear(), v.end.getMonth(), v.end.getDate(), wake.h, wake.m, 0, 0);
+    const w = wakeTargetOf(toISODate(v.end), settings, prayers);
+    if (w) {
       n.wake_dev_min = minutesBetween(w, v.end);
       n.wake_met = Math.abs(n.wake_dev_min) <= wakeTol;
     }
@@ -94,7 +134,7 @@ export function buildNights(settings: AdherenceSettings, logs: AdherenceLog[]): 
 /** Summary (steps 5–7) over an already-built list of nights. */
 export function summarizeNights(settings: AdherenceSettings, nights: NightResult[]): Adherence {
   const out: Adherence = { nights, tracked_nights: nights.length };
-  if (parseHHMM(settings.target_bedtime)) {
+  if (hasBedtimeTarget(settings)) {
     const withBed = nights.filter((n) => n.bedtime_dev_min !== undefined);
     const met = withBed.filter((n) => n.bedtime_met).length;
     out.bedtime_met_nights = met;
@@ -112,17 +152,17 @@ export function summarizeNights(settings: AdherenceSettings, nights: NightResult
     }
     out.bedtime_streak = streak;
   }
-  if (parseHHMM(settings.target_wake_time)) out.wake_met_nights = nights.filter((n) => n.wake_met).length;
+  if (hasWakeTarget(settings)) out.wake_met_nights = nights.filter((n) => n.wake_met).length;
   return out;
 }
 
-export function sleepAdherence(settings: AdherenceSettings, logs: AdherenceLog[]): Adherence {
-  return summarizeNights(settings, buildNights(settings, logs));
+export function sleepAdherence(settings: AdherenceSettings, logs: AdherenceLog[], prayers?: PrayerTimesByDate): Adherence {
+  return summarizeNights(settings, buildNights(settings, logs, prayers));
 }
 
 /** Adherence restricted to nights whose night_date is within [fromISO, toISO] (used by the weekly dashboard). */
-export function adherenceBetween(settings: AdherenceSettings, logs: AdherenceLog[], fromISO: string, toISO: string): Adherence {
-  const nights = buildNights(settings, logs).filter((n) => n.night_date >= fromISO && n.night_date <= toISO);
+export function adherenceBetween(settings: AdherenceSettings, logs: AdherenceLog[], fromISO: string, toISO: string, prayers?: PrayerTimesByDate): Adherence {
+  const nights = buildNights(settings, logs, prayers).filter((n) => n.night_date >= fromISO && n.night_date <= toISO);
   return summarizeNights(settings, nights);
 }
 

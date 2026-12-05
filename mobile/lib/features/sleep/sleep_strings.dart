@@ -49,4 +49,5 @@ class SleepStrings {
   static String streakNights(int n) => n == 0 ? 'لا سلسلة' : '$n ليالٍ';
   static String tooltip(String date, String clock, int dev) =>
       '$date\nنمت $clock (${dev > 0 ? '+' : ''}$dev د)';
+  static const adherenceAnchoredCaption = 'انحراف وقت النوم عن هدف كل ليلة (الهدف مربوط بالصلاة فيتحرك يومياً؛ الصفر = الهدف)';
 }

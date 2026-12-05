@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { startOfWeek, toISODate } from '@/shared/lib/time';
 import { useRows } from '@/shared/lib/useTable';
 import { Button, PageHeader, Spinner } from '@/shared/ui';
+import { PrayerNameLabelAr } from '@/shared/types/enums';
 import AdherenceChart from '../sleep/AdherenceChart';
 import { adherenceStrings as ad } from '../sleep/strings';
 import { Link } from 'react-router-dom';
@@ -54,7 +55,7 @@ export default function ReportsPage() {
             empty={!d.hasBedtimeTarget ? null : d.last14.nights.length ? null : s.adherenceEmpty}>
             {!d.hasBedtimeTarget ? (
               <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{s.adherenceNoTarget} — <Link to="/settings" className="font-medium text-brand underline">{ad.setTarget}</Link></div>
-            ) : <AdherenceChart nights={d.last14.nights} targetBedtime={d.settings.target_bedtime as string} tolerance={d.settings.bedtime_tolerance_min} />}
+            ) : <AdherenceChart nights={d.last14.nights} targetBedtime={d.settings.target_bedtime} anchorLabel={d.settings.bedtime_prayer ? `${PrayerNameLabelAr[d.settings.bedtime_prayer]} ${d.settings.bedtime_offset_min >= 0 ? '+' : '−'} ${Math.abs(d.settings.bedtime_offset_min)}` : undefined} tolerance={d.settings.bedtime_tolerance_min} />}
           </Widget>
           <SleepArea nights={d.last14.nights} targetMin={d.targetSleepMin} className="md:col-span-6" />
           <MoodEnergy report={r} className="md:col-span-6" />

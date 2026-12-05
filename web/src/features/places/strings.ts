@@ -36,6 +36,7 @@ export const strings = {
   tripTo: 'إلى',
   tripStarted: 'وقت البدء',
   tripDuration: 'المدة (دقيقة)',
+  tripDurationAuto: (m: number) => `مُعبّأة تلقائياً (${m} دقيقة) من روتين المواصلات ومتوسط آخر رحلاتك — يمكنك تعديلها`,
   tripNotes: 'ملاحظات',
   tripNoPlace: 'غير محدد',
   tripDurationInvalid: 'المدة يجب أن تكون عدداً صحيحاً موجباً',

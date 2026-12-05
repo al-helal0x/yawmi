@@ -231,16 +231,27 @@ class _KpiCard extends StatelessWidget {
 
 // ------------------------------------------------------------------ 2. time distribution
 
+const _marginColor = Color(0xFFF59E0B);
+const _crumbsColor = Color(0xFF94A3B8);
+
 class _TimeDonutCard extends StatelessWidget {
   const _TimeDonutCard({required this.d});
   final StatsData d;
 
   @override
   Widget build(BuildContext context) {
-    final entries = [for (final k in BlockKind.values) if ((d.timeByKind[k] ?? 0) > 0) (k, d.timeByKind[k]!)];
+    final l = d.ledger;
+    // accounts (block kinds, free blocks merged with free gaps) + margin + crumbs; the free gaps balance the ledger
+    final entries = <({String label, Color? color, int min})>[
+      for (final k in BlockKind.values)
+        if (k != BlockKind.free && l.kind(k) > 0) (label: k.labelAr, color: kBlockColors[k], min: l.kind(k)),
+      if (l.margin > 0) (label: StatsStrings.marginLabel, color: _marginColor, min: l.margin),
+      if (l.free + l.kind(BlockKind.free) > 0) (label: StatsStrings.freeLabel, color: kBlockColors[BlockKind.free], min: l.free + l.kind(BlockKind.free)),
+      if (l.crumbs > 0) (label: StatsStrings.crumbsLabel, color: _crumbsColor, min: l.crumbs),
+    ];
     return _ChartCard(
       title: StatsStrings.timeTitle,
-      caption: StatsStrings.timeCaption,
+      caption: StatsStrings.ledgerCaption,
       child: entries.isEmpty
           ? const _Empty(StatsStrings.timeEmpty)
           : Column(children: [
@@ -252,12 +263,7 @@ class _TimeDonutCard extends StatelessWidget {
                     centerSpaceRadius: 56,
                     sections: [
                       for (final e in entries)
-                        PieChartSectionData(
-                          value: e.$2.toDouble(),
-                          color: kBlockColors[e.$1],
-                          radius: 30,
-                          showTitle: false,
-                        ),
+                        PieChartSectionData(value: e.min.toDouble(), color: e.color, radius: 30, showTitle: false),
                     ],
                   )),
                   Column(mainAxisSize: MainAxisSize.min, children: [
@@ -270,9 +276,9 @@ class _TimeDonutCard extends StatelessWidget {
               Wrap(spacing: 12, runSpacing: 6, children: [
                 for (final e in entries)
                   Row(mainAxisSize: MainAxisSize.min, children: [
-                    Container(width: 10, height: 10, decoration: BoxDecoration(color: kBlockColors[e.$1], shape: BoxShape.circle)),
+                    Container(width: 10, height: 10, decoration: BoxDecoration(color: e.color, shape: BoxShape.circle)),
                     const SizedBox(width: 4),
-                    Text('${e.$1.labelAr} ${StatsStrings.hoursOf(e.$2 / 60)}', style: Theme.of(context).textTheme.bodySmall),
+                    Text('${e.label} ${StatsStrings.hoursOf(e.min / 60)}', style: Theme.of(context).textTheme.bodySmall),
                   ]),
               ]),
             ]),
@@ -437,9 +443,12 @@ class _SleepCard extends StatelessWidget {
     } else if (w.trackedNights == 0) {
       child = const _Empty(StatsStrings.sleepEmpty);
     } else {
-      child = AdherenceChart(adherence: w, from: from, targetBedtime: d.targetBedtime!, tolerance: d.bedtimeTolerance);
+      child = AdherenceChart(adherence: w, from: from, targetBedtime: d.targetBedtime, tolerance: d.bedtimeTolerance);
     }
-    return _ChartCard(title: StatsStrings.sleepTitle, caption: SleepStrings.adherenceChartCaption, child: child);
+    return _ChartCard(
+        title: StatsStrings.sleepTitle,
+        caption: d.bedtimeAnchored ? SleepStrings.adherenceAnchoredCaption : SleepStrings.adherenceChartCaption,
+        child: child);
   }
 }
 

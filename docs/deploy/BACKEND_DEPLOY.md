@@ -14,6 +14,8 @@ export DB_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_test.sql
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/sync_test.sql
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/constraints_test.sql
+psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase2_test.sql
+psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase3_test.sql
 deno test supabase/functions/
 ```
 - بدون Docker: أنشئ مشروعاً مجانياً ونفّذ ملفات `migrations/` بالترتيب من محرّر SQL، واختبر الدوال بـ `deno test`.

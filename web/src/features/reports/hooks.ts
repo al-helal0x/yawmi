@@ -5,10 +5,10 @@ import { supabase } from '@/shared/lib/supabase';
 import { isDemo } from '@/shared/lib/env';
 import { useRows } from '@/shared/lib/useTable';
 import { buildDashboard, computeWeeklyReport, type EngineDay, type ReportData, type WeeklyReport } from './compute';
-import { dayBounds } from '../schedule/engine/computeGaps';
+import { ledgerWindow } from './ledger';
 import { useWeekDays } from '../schedule/hooks';
 import { usePrayerTimesMany } from '../prayer/usePrayerTimes';
-import { targetSleepMinutes } from '../sleep/sleepAdherence';
+import { prayerDatesNeeded, targetSleepMinutes, type PrayerTimesByDate } from '../sleep/sleepAdherence';
 import { toISODate as isoOf } from '@/shared/lib/time';
 import { ganttRows, ideasFunnel, weekTripRoutes, addDaysISO as addDays } from './compute';
 import { strings as S } from './strings';
@@ -55,18 +55,25 @@ export function useDashboard(weekStart: string) {
   const prayers = usePrayerTimesMany(days.map((d) => d.dateISO)).data;
   const prevPrayers = usePrayerTimesMany(prevDays.map((d) => d.dateISO)).data;
   const places = useRows('places');
+  const routines = useRows('routines');
+  // Rule S: prayer times of the nights/wake dates of the last 14 nights, only needed for prayer-anchored sleep targets
+  const sleepDates = useMemo(() => (settings.bedtime_prayer || settings.wake_prayer ? prayerDatesNeeded(data.sleep) : []), [settings.bedtime_prayer, settings.wake_prayer, data.sleep]);
+  const sleepPrayers = usePrayerTimesMany(sleepDates).data;
 
   const model = useMemo(() => {
-    // engine days with their window [dayStart, dayEnd] (read-only use of the schedule engine), so blocks can be clipped like mobile does
-    const withBounds = (ds: typeof days, pr: typeof prayers): EngineDay[] => ds.map((d, k) => ({ dateISO: d.dateISO, blocks: d.blocks, gaps: d.gaps, ...dayBounds(d.dateISO, pr[k], settings) }));
+    // engine days + their ledger window [wake target .. bedtime target] (Rule A); the ledger itself is computed in buildDashboard
+    const withBounds = (ds: typeof days, pr: typeof prayers): EngineDay[] => ds.map((d, k) => ({ dateISO: d.dateISO, blocks: d.blocks, win: ledgerWindow(d.dateISO, pr[k], settings) }));
     const engineDays = withBounds(days, prayers), enginePrev = withBounds(prevDays, prevPrayers);
-    const m = buildDashboard({ settings, data, days: engineDays, prevDays: enginePrev, weekStart, today: isoOf(new Date()), dayName: S.weekday });
+    const routineMargins = Object.fromEntries((routines.data ?? []).map((r) => [r.id, r.margin_min]));
+    const prayerMap: PrayerTimesByDate = {};
+    sleepPrayers.forEach((p, k) => { if (p) prayerMap[sleepDates[k]] = { fajr: p.fajr, sunrise: p.sunrise, dhuhr: p.dhuhr, asr: p.asr, maghrib: p.maghrib, isha: p.isha }; });
+    const m = buildDashboard({ settings, data, days: engineDays, prevDays: enginePrev, weekStart, today: isoOf(new Date()), dayName: S.weekday, routineMargins, prayerMap });
     return {
       ...m, targetSleepMin: targetSleepMinutes(settings),
       gantt: ganttRows(days.map((d) => d.dateISO), days, prayers), prayerMissing: days.some((d) => d.prayerMissing),
       funnel: ideasFunnel(data.ideas), tripRoutes: weekTripRoutes(data.trips, weekStart),
     };
-  }, [data, days, prevDays, prayers, prevPrayers, settings, weekStart]);
+  }, [data, days, prevDays, prayers, prevPrayers, settings, weekStart, routines.data, sleepPrayers, sleepDates]);
 
   return { ...model, places: places.data ?? [], loading, daysLoading, settings };
 }

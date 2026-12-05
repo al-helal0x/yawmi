@@ -221,10 +221,8 @@ class _AdherenceCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final a = ref.watch(sleepAdherenceProvider);
+    final async = ref.watch(sleepAdherenceProvider);
     final cs = Theme.of(context).colorScheme;
-    final w = a.window;
-    final met = w.bedtimeMetNights ?? 0;
     return Card(
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -233,28 +231,38 @@ class _AdherenceCard extends ConsumerWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(SleepStrings.adherenceTitle, style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
-          if (!a.hasTarget) ...[
-            const Text(SleepStrings.adherenceSetTargetHint),
-            const SizedBox(height: 8),
-            FilledButton.tonalIcon(
-              onPressed: () => context.go('/settings'),
-              icon: const Icon(Icons.bedtime_outlined),
-              label: const Text(SleepStrings.adherenceSetTarget),
-            ),
-          ] else if (w.trackedNights == 0)
-            const Text(SleepStrings.adherenceEmpty)
-          else ...[
-            Row(children: [
-              Expanded(child: _Stat(label: SleepStrings.adherenceRate, value: '${w.bedtimeRatePct}%', color: cs.primary)),
-              Expanded(child: _Stat(label: SleepStrings.adherenceStreak, value: SleepStrings.streakNights(w.bedtimeStreak ?? 0))),
-              Expanded(child: _Stat(label: SleepStrings.adherenceMet, value: '$met')),
-              Expanded(child: _Stat(label: SleepStrings.adherenceMissed, value: '${w.trackedNights - met}')),
-            ]),
-            const SizedBox(height: 12),
-            Text(SleepStrings.adherenceChartCaption, style: Theme.of(context).textTheme.bodySmall),
-            const SizedBox(height: 8),
-            AdherenceChart(adherence: w, from: a.from, targetBedtime: a.target!, tolerance: a.tolerance),
-          ],
+          async.when(
+            loading: () => const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
+            error: (e, _) => Text('$e'),
+            data: (a) {
+              final w = a.window;
+              final met = w.bedtimeMetNights ?? 0;
+              if (!a.hasTarget) {
+                return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text(SleepStrings.adherenceSetTargetHint),
+                  const SizedBox(height: 8),
+                  FilledButton.tonalIcon(
+                    onPressed: () => context.go('/settings'),
+                    icon: const Icon(Icons.bedtime_outlined),
+                    label: const Text(SleepStrings.adherenceSetTarget),
+                  ),
+                ]);
+              }
+              if (w.trackedNights == 0) return const Text(SleepStrings.adherenceEmpty);
+              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Expanded(child: _Stat(label: SleepStrings.adherenceRate, value: '${w.bedtimeRatePct}%', color: cs.primary)),
+                  Expanded(child: _Stat(label: SleepStrings.adherenceStreak, value: SleepStrings.streakNights(w.bedtimeStreak ?? 0))),
+                  Expanded(child: _Stat(label: SleepStrings.adherenceMet, value: '$met')),
+                  Expanded(child: _Stat(label: SleepStrings.adherenceMissed, value: '${w.trackedNights - met}')),
+                ]),
+                const SizedBox(height: 12),
+                Text(a.anchored ? SleepStrings.adherenceAnchoredCaption : SleepStrings.adherenceChartCaption, style: Theme.of(context).textTheme.bodySmall),
+                const SizedBox(height: 8),
+                AdherenceChart(adherence: w, from: a.from, targetBedtime: a.fixedClock, tolerance: a.tolerance),
+              ]);
+            },
+          ),
         ]),
       ),
     );

@@ -1,12 +1,15 @@
 // OWNER: Member 2 — computeGaps per contracts/algorithms.md §2 (+ day-bounds helper).
 import type { Gap, ResolvedBlock } from '@/shared/types/engine';
 import type { PrayerDay, UserSettings } from '@/shared/types/entities';
+import type { PrayerName } from '@/shared/types/enums';
 import { addMinutes, diffMinutes, hhmmOn } from '@/shared/lib/time';
+import type { Span } from './types';
 
 /**
  * Free gaps inside [dayStart, dayEnd]. Overlapping blocks are merged first; every block
  * (including `sleep` and `commute`) occupies time, so none of them ever becomes a gap.
  * Gaps shorter than `minGapMin` (raw minutes) are dropped.
+ * `extraBusy` (rule M): trip margins. They occupy time like blocks (so they are never free) but are not blocks themselves.
  */
 export function computeGaps(
   blocks: ResolvedBlock[],
@@ -14,14 +17,17 @@ export function computeGaps(
   dayEnd: Date,
   safetyMarginPct: number,
   minGapMin = 15,
+  extraBusy: Span[] = [],
 ): Gap[] {
   const lo = dayStart.getTime();
   const hi = dayEnd.getTime();
   if (!(hi > lo)) return [];
 
   // clip to the window and sort
-  const spans = blocks
-    .map((b) => [new Date(b.start).getTime(), new Date(b.end).getTime()] as [number, number])
+  const spans = [
+    ...blocks.map((b) => [new Date(b.start).getTime(), new Date(b.end).getTime()] as [number, number]),
+    ...extraBusy.map((b) => [b.start.getTime(), b.end.getTime()] as [number, number]),
+  ]
     .filter(([s, e]) => Number.isFinite(s) && Number.isFinite(e) && e > s && e > lo && s < hi)
     .map(([s, e]) => [Math.max(s, lo), Math.min(e, hi)] as [number, number])
     .sort((a, b) => a[0] - b[0]);
@@ -61,18 +67,38 @@ export const FALLBACK_DAY_END = '22:00';
 
 const HHMM_STRICT = /^([01]?\d|2[0-3]):[0-5]\d$/;
 
+type BoundsSettings = Pick<UserSettings, 'bedtime_after_isha_min'> & {
+  target_bedtime?: string | null;
+  /** Rule S (contract §6): when set, the target is that day's prayer time + offset (offset may be negative). */
+  bedtime_prayer?: PrayerName | null; bedtime_offset_min?: number;
+  wake_prayer?: PrayerName | null; wake_offset_min?: number;
+};
+
+const prayerAt = (dateISO: string, prayer: PrayerDay | undefined, name: PrayerName | null | undefined, offset: number | undefined): Date | null => {
+  const t = name ? prayer?.[name] : undefined;
+  if (typeof t !== 'string' || !/^\d{1,2}:\d{2}/.test(t)) return null;
+  const base = hhmmOn(dateISO, t.slice(0, 5).padStart(5, '0'));
+  return Number.isNaN(base.getTime()) ? null : addMinutes(base, offset ?? 0);
+};
+
 /**
- * Day window (§2 + §6): dayStart = Fajr. dayEnd = `target_bedtime` on the day when its hour is >= 12,
- * otherwise on the next day; with no (valid) target_bedtime it is Isha + bedtime_after_isha_min.
- * Missing prayer times: dayStart falls back to 05:00, and dayEnd to 22:00 unless a bedtime is set.
+ * Day window (§2 + §6; Phase 3 rule S).
+ * dayStart = the anchored wake target (`wake_prayer` + offset) when set, otherwise Fajr (unchanged).
+ * dayEnd = the anchored bedtime target (`bedtime_prayer` + offset) when set; otherwise `target_bedtime` on the day when its hour is >= 12,
+ * else on the next day; with no (valid) target_bedtime it is Isha + bedtime_after_isha_min.
+ * Missing prayer times: an anchored target falls back to the fixed rule; dayStart falls back to 05:00, dayEnd to 22:00 unless a bedtime is set.
  */
 export function dayBounds(
   dateISO: string,
   prayer: PrayerDay | undefined,
-  settings: Pick<UserSettings, 'bedtime_after_isha_min'> & { target_bedtime?: string | null },
+  settings: BoundsSettings,
 ): { dayStart: Date; dayEnd: Date } {
   const hasPrayer = !!(prayer?.fajr && prayer?.isha);
-  const dayStart = hasPrayer ? hhmmOn(dateISO, prayer!.fajr.slice(0, 5)) : hhmmOn(dateISO, FALLBACK_DAY_START);
+  const dayStart = prayerAt(dateISO, prayer, settings.wake_prayer, settings.wake_offset_min)
+    ?? (hasPrayer ? hhmmOn(dateISO, prayer!.fajr.slice(0, 5)) : hhmmOn(dateISO, FALLBACK_DAY_START));
+
+  const anchoredEnd = prayerAt(dateISO, prayer, settings.bedtime_prayer, settings.bedtime_offset_min);
+  if (anchoredEnd) return { dayStart, dayEnd: anchoredEnd };
 
   const bed = settings.target_bedtime?.trim();
   if (bed && HHMM_STRICT.test(bed)) {

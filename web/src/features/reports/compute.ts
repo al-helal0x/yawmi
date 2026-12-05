@@ -1,6 +1,6 @@
 // Member 3 — local weekly report (Demo mode, and fallback when the Edge Function is unreachable).
 // Output shape = contracts/edge_functions.md `weekly-report` response, field for field.
-import type { Activity, CalEvent, Goal, Idea, JournalEntry, SleepLog, Trip } from '@/shared/types/entities';
+import type { Activity, CalEvent, Goal, Idea, JournalEntry, SleepLog, Trip, UserSettings } from '@/shared/types/entities';
 import type { GoalDomain } from '@/shared/types/enums';
 import { GoalDomainValues } from '@/shared/types/enums';
 import { hhmmOn, toISODate } from '@/shared/lib/time';
@@ -9,7 +9,9 @@ import { tripMinutes } from '../places/tripStats';
 import type { Gap, ResolvedBlock } from '@/shared/types/engine';
 import type { BlockKind, IdeaStatus } from '@/shared/types/enums';
 import { BlockKindValues } from '@/shared/types/enums';
-import { adherenceBetween, type Adherence, type AdherenceSettings } from '../sleep/sleepAdherence';
+import { adherenceBetween, hasBedtimeTarget as settingsHaveBedtimeTarget, type Adherence, type AdherenceSettings, type PrayerTimesByDate } from '../sleep/sleepAdherence';
+import { dayLedger, type Ledger } from './ledger';
+import { DEFAULT_TRIP_MARGIN_MIN } from '@/shared/constants/phase3';
 import { routeStats, type RouteStat } from '../places/tripStats';
 import type { PrayerDay } from '@/shared/types/entities';
 import type { PrayerName } from '@/shared/types/enums';
@@ -115,31 +117,22 @@ export function delta(cur: number, prev: number): { diff: number; pct: number | 
 const MS_MIN = 60000;
 const minutesOf = (a: string | Date, b: string | Date) => Math.round((new Date(b).getTime() - new Date(a).getTime()) / MS_MIN);
 
-/**
- * §7 time_by_kind: minutes per block kind for ONE day. When `bounds` (the engine's `dayStart`/`dayEnd`, as in mobile) is given every block is
- * first CLIPPED to [dayStart, dayEnd] (a night block that runs past bedtime only counts up to `dayEnd`).
- * Overlaps: the block that starts first wins, counted once; `free` = Σ raw `computeGaps` gaps (no clipping, no safety margin).
- */
-export function timeByKindForDay(blocks: ResolvedBlock[], gaps: Gap[], bounds?: { dayStart: Date; dayEnd: Date }): Record<BlockKind, number> {
-  const out = Object.fromEntries(BlockKindValues.map((k) => [k, 0])) as Record<BlockKind, number>;
-  const lo = bounds?.dayStart ?? null, hi = bounds?.dayEnd ?? null;
-  const sorted = blocks
-    .map((b, i) => ({ b, i, s: Math.max(new Date(b.start).getTime(), lo?.getTime() ?? -Infinity), e: Math.min(new Date(b.end).getTime(), hi?.getTime() ?? Infinity) }))
-    .filter((x) => Number.isFinite(x.s) && Number.isFinite(x.e) && x.e > x.s)
-    .sort((a, b) => a.s - b.s || a.i - b.i);
-  let cursor = -Infinity; // end of everything already claimed (earlier-starting blocks cover [their start, cursor])
-  for (const x of sorted) {
-    const from = Math.max(x.s, cursor);
-    if (x.e > from) out[x.b.kind] += Math.round((x.e - from) / MS_MIN);
-    cursor = Math.max(cursor, x.e);
-  }
-  out.free += gaps.reduce((n, g) => n + g.minutes, 0);
+/** Phase 3 (Rule A): accounts = block kinds + `margin`, plus the balancing `free` and the leftover `crumbs`. */
+export type LedgerKind = BlockKind | 'margin' | 'crumbs';
+export const LedgerKinds: LedgerKind[] = [...BlockKindValues, 'margin', 'crumbs'];
+export type TimeByKind = Record<LedgerKind, number>;
+const emptyByKind = (): TimeByKind => Object.fromEntries(LedgerKinds.map((k) => [k, 0])) as TimeByKind;
+
+/** One day's ledger as a flat map: kinds + margin + free + crumbs. Σ values = window length. */
+export function byKindOfLedger(l: Ledger): TimeByKind {
+  const out = emptyByKind();
+  for (const [k, v] of Object.entries(l.accounts)) if (k in out) out[k as LedgerKind] += v;
+  out.free += l.free_min; out.crumbs += l.crumbs_min;
   return out;
 }
-
-export function timeByKind(days: { dayStart?: Date; dayEnd?: Date; blocks: ResolvedBlock[]; gaps: Gap[] }[]): Record<BlockKind, number> {
-  const total = Object.fromEntries(BlockKindValues.map((k) => [k, 0])) as Record<BlockKind, number>;
-  for (const d of days) { const r = timeByKindForDay(d.blocks, d.gaps, d.dayStart && d.dayEnd ? { dayStart: d.dayStart, dayEnd: d.dayEnd } : undefined); for (const k of BlockKindValues) total[k] += r[k]; }
+export function sumByKind(list: TimeByKind[]): TimeByKind {
+  const total = emptyByKind();
+  for (const r of list) for (const k of LedgerKinds) total[k] += r[k];
   return total;
 }
 
@@ -286,30 +279,38 @@ export function buildInsights(i: InsightInput): Insight[] {
 
 
 // ───────── The whole dashboard model as one pure function (mirrors mobile `buildStats`) ─────────
-export interface EngineDay { dateISO: string; blocks: ResolvedBlock[]; gaps: Gap[]; dayStart: Date; dayEnd: Date }
+/** One engine day for the ledger: its resolved blocks and the day window [wake target .. bedtime target] in minutes from 00:00 (see `ledgerWindow`). */
+export interface EngineDay { dateISO: string; blocks: ResolvedBlock[]; win: { start: number; end: number } }
+export type DashSettings = AdherenceSettings & Partial<Pick<UserSettings, 'trip_margin_min' | 'safety_margin_pct'>>;
 
 export function buildDashboard(i: {
-  settings: AdherenceSettings; data: ReportData; days: EngineDay[]; prevDays: EngineDay[]; weekStart: string; today: string; dayName: (dateISO: string) => string;
+  settings: DashSettings; data: ReportData; days: EngineDay[]; prevDays: EngineDay[]; weekStart: string; today: string; dayName: (dateISO: string) => string;
+  /** routine id → its own margin_min (null/absent = use settings.trip_margin_min) */ routineMargins?: Record<string, number | null | undefined>;
+  /** date → prayer times, for prayer-anchored sleep targets (Rule S) */ prayerMap?: PrayerTimesByDate;
 }) {
   const { settings, data, weekStart } = i;
   const prevStart = addDaysISO(weekStart, -7), weekEnd = addDaysISO(weekStart, 6), prevEnd = addDaysISO(weekStart, -1);
   // commute: trips of the DISPLAYED week when they total > 0 min, else engine `commute` blocks; the previous week uses the same source
   const commuteSource = commuteSourceFor(data.trips, weekStart);
-  const byKind = timeByKind(i.days);
+  const ledgerOf = (d: EngineDay): Ledger => dayLedger(d.blocks, d.dateISO, d.win, {
+    tripMarginMin: settings.trip_margin_min ?? DEFAULT_TRIP_MARGIN_MIN, safetyPct: settings.safety_margin_pct ?? 10, marginOf: (id) => (id ? i.routineMargins?.[id] : null),
+  });
+  const ledgers = i.days.map(ledgerOf);
+  const byKind = sumByKind(ledgers.map(byKindOfLedger));
   const report = computeWeeklyReport(data, weekStart, { source: commuteSource, blocksMin: byKind.commute });
-  const prev = computeWeeklyReport(data, prevStart, { source: commuteSource, blocksMin: timeByKind(i.prevDays).commute });
-  const adherence = adherenceBetween(settings, data.sleep, weekStart, weekEnd);             // insights 1–2: displayed week only
-  const prevAdherence = adherenceBetween(settings, data.sleep, prevStart, prevEnd);
-  const last14 = adherenceBetween(settings, data.sleep, prevStart, weekEnd);                // chart #5: the 14 nights ending with this week
-  const hasBedtimeTarget = !!settings.target_bedtime;
+  const prev = computeWeeklyReport(data, prevStart, { source: commuteSource, blocksMin: sumByKind(i.prevDays.map((d) => byKindOfLedger(ledgerOf(d)))).commute });
+  const adherence = adherenceBetween(settings, data.sleep, weekStart, weekEnd, i.prayerMap);             // insights 1–2: displayed week only
+  const prevAdherence = adherenceBetween(settings, data.sleep, prevStart, prevEnd, i.prayerMap);
+  const last14 = adherenceBetween(settings, data.sleep, prevStart, weekEnd, i.prayerMap);                // chart #5: the 14 nights ending with this week
+  const hasBedtimeTarget = settingsHaveBedtimeTarget(settings);
   const bars = goalBars(report.goals, weekStart, i.today);
-  const freeMin = i.days.reduce((n, d) => n + d.gaps.reduce((m, g) => m + g.minutes, 0), 0);
+  const freeMin = byKind.free;   // ledger free = Σ gaps ≥ 15 min inside the window (margins and crumbs are not free)
   const insights = buildInsights({
     adherence, hasBedtimeTarget, goals: bars, elapsed: elapsedDays(weekStart, i.today), daily: report.daily, freeMin, investedMin: report.invested_min,
     inboxCount: ideasFunnel(data.ideas).inbox, commuteMin: report.commute_min, prevCommuteMin: prev.commute_min, dayName: i.dayName,
   });
   return {
-    report, prev, adherence, prevAdherence, last14, hasBedtimeTarget, bars, insights, byKind, commuteSource, freeMin,
+    report, prev, adherence, prevAdherence, last14, hasBedtimeTarget, bars, insights, byKind, ledgers, commuteSource, freeMin,
     kpis: computeKpis(report, prev, adherence, prevAdherence), stack: dailyDomainStack(data.activities, weekStart),
   };
 }

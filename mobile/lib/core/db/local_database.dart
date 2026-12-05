@@ -11,8 +11,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../../shared/registry.dart';
 import '../sync/sync_core.dart';
-
-const int kLocalDbVersion = 1;
+import 'local_schema.dart';
 
 class LocalDatabase implements SyncStore {
   LocalDatabase._(this._db);
@@ -33,27 +32,18 @@ class LocalDatabase implements SyncStore {
       dbPath,
       version: kLocalDbVersion,
       onCreate: (db, version) async {
-        for (final t in kSyncTables) {
-          await _createTable(db, t);
+        for (final sql in createStatements()) {
+          await db.execute(sql);
         }
-        await db.execute('CREATE TABLE IF NOT EXISTS sync_meta (table_name TEXT PRIMARY KEY, last_pulled_at TEXT)');
       },
       onUpgrade: (db, oldVersion, newVersion) async {
-        // Migrations go here (increase kLocalDbVersion). Tables are only ever added, never dropped.
-        for (final t in kSyncTables) {
-          await _createTable(db, t);
+        // Migrations live in local_schema.dart (pure, unit-tested). Rows are never dropped.
+        for (final sql in upgradeStatements(oldVersion, newVersion)) {
+          await db.execute(sql);
         }
-        await db.execute('CREATE TABLE IF NOT EXISTS sync_meta (table_name TEXT PRIMARY KEY, last_pulled_at TEXT)');
       },
     );
     return LocalDatabase._(db);
-  }
-
-  static Future<void> _createTable(DatabaseExecutor db, String t) async {
-    await db.execute('CREATE TABLE IF NOT EXISTS "$t" ('
-        'id TEXT PRIMARY KEY, json TEXT NOT NULL, updated_at TEXT NOT NULL, '
-        'deleted_at TEXT, dirty INTEGER NOT NULL DEFAULT 0)');
-    await db.execute('CREATE INDEX IF NOT EXISTS "${t}_dirty_idx" ON "$t" (dirty)');
   }
 
   static Map<String, dynamic> _decode(Map<String, Object?> row) => Map<String, dynamic>.from(jsonDecode(row['json'] as String) as Map);

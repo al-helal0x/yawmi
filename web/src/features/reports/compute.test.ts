@@ -38,7 +38,7 @@ describe('computeWeeklyReport', () => {
     const trip: Trip = { ...base, id: 't', from_place_id: null, to_place_id: null, started_at: new Date('2026-11-15T07:00:00').toISOString(), ended_at: null, duration_min: 35, distance_m: null, source: 'manual', notes: null };
     const r = computeWeeklyReport({ ...empty, journal: [j], trips: [trip] }, W);
     expect(r.daily[1]).toMatchObject({ mood: 4, energy: 2 }); expect(r.commute_min).toBe(35);
-    const ev = { ...base, id: 'e', title: 'x', kind: 'commute' as const, starts_at: new Date('2026-11-15T07:00:00').toISOString(), ends_at: new Date('2026-11-15T07:50:00').toISOString(), status: 'planned' as const, place_id: null, routine_id: null, notes: null, is_exception: false };
+    const ev = { ...base, id: 'e', title: 'x', kind: 'commute' as const, starts_at: new Date('2026-11-15T07:00:00').toISOString(), ends_at: new Date('2026-11-15T07:50:00').toISOString(), status: 'planned' as const, place_id: null, routine_id: null, actual_start_at: null, actual_end_at: null, from_place_id: null, to_place_id: null, notes: null, is_exception: false };
     expect(computeWeeklyReport({ ...empty, events: [ev] }, W).commute_min).toBe(50);
   });
   it('addDaysISO crosses months', () => { expect(addDaysISO('2026-11-28', 7)).toBe('2026-12-05'); expect(addDaysISO('2026-11-14', -7)).toBe('2026-11-07'); });
@@ -56,29 +56,77 @@ describe('computeWeeklyReport', () => {
 import vector from '../../../../contracts/test_vectors/sleep_adherence.json';
 import { sleepAdherence } from '../sleep/sleepAdherence';
 import type { Gap, ResolvedBlock } from '@/shared/types/engine';
-import { buildInsights, computeKpis, dailyDomainStack, elapsedDays, ganttRows, goalBars, ideasFunnel, timeByKind, timeByKindForDay, weekTripRoutes, type InsightInput } from './compute';
+import { dayLedger, ledger, ledgerWindow } from './ledger';
+import monday from '../../../../contracts/test_vectors/monday_full_day.json';
+import { buildInsights, computeKpis, dailyDomainStack, elapsedDays, ganttRows, goalBars, ideasFunnel, weekTripRoutes, byKindOfLedger, sumByKind, type InsightInput } from './compute';
 
 const blk = (kind: ResolvedBlock['kind'], s: string, e: string, title = 't'): ResolvedBlock => ({ routineId: title, eventId: null, title, kind, start: new Date(s).toISOString(), end: new Date(e).toISOString(), placeId: null, companionGoalId: null });
 const gap = (s: string, e: string): Gap => { const minutes = Math.round((new Date(e).getTime() - new Date(s).getTime()) / 60000); return { start: new Date(s).toISOString(), end: new Date(e).toISOString(), minutes, usableMinutes: minutes }; };
 
-describe('timeByKind (§7)', () => {
-  it('sums per kind and adds gaps as free', () => {
-    const r = timeByKindForDay([blk('university', '2026-11-15T08:00', '2026-11-15T10:00'), blk('commute', '2026-11-15T07:00', '2026-11-15T08:00')], [gap('2026-11-15T10:00', '2026-11-15T11:30')]);
-    expect(r).toMatchObject({ university: 120, commute: 60, free: 90, sleep: 0 });
+/** one engine day through the ledger: window 05:00–23:00 unless given */
+const win = (start = 300, end = 1380) => ({ start, end });
+const dayKinds = (d: string, blocks: ResolvedBlock[], w = win(), marginOf?: (id: string | null) => number | null | undefined) =>
+  byKindOfLedger(dayLedger(blocks, d, w, { tripMarginMin: 0, safetyPct: 10, marginOf }));
+
+describe('time by kind = the ledger (Rule A)', () => {
+  it('sums per kind; holes ≥ 15 min are free, shorter ones crumbs', () => {
+    const r = dayKinds('2026-11-15', [blk('university', '2026-11-15T08:00', '2026-11-15T10:00'), blk('commute', '2026-11-15T07:00', '2026-11-15T08:00')], win(420, 690));
+    expect(r).toMatchObject({ university: 120, commute: 60, free: 90, crumbs: 0, sleep: 0 });   // 10:00–11:30 free
+    expect(dayKinds('2026-11-15', [blk('university', '2026-11-15T08:00', '2026-11-15T10:00')], win(480, 610)).crumbs).toBe(10);   // 10:00–10:10 is < 15 min
   });
   it('overlap: the block that starts first wins the overlapped minutes', () => {
-    const r = timeByKindForDay([blk('university', '2026-11-15T08:00', '2026-11-15T10:00'), blk('work', '2026-11-15T09:00', '2026-11-15T11:00')], []);
-    expect(r.university).toBe(120); expect(r.work).toBe(60);
+    const r = dayKinds('2026-11-15', [blk('university', '2026-11-15T08:00', '2026-11-15T10:00'), blk('work', '2026-11-15T09:00', '2026-11-15T11:00')], win(480, 660));
+    expect(r.university).toBe(120); expect(r.work).toBe(60); expect(r.free).toBe(0);
   });
-  it('a block fully inside an earlier one adds nothing; a later one after a hole still counts fully', () => {
-    const r = timeByKindForDay([blk('sleep', '2026-11-15T01:00', '2026-11-15T05:00'), blk('other', '2026-11-15T02:00', '2026-11-15T03:00'), blk('work', '2026-11-15T09:00', '2026-11-15T10:00')], []);
+  it('a block fully inside an earlier one adds nothing', () => {
+    const r = dayKinds('2026-11-15', [blk('sleep', '2026-11-15T01:00', '2026-11-15T05:00'), blk('other', '2026-11-15T02:00', '2026-11-15T03:00'), blk('work', '2026-11-15T09:00', '2026-11-15T10:00')], win(60, 600));
     expect(r).toMatchObject({ sleep: 240, other: 0, work: 60 });
   });
-  it('week total adds days', () => {
-    const d = { blocks: [blk('course', '2026-11-15T08:00', '2026-11-15T09:00')], gaps: [] };
-    expect(timeByKind([d, d, d]).course).toBe(180);
+  it('week total adds days; the invariant Σ = window holds', () => {
+    const d = dayKinds('2026-11-15', [blk('course', '2026-11-15T08:00', '2026-11-15T09:00')]);
+    const t = sumByKind([d, d, d]);
+    expect(t.course).toBe(180);
+    expect(Object.values(t).reduce((n, v) => n + v, 0)).toBe(3 * 1080);
+  });
+  it('a commute block gets margins (settings value, or its routine\'s own margin_min); margins yield to blocks and the window', () => {
+    const c = blk('commute', '2026-11-15T08:00', '2026-11-15T09:00', 'r1');
+    const l = dayLedger([c, blk('course', '2026-11-15T09:05', '2026-11-15T10:00')], '2026-11-15', win(470, 700), { tripMarginMin: 15, safetyPct: 10 });
+    expect(l.accounts).toMatchObject({ commute: 60, margin: 10 + 5, course: 55 });         // before-margin clipped to 10 min by the window edge (07:50); after-margin clipped to 5 min by the course
+    expect(l.balanced).toBe(true);
+    const own = dayLedger([c], '2026-11-15', win(300, 1380), { tripMarginMin: 15, safetyPct: 10, marginOf: (id) => (id === 'r1' ? 5 : null) });
+    expect(own.accounts.margin).toBe(10);
   });
 });
+
+describe('Rule A — contracts/test_vectors/monday_full_day.json', () => {
+  const v = monday as unknown as { settings: { trip_margin_min: number; safety_margin_pct: number }; date: string; routines: { id: string; title: string; kind: ResolvedBlock['kind']; margin_min?: number | null }[]; expected_blocks: [string, string, string][]; window: [string, string]; expected_gaps: { start: string; end: string; minutes: number; usable_min: number }[]; expected_ledger: { accounts: Record<string, number>; free_min: number; crumbs_min: number; window_min: number; balanced: boolean } };
+  const hmm = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3));
+  const fmt = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  const blocks = v.expected_blocks.map(([title, a, b]) => { const r = v.routines.find((x) => x.title === title) as (typeof v.routines)[number]; return blk(r.kind, `${v.date}T${a}`, `${v.date}T${b}`, r.id); });
+  const run = () => dayLedger(blocks, v.date, { start: hmm(v.window[0]), end: hmm(v.window[1]) }, { tripMarginMin: v.settings.trip_margin_min, safetyPct: v.settings.safety_margin_pct, marginOf: (id) => v.routines.find((r) => r.id === id)?.margin_min ?? null });
+  it('accounts, free, crumbs, window and the balance invariant', () => {
+    const l = run();
+    expect(l.accounts).toEqual(v.expected_ledger.accounts);
+    expect([l.free_min, l.crumbs_min, l.window_min, l.balanced]).toEqual([v.expected_ledger.free_min, v.expected_ledger.crumbs_min, v.expected_ledger.window_min, true]);
+  });
+  it('gaps (start/end/minutes/usable)', () => {
+    expect(run().gaps.map((g) => ({ start: fmt(g.start), end: fmt(g.end), minutes: g.minutes, usable_min: g.usable_min }))).toEqual(v.expected_gaps);
+  });
+  it('byKindOfLedger: Σ of every account + free + crumbs = window', () => {
+    const k = byKindOfLedger(run());
+    expect(Object.values(k).reduce((n, x) => n + x, 0)).toBe(v.expected_ledger.window_min);
+    expect(k).toMatchObject({ margin: 70, free: 330, crumbs: 10, commute: 295 });
+  });
+  it('ledgerWindow: wake_prayer fajr+0 → bedtime target 22:30 gives the vector window', () => {
+    const w = ledgerWindow(v.date, { fajr: '05:10', isha: '18:20' } as never, { bedtime_after_isha_min: 90, target_bedtime: '22:30', wake_prayer: 'fajr', wake_offset_min: 0 });
+    expect(w).toEqual({ start: 310, end: 1350 });
+  });
+  it('raw ledger() handles an empty window and anchored bedtime past midnight', () => {
+    expect(ledger([], 600, 600, 15, 10)).toMatchObject({ window_min: 0, free_min: 0, balanced: true });
+    expect(ledger([], 1300, 1500, 15, 10)).toMatchObject({ window_min: 200, free_min: 200, gaps: [{ start: 1300, end: 1500, minutes: 200, usable_min: 180 }] });
+  });
+});
+
 
 describe('daily stack / goals / week math', () => {
   it('dailyDomainStack stacks done activities per day & domain', () => {
@@ -194,26 +242,20 @@ const goalOf = (id: string, target: number, active = true): Goal => ({ ...base, 
 const actOf = (gid: string | null, min: number, at: string, over: Partial<Activity> = {}): Activity => act({ goal_id: gid, duration_min: min, started_at: L(at).toISOString(), ...over });
 const nightOf = (a: string, b: string): SleepLog => ({ ...base, id: a, sleep_start: a, sleep_end: b, source: 'manual', quality: null, notes: null });
 const settingsOf = (bed?: string) => ({ target_bedtime: bed ?? null, bedtime_tolerance_min: 30, target_wake_time: null, wake_tolerance_min: 30 });
-const eng = (d: string, blocks: ResolvedBlock[], gaps: Gap[] = []): EngineDay => ({ dateISO: d.slice(0, 10), blocks, gaps, dayStart: L(`${d.slice(0, 10)}T05:00`), dayEnd: L(`${d.slice(0, 10)}T23:00`) });
-const bounds = (d: string) => ({ dayStart: L(`${d}T05:00`), dayEnd: L(`${d}T23:00`) });
+const eng = (d: string, blocks: ResolvedBlock[]): EngineDay => ({ dateISO: d.slice(0, 10), blocks, win: win() });
 type DashOpts = Partial<Omit<Parameters<typeof buildDashboard>[0], 'data'>> & { data?: Partial<ReportData> };
 const dash = (o: DashOpts = {}) =>
   buildDashboard({ settings: settingsOf(), days: [], prevDays: [], weekStart: WS, today: '2026-11-17', dayName: S.weekday, ...o, data: { ...empty, ...(o.data ?? {}) } });
 const commuteDay = (d: string, min: number): EngineDay => eng(d, [blk('commute', `${d}T07:00`, new Date(L(`${d}T07:00`).getTime() + min * 60000).toISOString())]);
 
-describe('parity · timeByKind', () => {
-  it('clips blocks to the day window and adds gaps as free', () => {
-    const r = timeByKind([{ ...bounds('2026-11-14'), blocks: [blk('university', '2026-11-14T08:00', '2026-11-14T12:00'), blk('sleep', '2026-11-14T22:00', '2026-11-15T06:00')], gaps: [gap('2026-11-14T12:00', '2026-11-14T14:00')] }]);
-    expect([r.university, r.sleep, r.free, r.work]).toEqual([240, 60, 120, 0]); // sleep clipped at 23:00
+describe('parity · time by kind (ledger window)', () => {
+  it('blocks are clipped to the day window and the earlier block wins an overlap', () => {
+    const r = dayKinds('2026-11-14', [blk('university', '2026-11-14T08:00', '2026-11-14T12:00'), blk('sleep', '2026-11-14T22:00', '2026-11-15T06:00'), blk('course', '2026-11-14T09:00', '2026-11-14T11:00')]);
+    expect([r.university, r.sleep, r.course]).toEqual([240, 60, 0]);   // sleep clipped at the 23:00 window end
   });
-  it('overlap counted once, the earlier block wins', () => {
-    const r = timeByKind([{ ...bounds('2026-11-14'), blocks: [blk('course', '2026-11-14T09:00', '2026-11-14T11:00'), blk('commute', '2026-11-14T10:00', '2026-11-14T12:00')], gaps: [] }]);
-    expect([r.course, r.commute]).toEqual([120, 60]);
-  });
-  it('blocks before dayStart are clipped too; without bounds nothing is clipped', () => {
-    const night = blk('sleep', '2026-11-14T03:00', '2026-11-14T06:00');
-    expect(timeByKind([{ ...bounds('2026-11-14'), blocks: [night], gaps: [] }]).sleep).toBe(60);
-    expect(timeByKindForDay([night], []).sleep).toBe(180);
+  it('free is the sum of ≥15-min holes; a 14-min hole is crumbs, not free', () => {
+    const r = dayKinds('2026-11-14', [blk('university', '2026-11-14T05:00', '2026-11-14T12:00'), blk('course', '2026-11-14T12:14', '2026-11-14T23:00')]);
+    expect([r.free, r.crumbs]).toEqual([0, 14]);
   });
 });
 

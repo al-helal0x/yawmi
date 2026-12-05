@@ -153,6 +153,47 @@ def night_check(log, s, prayer):
             "wake_dev_min": wd, "wake_met": abs(wd) <= s["wake_tolerance_min"]}
 
 
+def day_window(d, s, prayer):
+    """Rule W. start = wake_prayer+offset, else target_wake_time, else fajr. end = bedtime_prayer+offset, else target_bedtime
+    (hour >= 12 same day, else next day), else isha + bedtime_after_isha_min. Minutes since 00:00 of `d` (may exceed 1440)."""
+    if s.get("wake_prayer"):
+        st = prayer_min(prayer, d, s["wake_prayer"]) + s.get("wake_offset_min", 0)
+    elif s.get("target_wake_time"):
+        st = hm(s["target_wake_time"])
+    else:
+        st = prayer_min(prayer, d, "fajr")
+    if s.get("bedtime_prayer"):
+        en = prayer_min(prayer, d, s["bedtime_prayer"]) + s.get("bedtime_offset_min", 0)
+    elif s.get("target_bedtime"):
+        t = hm(s["target_bedtime"]); en = t if t >= 12 * 60 else t + 1440
+    else:
+        en = prayer_min(prayer, d, "isha") + s.get("bedtime_after_isha_min", 90)
+    return st, en
+
+
+def write_day_rules():
+    D = "2026-11-16"; PW = {D: {"fajr": "05:10", "isha": "18:20"}}
+    base = {"bedtime_after_isha_min": 90, "target_bedtime": None, "target_wake_time": None,
+            "wake_prayer": None, "wake_offset_min": 0, "bedtime_prayer": None, "bedtime_offset_min": 0}
+    cs = [("legacy: nothing set -> fajr .. isha+90", {}), ("fixed wake 05:30 and no wake_prayer -> starts 05:30", {"target_wake_time": "05:30"}),
+          ("wake_prayer fajr+10 -> 05:20", {"wake_prayer": "fajr", "wake_offset_min": 10}),
+          ("wake_prayer wins over target_wake_time", {"wake_prayer": "fajr", "wake_offset_min": 10, "target_wake_time": "05:30"}),
+          ("target_bedtime 22:30 -> same day", {"target_bedtime": "22:30"}),
+          ("target_bedtime 01:00 -> next day (1500)", {"target_bedtime": "01:00"}),
+          ("bedtime_prayer isha+90 wins over target_bedtime", {"bedtime_prayer": "isha", "bedtime_offset_min": 90, "target_bedtime": "22:30"})]
+    out = []
+    for n, o in cs:
+        st = dict(base, **o); a, b = day_window(D, st, PW)
+        out.append({"name": n, "settings": st, "expected_start_min": a, "expected_end_min": b})
+    assert [(c["expected_start_min"], c["expected_end_min"]) for c in out] == [(310, 1190), (330, 1190), (320, 1190), (320, 1190), (310, 1350), (310, 1500), (310, 1190)]
+    sk = {"id": "e-sk", "routine_id": None, "is_exception": False, "status": "skipped", "title": "حدث مُلغى",
+          "kind": "other", "starts_at": D + "T10:00", "ends_at": D + "T11:00"}
+    assert resolve_day(D, [], [sk], PW) == []
+    write("day_rules.json", {"description": "Rule W (day window) and the skipped rule. Window start = wake_prayer+offset, else target_wake_time, else fajr; end = bedtime_prayer+offset, else target_bedtime (hour>=12 same day, else next day), else isha+bedtime_after_isha_min. Minutes since 00:00 of the date (end may exceed 1440). ANY event with status 'skipped' (exception or not) occupies no time: it is not a block, not in gaps, not in the ledger (the UI may still list it struck-through).",
+                             "date": D, "prayer_times": PW, "window_cases": out,
+                             "skipped_case": {"routines": [], "events": [sk], "expected_blocks": []}})
+
+
 def write(name, obj):
     with open(os.path.join(VEC, name), "w", encoding="utf-8") as f:
         json.dump(obj, f, ensure_ascii=False, indent=2)
@@ -259,6 +300,7 @@ def main():
     write("sleep_anchor.json", {"description": "Rule S. A prayer-anchored target (isha+90, fajr+0) moves with each night's prayer times; if *_prayer is null the fixed target_bedtime/target_wake_time rule is unchanged. Bedtime target belongs to night_date; wake target to the date of sleep_end. dev = actual - target in minutes (positive = later).",
                                 "prayer_times": PS, "settings_anchored": st, "settings_fixed": fixed, "logs": logs,
                                 "expected_anchored": exp, "expected_fixed": [night_check(l, fixed, PS) for l in logs]})
+    write_day_rules()
     print("ok: reference asserts passed; vectors written")
 
 

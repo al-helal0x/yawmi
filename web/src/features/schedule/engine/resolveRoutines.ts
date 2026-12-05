@@ -1,10 +1,12 @@
 // OWNER: Member 2 — resolveDay per contracts/algorithms.md §1.
 // Pure function: no I/O. All math uses the device-local timezone (see shared/lib/time.ts).
 import type { CalEvent, PrayerDay, Routine, UserSettings } from '@/shared/types/entities';
-import type { ResolvedBlock } from '@/shared/types/engine';
 import type { PrayerName } from '@/shared/types/enums';
 import { addMinutes, hhmmOn, isoDow, toISODate } from '@/shared/lib/time';
 import { anchoredTimes, storedDurationMin } from './anchor';
+import { effectiveRoutine, routineAppliesOn } from './ruleR';
+import { shiftApplies, shiftFor } from './learn';
+import type { EngineBlock, ResolveOptions } from './types';
 
 const HHMM = /^\d{1,2}:\d{2}/;
 
@@ -20,7 +22,7 @@ function prayerOn(dateISO: string, prayer: PrayerDay | undefined, name: PrayerNa
   return timeOn(dateISO, prayer[name]);
 }
 
-interface Computed { routine: Routine; start: Date; end: Date }
+interface Computed { routine: Routine; start: Date; end: Date; plannedEnd?: Date; shift: number }
 
 /**
  * Resolve the chain of routine blocks for one day.
@@ -35,17 +37,21 @@ export function resolveDay(
   events: CalEvent[],
   prayer: PrayerDay,
   settings: UserSettings,
-): ResolvedBlock[] {
+  opts: ResolveOptions = {},
+): EngineBlock[] {
   void settings; // reserved by the contract signature; the day bounds are computed in computeGaps.ts
   const dow = isoDow(hhmmOn(dateISO, '12:00'));
 
+  // Rule R (contract §2): the mask decides (legacy day_of_week when it is null/0); day_overrides[dow].active=false switches the day off.
   const todays = routines
-    .filter((r) => r.active && !r.deleted_at && r.day_of_week === dow)
+    .filter((r) => !r.deleted_at && routineAppliesOn(r, dow))
     .sort((a, b) => a.sort_order - b.sort_order);
+  const learnOn = opts.learn !== false;
 
   const computed: Computed[] = [];
   let prevEnd: Date | null = null;
-  for (const r of todays) {
+  for (const base of todays) {
+    const r = effectiveRoutine(base, dow); // routine fields shallow-merged with day_overrides[dow]
     let start: Date | null = null;
     if (r.start_mode === 'fixed') start = timeOn(dateISO, r.start_time);
     else if (r.start_mode === 'prayer_relative') {
@@ -65,7 +71,15 @@ export function resolveDay(
     if (!end) continue;
     if (end.getTime() <= start.getTime()) end = addMinutes(end, 24 * 60); // crosses midnight
 
-    computed.push({ routine: r, start, end });
+    // Rule L (contract §4): learned shift of the finish time, per (routine, weekday). Stored plans are never rewritten.
+    let plannedEnd: Date | undefined;
+    let shift = 0;
+    if (learnOn && r.learn !== false) {
+      const sh = shiftFor(r.id, dow, events.filter((e) => !e.deleted_at));
+      if (shiftApplies(true, sh, start.getTime(), end.getTime())) { plannedEnd = end; shift = sh; end = addMinutes(end, sh); }
+    }
+
+    computed.push({ routine: r, start, end, plannedEnd, shift });
     prevEnd = end;
   }
 
@@ -75,7 +89,8 @@ export function resolveDay(
     dayEvents.filter((e) => e.is_exception && e.routine_id).map((e) => e.routine_id as string),
   );
 
-  const blocks: ResolvedBlock[] = [];
+  const marginOf = new Map(routines.map((r) => [r.id, r.margin_min ?? null]));
+  const blocks: EngineBlock[] = [];
   for (const c of computed) {
     if (hiddenRoutineIds.has(c.routine.id)) continue;
     blocks.push({
@@ -87,6 +102,8 @@ export function resolveDay(
       end: c.end.toISOString(),
       placeId: c.routine.place_id,
       companionGoalId: c.routine.companion_goal_id,
+      marginMin: c.routine.margin_min ?? null,
+      ...(c.plannedEnd ? { plannedEnd: c.plannedEnd.toISOString(), learnedShiftMin: c.shift } : {}),
     });
   }
   for (const e of dayEvents) {
@@ -97,15 +114,20 @@ export function resolveDay(
     const anchored = e.anchor_prayer
       ? anchoredTimes(dateISO, prayer, e.anchor_prayer, e.anchor_offset_min, storedDurationMin(e.starts_at, e.ends_at))
       : null;
+    // Display and ledger use actual_* ?? planned (contract §4).
+    const start = e.actual_start_at ? new Date(e.actual_start_at) : (anchored?.start ?? new Date(e.starts_at));
+    const end = e.actual_end_at ? new Date(e.actual_end_at) : (anchored?.end ?? new Date(e.ends_at));
     blocks.push({
       routineId: e.routine_id,
       eventId: e.id,
       title: e.title,
       kind: e.kind,
-      start: (anchored?.start ?? new Date(e.starts_at)).toISOString(),
-      end: (anchored?.end ?? new Date(e.ends_at)).toISOString(),
+      start: start.toISOString(),
+      end: end.toISOString(),
       placeId: e.place_id,
       companionGoalId: null,
+      marginMin: e.routine_id ? (marginOf.get(e.routine_id) ?? null) : null,
+      ...(e.actual_start_at || e.actual_end_at ? { isActual: true } : {}),
     });
   }
 

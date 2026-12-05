@@ -23,22 +23,174 @@ String prayerTimeOf(PrayerDay prayer, PrayerName p) {
   }
 }
 
+/// Rule R (phase 3): does [r] run on ISO weekday [dow]? `days_mask` (bit = isoDow-1) when set, else the legacy
+/// `day_of_week`; a per-weekday override with `active: false` switches that weekday off.
+bool routineApplies(Routine r, int dow) {
+  if (!r.active || r.deletedAt != null) return false;
+  final mask = r.daysMask;
+  final onDay = (mask != null && mask != 0) ? (mask & (1 << (dow - 1))) != 0 : r.dayOfWeek == dow;
+  if (!onDay) return false;
+  final o = r.dayOverrides['$dow'];
+  return !(o is Map && o['active'] == false);
+}
+
+/// The fields that matter for a day: routine fields shallow-merged with `day_overrides[dow]` (`active` is not merged).
+class EffectiveRoutine {
+  const EffectiveRoutine({
+    required this.title,
+    required this.startMode,
+    required this.startTime,
+    required this.startPrayer,
+    required this.startOffsetMin,
+    required this.endMode,
+    required this.endTime,
+    required this.endPrayer,
+    required this.endOffsetMin,
+    required this.durationMin,
+  });
+  final String title;
+  final StartMode startMode;
+  final String? startTime;
+  final PrayerName? startPrayer;
+  final int startOffsetMin;
+  final EndMode endMode;
+  final String? endTime;
+  final PrayerName? endPrayer;
+  final int endOffsetMin;
+  final int? durationMin;
+}
+
+/// Override keys allowed by the contract (everything except `active`).
+const Set<String> kOverrideKeys = {
+  'title', 'start_mode', 'start_time', 'start_prayer', 'start_offset_min',
+  'end_mode', 'end_time', 'end_prayer', 'end_offset_min', 'duration_min', //
+};
+
+EffectiveRoutine effectiveRoutine(Routine r, int dow) {
+  final raw = r.dayOverrides['$dow'];
+  final o = raw is Map ? raw : const <dynamic, dynamic>{};
+  bool has(String k) => kOverrideKeys.contains(k) && o.containsKey(k);
+  PrayerName? prayer(String k, PrayerName? base) => has(k) ? (o[k] == null ? null : PrayerName.fromWire(o[k] as String)) : base;
+  return EffectiveRoutine(
+    title: has('title') ? o['title'] as String : r.title,
+    startMode: has('start_mode') ? StartMode.fromWire(o['start_mode'] as String) : r.startMode,
+    startTime: has('start_time') ? o['start_time'] as String? : r.startTime,
+    startPrayer: prayer('start_prayer', r.startPrayer),
+    startOffsetMin: has('start_offset_min') ? (o['start_offset_min'] as num).toInt() : r.startOffsetMin,
+    endMode: has('end_mode') ? EndMode.fromWire(o['end_mode'] as String) : r.endMode,
+    endTime: has('end_time') ? o['end_time'] as String? : r.endTime,
+    endPrayer: prayer('end_prayer', r.endPrayer),
+    endOffsetMin: has('end_offset_min') ? (o['end_offset_min'] as num).toInt() : r.endOffsetMin,
+    durationMin: has('duration_min') ? (o['duration_min'] as num?)?.toInt() : r.durationMin,
+  );
+}
+
+// ---------------------------------------------------------------- rule L: learned averages
+
+const int kLearnWindow = 8;
+const int kLearnOutlierMin = 90;
+const int kLearnMinEndAfterStartMin = 5;
+
+int _floorDiv(int a, int b) => (a - (a % b)) ~/ b; // b > 0; a % b is never negative in Dart
+
+/// Shift (minutes) of the finish time learned from [deviations] (oldest first, minutes, negative = finished early):
+/// |d| > 90 ignored, last 8 kept, a leading 0 (the plan itself) while fewer than 8, `floor((2S+n)/(2n))` in integers
+/// (round half UP — never `round()`, which differs on negative halves).
+int learnedShift(List<int> deviations) {
+  final d = [for (final x in deviations) if (x.abs() <= kLearnOutlierMin) x];
+  final vals = d.length >= kLearnWindow ? d.sublist(d.length - kLearnWindow) : [0, ...d];
+  final n = vals.length;
+  final s = vals.fold<int>(0, (a, b) => a + b);
+  return _floorDiv(2 * s + n, 2 * n);
+}
+
+/// Deviations (actual_end - planned ends_at, minutes) of the `done` occurrence events of routine [routineId] that fell
+/// on ISO weekday [dow], oldest first. Learning key = (routine, weekday).
+List<int> occurrenceDeviations(String routineId, int dow, Iterable<CalEvent> events) {
+  final obs = <(DateTime, int)>[];
+  for (final e in events) {
+    final actual = e.actualEndAt;
+    if (e.routineId != routineId || !e.isException || e.status != EventStatus.done || actual == null || e.deletedAt != null) continue;
+    final planned = e.startsAt.toLocal();
+    if (isoDow(planned) != dow) continue;
+    obs.add((e.startsAt, actual.difference(e.endsAt).inMinutes));
+  }
+  obs.sort((a, b) => a.$1.compareTo(b.$1));
+  return [for (final o in obs) o.$2];
+}
+
+/// Learned shift of [r] for weekday [dow] (0 when learning is off or there is nothing to learn).
+int learnedShiftFor(Routine r, int dow, Iterable<CalEvent> events) => r.learn ? learnedShift(occurrenceDeviations(r.id, dow, events)) : 0;
+
+// ---------------------------------------------------------------- resolveDay
+
+({DateTime start, DateTime end})? _routineWindow(EffectiveRoutine x, String dateIso, PrayerDay prayer, DateTime? previousEnd) {
+  try {
+    DateTime start;
+    switch (x.startMode) {
+      case StartMode.fixed:
+        if (x.startTime == null) return null;
+        start = hhmmOn(dateIso, x.startTime!);
+        break;
+      case StartMode.prayerRelative:
+        if (x.startPrayer == null) return null;
+        start = hhmmOn(dateIso, prayerTimeOf(prayer, x.startPrayer!)).add(Duration(minutes: x.startOffsetMin));
+        break;
+      case StartMode.afterPrevious:
+        if (previousEnd == null) return null;
+        start = previousEnd;
+        break;
+    }
+    DateTime end;
+    switch (x.endMode) {
+      case EndMode.fixed:
+        if (x.endTime == null) return null;
+        end = hhmmOn(dateIso, x.endTime!);
+        break;
+      case EndMode.prayerRelative:
+        if (x.endPrayer == null) return null;
+        end = hhmmOn(dateIso, prayerTimeOf(prayer, x.endPrayer!)).add(Duration(minutes: x.endOffsetMin));
+        break;
+      case EndMode.duration:
+        if (x.durationMin == null) return null;
+        end = start.add(Duration(minutes: x.durationMin!));
+        break;
+    }
+    if (!end.isAfter(start)) end = end.add(const Duration(days: 1));
+    return (start: start, end: end);
+  } on FormatException {
+    return null;
+  } on RangeError {
+    return null;
+  }
+}
+
+/// BASELINE plan of [r] on [date]: effective fields (rule R) without any learned shift. This is what an occurrence
+/// event stores in `starts_at`/`ends_at`. null if the routine does not run that day or its data is unreadable.
+({DateTime start, DateTime end})? baselineWindow(Routine r, DateTime date, PrayerDay prayer, {DateTime? previousEnd}) {
+  final dow = isoDow(date);
+  if (!routineApplies(r, dow)) return null;
+  return _routineWindow(effectiveRoutine(r, dow), toIsoDate(date), prayer, previousEnd);
+}
+
 /// Resolves the routines + one-off events of [date] into concrete blocks, sorted by start.
 ///
-/// Rules (see contracts/algorithms.md):
-///  * routines: active, not deleted, `dayOfWeek == isoDow(date)`, ordered by `sortOrder`.
-///  * `after_previous` chains on the end of the previous routine block (even if that block is
-///    hidden by an exception); with no previous block the routine is ignored.
-///  * end <= start => the end moves to the next day (crosses midnight).
-///  * an exception event (`isException`) linked to a routine hides that routine's block for the
-///    day; if its status is `skipped` nothing replaces it.
+///  * rule R: a routine runs when `days_mask` has the weekday (or legacy `day_of_week`) and its override is not
+///    `active:false`; its fields are merged with `day_overrides[weekday]`.
+///  * rule L: with `learn` on, the finish time moves by the learned shift (from [events] — pass ALL events, the
+///    history is needed) when the result stays at least 5 minutes after the start.
+///  * `after_previous` chains on the end of the previous routine block (even if hidden by an exception); with no
+///    previous block the routine is ignored. end <= start => the end moves to the next day.
+///  * an exception event (`isException`) linked to a routine hides that routine's block for the day; `skipped`
+///    adds nothing; otherwise the event is shown with `actual_* ?? planned` times.
 List<ResolvedBlock> resolveDay(
   DateTime date,
   List<Routine> routines,
   List<CalEvent> events,
   PrayerDay prayer,
-  UserSettings settings,
-) {
+  UserSettings settings, {
+  bool applyLearning = true,
+}) {
   final dateIso = toIsoDate(date);
   final dow = isoDow(date);
 
@@ -48,24 +200,29 @@ List<ResolvedBlock> resolveDay(
       if (e.isException && e.routineId != null) e.routineId!,
   };
 
-  final todays = routines.where((r) => r.active && r.deletedAt == null && r.dayOfWeek == dow).toList()
-    ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+  final todays = routines.where((r) => routineApplies(r, dow)).toList()..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
 
   final blocks = <ResolvedBlock>[];
   DateTime? previousEnd;
 
   for (final r in todays) {
-    final start = _resolveStart(r, dateIso, prayer, previousEnd);
-    if (start == null) continue; // validation error: ignore the block
-    final end = _resolveEnd(r, dateIso, prayer, start);
-    if (end == null) continue;
+    final x = effectiveRoutine(r, dow);
+    final w = _routineWindow(x, dateIso, prayer, previousEnd);
+    if (w == null) continue; // validation error: ignore the block
+    var end = w.end;
+    if (applyLearning && r.learn) {
+      final shift = learnedShift(occurrenceDeviations(r.id, dow, events));
+      if (shift != 0 && !end.add(Duration(minutes: shift)).isBefore(w.start.add(const Duration(minutes: kLearnMinEndAfterStartMin)))) {
+        end = end.add(Duration(minutes: shift));
+      }
+    }
     previousEnd = end;
     if (hiddenRoutineIds.contains(r.id)) continue;
     blocks.add(ResolvedBlock(
       routineId: r.id,
-      title: r.title,
+      title: x.title,
       kind: r.kind,
-      start: start,
+      start: w.start,
       end: end,
       placeId: r.placeId,
       companionGoalId: r.companionGoalId,
@@ -74,6 +231,7 @@ List<ResolvedBlock> resolveDay(
 
   for (final e in dayEvents) {
     if (e.isException && e.status == EventStatus.skipped) continue; // skipped exception: nothing added
+    if (!e.isException && e.status == EventStatus.skipped) continue; // cancelled one-off (phase 3 contract)
     var start = e.startsAt.toLocal();
     var end = e.endsAt.toLocal();
     final anchor = e.anchorPrayer;
@@ -86,6 +244,9 @@ List<ResolvedBlock> resolveDay(
         end = w.end;
       }
     }
+    // What really happened wins for display and for the ledger.
+    start = e.actualStartAt?.toLocal() ?? start;
+    end = e.actualEndAt?.toLocal() ?? end;
     blocks.add(ResolvedBlock(
       eventId: e.id,
       routineId: e.routineId,
@@ -104,51 +265,6 @@ List<ResolvedBlock> resolveDay(
     return c != 0 ? c : a.$1.compareTo(b.$1);
   });
   return [for (final x in indexed) x.$2];
-}
-
-DateTime? _resolveStart(Routine r, String dateIso, PrayerDay prayer, DateTime? previousEnd) {
-  try {
-    switch (r.startMode) {
-      case StartMode.fixed:
-        if (r.startTime == null) return null;
-        return hhmmOn(dateIso, r.startTime!);
-      case StartMode.prayerRelative:
-        if (r.startPrayer == null) return null;
-        return hhmmOn(dateIso, prayerTimeOf(prayer, r.startPrayer!)).add(Duration(minutes: r.startOffsetMin));
-      case StartMode.afterPrevious:
-        return previousEnd;
-    }
-  } on FormatException {
-    return null;
-  } on RangeError {
-    return null;
-  }
-}
-
-DateTime? _resolveEnd(Routine r, String dateIso, PrayerDay prayer, DateTime start) {
-  DateTime end;
-  try {
-    switch (r.endMode) {
-      case EndMode.fixed:
-        if (r.endTime == null) return null;
-        end = hhmmOn(dateIso, r.endTime!);
-        break;
-      case EndMode.prayerRelative:
-        if (r.endPrayer == null) return null;
-        end = hhmmOn(dateIso, prayerTimeOf(prayer, r.endPrayer!)).add(Duration(minutes: r.endOffsetMin));
-        break;
-      case EndMode.duration:
-        if (r.durationMin == null) return null;
-        end = start.add(Duration(minutes: r.durationMin!));
-        break;
-    }
-  } on FormatException {
-    return null;
-  } on RangeError {
-    return null;
-  }
-  if (!end.isAfter(start)) end = end.add(const Duration(days: 1));
-  return end;
 }
 
 /// Window of a prayer-anchored task on [date]: `start = prayer + offsetMin`, `end = start + duration`.

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { LocateFixed } from 'lucide-react';
 import { Button, Input } from '@/shared/ui';
 import { Field, Select } from '@/features/schedule/formControls';
+import { PrayerNameLabelAr, PrayerNameValues } from '@/shared/types/enums';
 import type { SettingsDraft, SettingsErrors } from './settingsDraft';
 import { PRAYER_METHODS, WEEK_START_OPTIONS, strings } from './strings';
 
@@ -79,6 +80,9 @@ export function ScheduleFields({ d, set, errors }: P) {
       <Field label={F.safetyMargin} hint={F.safetyMarginHint} error={errors.safety_margin_pct}>
         <Input type="number" inputMode="numeric" min={0} max={90} dir="ltr" value={d.safety_margin_pct} onChange={(e) => set({ safety_margin_pct: e.target.value })} />
       </Field>
+      <Field label={F.tripMargin} hint={F.tripMarginHint} error={errors.trip_margin_min}>
+        <Input type="number" inputMode="numeric" min={0} max={60} dir="ltr" value={d.trip_margin_min} onChange={(e) => set({ trip_margin_min: e.target.value })} />
+      </Field>
     </div>
   );
 }
@@ -94,15 +98,58 @@ function TimeField({ label, hint, value, error, onChange }: { label: string; hin
   );
 }
 
+/** Fixed time OR «prayer + offset» (rule S). `k` picks the bedtime or the wake fields of the draft. */
+function AnchorOrFixed({ k, d, set, errors, fixedLabel, fixedHint, anchoredHint }: P & {
+  k: 'bedtime' | 'wake'; fixedLabel: string; fixedHint?: string; anchoredHint: string;
+}) {
+  const key = (x: string) => `${k}_${x}` as keyof SettingsDraft;
+  const fixedKey = k === 'bedtime' ? 'target_bedtime' : 'target_wake_time';
+  const anchored = d[key('anchored')] as boolean;
+  const patch = (p: Record<string, unknown>) => set(p as Partial<SettingsDraft>);
+  return (
+    <div className="space-y-2">
+      <Field label={`${fixedLabel} — ${F.anchorMode}`}>
+        <Select value={anchored ? 'prayer' : 'fixed'} onChange={(e) => patch({ [key('anchored')]: e.target.value === 'prayer' })}>
+          <option value="fixed">{F.modeFixed}</option>
+          <option value="prayer">{F.modePrayer}</option>
+        </Select>
+      </Field>
+      {!anchored ? (
+        <TimeField label={fixedLabel} hint={fixedHint} value={d[fixedKey]} error={errors[fixedKey]} onChange={(v) => patch({ [fixedKey]: v })} />
+      ) : (
+        <div className="space-y-2">
+          <div className="grid grid-cols-3 gap-2">
+            <Field label={F.prayer}>
+              <Select value={d[key('prayer')] as string} onChange={(e) => patch({ [key('prayer')]: e.target.value })}>
+                {PrayerNameValues.map((p) => <option key={p} value={p}>{PrayerNameLabelAr[p]}</option>)}
+              </Select>
+            </Field>
+            <Field label={F.offsetDir}>
+              <Select value={d[key('dir')] as string} onChange={(e) => patch({ [key('dir')]: e.target.value })}>
+                <option value="after">{F.after}</option>
+                <option value="before">{F.before}</option>
+              </Select>
+            </Field>
+            <Field label={F.offsetMin} error={errors[key('offset') as 'bedtime_offset']}>
+              <Input type="number" inputMode="numeric" min={0} max={720} dir="ltr" value={d[key('offset')] as string} onChange={(e) => patch({ [key('offset')]: e.target.value })} />
+            </Field>
+          </div>
+          <p className="text-xs text-muted">{anchoredHint}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function SleepFields({ d, set, errors }: P) {
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <TimeField label={F.targetBedtime} hint={F.targetBedtimeHint} value={d.target_bedtime} error={errors.target_bedtime} onChange={(v) => set({ target_bedtime: v })} />
+        <AnchorOrFixed k="bedtime" d={d} set={set} errors={errors} fixedLabel={F.targetBedtime} fixedHint={F.targetBedtimeHint} anchoredHint={F.anchoredBedtimeHint} />
         <Field label={F.bedtimeTolerance} hint={F.toleranceHint} error={errors.bedtime_tolerance_min}>
           <Input type="number" inputMode="numeric" min={5} max={180} dir="ltr" value={d.bedtime_tolerance_min} onChange={(e) => set({ bedtime_tolerance_min: e.target.value })} />
         </Field>
-        <TimeField label={F.targetWake} value={d.target_wake_time} error={errors.target_wake_time} onChange={(v) => set({ target_wake_time: v })} />
+        <AnchorOrFixed k="wake" d={d} set={set} errors={errors} fixedLabel={F.targetWake} anchoredHint={F.anchoredWakeHint} />
         <Field label={F.wakeTolerance} hint={F.toleranceHint} error={errors.wake_tolerance_min}>
           <Input type="number" inputMode="numeric" min={5} max={180} dir="ltr" value={d.wake_tolerance_min} onChange={(e) => set({ wake_tolerance_min: e.target.value })} />
         </Field>

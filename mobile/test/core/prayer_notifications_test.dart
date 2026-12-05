@@ -171,4 +171,37 @@ void main() {
       expect(r.single.at, DateTime(2026, 11, 15, 15, 55)); // 16:25 - 30 min
     });
   });
+  group('phase 3 — bedtime reminder with a prayer-anchored target', () {
+    UserSettings st(Map<String, dynamic> j) => UserSettings.fromJson({'id': 's', 'created_at': '2026-01-01T00:00:00Z', 'updated_at': '2026-01-01T00:00:00Z', ...j});
+    final anchored = st({'bedtime_prayer': 'isha', 'bedtime_offset_min': 90});
+
+    test('isha 18:20 + 90 = 19:50 => reminder 19:20, one per night, each night with its own prayer times', () {
+      final days = {
+        '2026-11-15': _day('2026-11-15'),
+        '2026-11-16': PrayerDay.fromJson({..._day('2026-11-16').toJson(), 'isha': '18:19'}),
+      };
+      final r = planBedtimeReminders(anchored, DateTime(2026, 11, 15, 8), days: 2, prayerFor: (d) => days['${d.year}-${d.month}-${d.day}'.replaceAllMapped(RegExp(r'-(\d)(?!\d)'), (m) => '-0${m[1]}')]);
+      expect(r.length, 2);
+      expect(r[0].at, DateTime(2026, 11, 15, 19, 20));
+      expect(r[1].at, DateTime(2026, 11, 16, 19, 19)); // 18:19 + 90 - 30
+      expect(r[0].id, 'bedtime:2026-11-15');
+    });
+
+    test('a negative offset moves it before the prayer; nights without real prayer times are skipped', () {
+      final s = st({'bedtime_prayer': 'maghrib', 'bedtime_offset_min': -10});
+      final r = planBedtimeReminders(s, DateTime(2026, 11, 15, 8), days: 2, prayerFor: (d) => d.day == 15 ? _day('2026-11-15') : null);
+      expect(r.length, 1);
+      expect(r.single.at, DateTime(2026, 11, 15, 16, 15)); // 16:55 - 10 - 30
+      final fallbackOnly = planBedtimeReminders(anchored, DateTime(2026, 11, 15, 8), days: 1, prayerFor: (d) => fallbackPrayerDay('2026-11-15'));
+      expect(fallbackOnly, isEmpty);
+    });
+
+    test('anchored wins over the fixed target; fixed behaviour is unchanged', () {
+      final both = st({'bedtime_prayer': 'isha', 'bedtime_offset_min': 90, 'target_bedtime': '23:00'});
+      final r = planBedtimeReminders(both, DateTime(2026, 11, 15, 8), days: 1, prayerFor: (d) => _day('2026-11-15'));
+      expect(r.single.at, DateTime(2026, 11, 15, 19, 20));
+      final fixed = planBedtimeReminders(st({'target_bedtime': '23:00'}), DateTime(2026, 11, 15, 8), days: 1);
+      expect(fixed.single.at, DateTime(2026, 11, 15, 22, 30));
+    });
+  });
 }

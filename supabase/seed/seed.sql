@@ -1,7 +1,13 @@
 -- بيانات تجريبية لمستخدم واحد (للتطوير المحلي فقط — لا تُشغَّل على الإنتاج).
 -- الدخول:  demo@yawmi.test  /  Demo-Yawmi-2026!
--- أسبوع المستخدم (ISO: السبت=6، الأحد=7، الاثنين=1 …):
---   السبت: كورس 17–19 | الأحد: جامعة | الاثنين: جامعة + معهد | الأربعاء: كورس | الثلاثاء/الخميس/الجمعة: فراغ
+-- أسبوع المستخدم (ISO: الاثنين=1 … الأحد=7؛ days_mask: bit = isoDow-1، الاثنين=1 … الأحد=64):
+--   روتين واحد متعدد الأيام لكل نشاط (contracts/phase3_routines.md §2):
+--     الدوام الجامعي الأحد+الاثنين (mask 65) 08:35–13:30 مع تخصيص الاثنين: ينتهي 14:45
+--     معهد المحاسبة الاثنين+الأربعاء (mask 5) 17:00–19:00 مع تخصيص الأربعاء: يبدأ 17:30
+--     قراءة الصباح يومياً (mask 127) 06:00–06:30 وتُعطَّل الجمعة بتخصيص active=false
+--     كورس السبت: روتين قديم بـ day_of_week فقط (days_mask = null) لإثبات التوافق
+--   ومواصلات بمسار معروف (from_place_id/to_place_id): بيت→جامعة، جامعة→بيت (الأحد)، جامعة→معهد (الاثنين)، معهد→بيت.
+--   الثلاثاء والخميس: قراءة الصباح فقط ثم فراغ؛ الجمعة: فراغ كامل.
 -- التواريخ نسبية لليوم (الأسبوع الحالي والسابق) فتبقى البيانات حديثة دائماً.
 -- قابل لإعادة التشغيل: يحذف المستخدم التجريبي (وكل بياناته بالتتالي) ثم يعيد إنشاءه.
 -- افتراض مدوَّن: موقع المستخدم الرياض (UTC+3)، تتوافق أوقات الصلاة مع contracts/test_vectors/free_gaps.json.
@@ -19,7 +25,7 @@ declare
   d date; dow int; n int;
   p_home uuid; p_uni uuid; p_inst uuid; p_course uuid;
   g_read uuid; g_quran uuid; g_skill uuid; g_study uuid; g_course uuid;
-  r_wed uuid;
+  r_inst uuid;
   -- انزياحات (بالدقائق) عن 23:00 و05:30: خارج ±30 = ليلة فائتة (-50 مبكر زائد، 75 متأخر، 50/-40 استيقاظ خارج الهامش)
   bed_off int[] := array[-10, 5, 75, -5, 20, -50, 10];
   wake_off int[] := array[-10, 20, 50, 0, -40];
@@ -49,6 +55,7 @@ begin
      set display_name = 'مستخدم تجريبي', locale = 'ar', timezone = tz, city = 'الرياض',
          latitude = 24.7136, longitude = 46.6753, prayer_method = 3, theme = 'system',
          week_start_day = 6, bedtime_after_isha_min = 90, safety_margin_pct = 10,
+         trip_margin_min = 15,
          target_bedtime = '23:00', bedtime_tolerance_min = 30,
          target_wake_time = '05:30', wake_tolerance_min = 30
    where user_id = uid;
@@ -66,50 +73,64 @@ begin
   insert into goals (user_id, title, domain, weekly_target_min, color) values (uid, 'مراجعة مواد الجامعة', 'study', 360, '#F59E0B') returning id into g_study;
   insert into goals (user_id, title, domain, weekly_target_min, color) values (uid, 'واجبات الكورس', 'course', 120, '#EF4444') returning id into g_course;
 
-  -- ── القوالب الأسبوعية (routines) ──
-  -- الأحد (7): قهوة بعد الفجر ثم مواصلات وجامعة (يطابق متجه الاختبار)
-  insert into routines (user_id, title, kind, day_of_week, sort_order, start_mode, start_prayer, start_offset_min, end_mode, duration_min, color)
-    values (uid, 'قهوة', 'other', 7, 1, 'prayer_relative', 'fajr', 20, 'duration', 5, '#A16207');
-  insert into routines (user_id, title, kind, day_of_week, sort_order, start_mode, end_mode, duration_min, color)
-    values (uid, 'ارتداء الملابس', 'other', 7, 2, 'after_previous', 'duration', 20, '#A16207');
-  insert into routines (user_id, title, kind, day_of_week, sort_order, start_mode, end_mode, duration_min, place_id, companion_goal_id, color)
-    values (uid, 'مواصلات للجامعة', 'commute', 7, 3, 'after_previous', 'duration', 120, p_uni, g_read, '#64748B');
-  insert into routines (user_id, title, kind, day_of_week, sort_order, start_mode, end_mode, end_time, place_id, color)
-    values (uid, 'دوام الجامعة', 'university', 7, 4, 'after_previous', 'fixed', '13:30', p_uni, '#2563EB');
-  insert into routines (user_id, title, kind, day_of_week, sort_order, start_mode, end_mode, duration_min, place_id, color)
-    values (uid, 'مواصلات للبيت', 'commute', 7, 5, 'after_previous', 'duration', 120, p_home, '#64748B');
-
-  -- الاثنين (1): جامعة ثم معهد
-  insert into routines (user_id, title, kind, day_of_week, sort_order, start_mode, start_prayer, start_offset_min, end_mode, duration_min, color)
-    values (uid, 'قهوة', 'other', 1, 1, 'prayer_relative', 'fajr', 20, 'duration', 5, '#A16207');
-  insert into routines (user_id, title, kind, day_of_week, sort_order, start_mode, end_mode, duration_min, color)
-    values (uid, 'ارتداء الملابس', 'other', 1, 2, 'after_previous', 'duration', 20, '#A16207');
-  insert into routines (user_id, title, kind, day_of_week, sort_order, start_mode, end_mode, duration_min, place_id, companion_goal_id, color)
-    values (uid, 'مواصلات للجامعة', 'commute', 1, 3, 'after_previous', 'duration', 120, p_uni, g_read, '#64748B');
-  insert into routines (user_id, title, kind, day_of_week, sort_order, start_mode, end_mode, end_time, place_id, color)
-    values (uid, 'دوام الجامعة', 'university', 1, 4, 'after_previous', 'fixed', '12:30', p_uni, '#2563EB');
-  insert into routines (user_id, title, kind, day_of_week, sort_order, start_mode, end_mode, duration_min, place_id, color)
-    values (uid, 'مواصلات للمعهد', 'commute', 1, 5, 'after_previous', 'duration', 45, p_inst, '#64748B');
-  insert into routines (user_id, title, kind, day_of_week, sort_order, start_mode, end_mode, end_time, place_id, color)
-    values (uid, 'المعهد', 'university', 1, 6, 'after_previous', 'fixed', '17:30', p_inst, '#0EA5E9');
-  insert into routines (user_id, title, kind, day_of_week, sort_order, start_mode, end_mode, duration_min, place_id, color)
-    values (uid, 'مواصلات للبيت', 'commute', 1, 7, 'after_previous', 'duration', 60, p_home, '#64748B');
-
-  -- السبت (6) والأربعاء (3): كورس 17:00–19:00
+  -- ── القوالب الأسبوعية (routines): كيان واحد لكل نشاط، day_of_week = أصغر يوم ISO في الماسك ──
+  -- صباح الأحد والاثنين: قهوة بعد الفجر ثم ارتداء الملابس (mask 65 = الاثنين+الأحد)
+  insert into routines (user_id, title, kind, day_of_week, days_mask, sort_order, start_mode, start_prayer, start_offset_min, end_mode, duration_min, color)
+    values (uid, 'قهوة', 'other', 1, 65, 1, 'prayer_relative', 'fajr', 20, 'duration', 5, '#A16207');
+  insert into routines (user_id, title, kind, day_of_week, days_mask, sort_order, start_mode, end_mode, duration_min, color)
+    values (uid, 'ارتداء الملابس', 'other', 1, 65, 2, 'after_previous', 'duration', 20, '#A16207');
+  -- قراءة الصباح يومياً (mask 127) وتُعطَّل الجمعة (ISO 5) بتخصيص active=false
+  insert into routines (user_id, title, kind, day_of_week, days_mask, day_overrides, sort_order, start_mode, start_time, end_mode, end_time, companion_goal_id, color)
+    values (uid, 'قراءة الصباح', 'other', 1, 127, '{"5":{"active":false}}', 3, 'fixed', '06:00', 'fixed', '06:30', g_read, '#3B82F6');
+  -- مواصلات الأحد والاثنين من البيت إلى الجامعة (مسار معروف: المدة 120 د هي مدة المسار)
+  insert into routines (user_id, title, kind, day_of_week, days_mask, sort_order, start_mode, start_time, end_mode, duration_min, place_id, from_place_id, to_place_id, companion_goal_id, color)
+    values (uid, 'مواصلات للجامعة', 'commute', 1, 65, 4, 'fixed', '06:30', 'duration', 120, p_uni, p_home, p_uni, g_read, '#64748B');
+  -- الدوام الجامعي الأحد+الاثنين: روتين واحد، والاثنين ينتهي 14:45 بدل 13:30
+  insert into routines (user_id, title, kind, day_of_week, days_mask, day_overrides, sort_order, start_mode, start_time, end_mode, end_time, place_id, color)
+    values (uid, 'الدوام الجامعي', 'university', 1, 65, '{"1":{"end_time":"14:45"}}', 5, 'fixed', '08:35', 'fixed', '13:30', p_uni, '#2563EB');
+  -- الأحد فقط: العودة من الجامعة إلى البيت
+  insert into routines (user_id, title, kind, day_of_week, days_mask, sort_order, start_mode, end_mode, duration_min, place_id, from_place_id, to_place_id, color)
+    values (uid, 'مواصلات للبيت', 'commute', 7, 64, 6, 'after_previous', 'duration', 120, p_home, p_uni, p_home, '#64748B');
+  -- الاثنين فقط: من الجامعة إلى المعهد (هامش مخصّص 10 د بدل هامش الإعدادات)
+  insert into routines (user_id, title, kind, day_of_week, days_mask, sort_order, start_mode, end_mode, duration_min, place_id, from_place_id, to_place_id, margin_min, color)
+    values (uid, 'مواصلات إلى المعهد', 'commute', 1, 1, 7, 'after_previous', 'duration', 105, p_inst, p_uni, p_inst, 10, '#64748B');
+  -- معهد المحاسبة الاثنين+الأربعاء: الأربعاء يبدأ 17:30
+  insert into routines (user_id, title, kind, day_of_week, days_mask, day_overrides, sort_order, start_mode, start_time, end_mode, end_time, place_id, color)
+    values (uid, 'معهد المحاسبة البريطاني', 'course', 1, 5, '{"3":{"start_time":"17:30"}}', 8, 'fixed', '17:00', 'fixed', '19:00', p_inst, '#0EA5E9') returning id into r_inst;
+  -- الاثنين والأربعاء: العودة من المعهد إلى البيت
+  insert into routines (user_id, title, kind, day_of_week, days_mask, sort_order, start_mode, end_mode, duration_min, place_id, from_place_id, to_place_id, color)
+    values (uid, 'مواصلات من المعهد للبيت', 'commute', 1, 5, 9, 'after_previous', 'duration', 60, p_home, p_inst, p_home, '#64748B');
+  -- السبت: روتين قديم بلا days_mask (day_of_week فقط) لإثبات التوافق مع الصفوف القديمة
   insert into routines (user_id, title, kind, day_of_week, sort_order, start_mode, start_time, end_mode, end_time, place_id, color)
-    values (uid, 'الكورس', 'course', 6, 1, 'fixed', '17:00', 'fixed', '19:00', p_course, '#DC2626');
-  insert into routines (user_id, title, kind, day_of_week, sort_order, start_mode, start_time, end_mode, end_time, place_id, color)
-    values (uid, 'الكورس', 'course', 3, 1, 'fixed', '17:00', 'fixed', '19:00', p_course, '#DC2626') returning id into r_wed;
-  -- الثلاثاء (2) والخميس (4) والجمعة (5): بلا قوالب = فراغ كامل
+    values (uid, 'كورس المحاسبة', 'course', 6, 10, 'fixed', '17:00', 'fixed', '19:00', p_course, '#DC2626');
 
   -- ── أحداث (استثناءات وحالات خاصة) ──
+  -- استثناء ليوم واحد: ألغي المعهد يوم الأربعاء هذا الأسبوع (status = skipped يلغي كتلة الروتين في ذلك التاريخ)
   insert into events (user_id, title, kind, starts_at, ends_at, status, place_id, routine_id, notes, is_exception)
-    values (uid, 'الكورس', 'course', pg_temp.seed_ts(ws + 4, '17:00'), pg_temp.seed_ts(ws + 4, '19:00'),
-            'skipped', p_course, r_wed, 'أُلغيت جلسة هذا الأسبوع', true);
+    values (uid, 'معهد المحاسبة البريطاني', 'course', pg_temp.seed_ts(ws + 4, '17:30'), pg_temp.seed_ts(ws + 4, '19:00'),
+            'skipped', p_inst, r_inst, 'أُلغيت جلسة هذا الأسبوع', true);
   insert into events (user_id, title, kind, starts_at, ends_at, status, place_id, notes)
     values (uid, 'موعد الطبيب', 'other', pg_temp.seed_ts(ws, '09:00'), pg_temp.seed_ts(ws, '10:00'), 'planned', null, 'عيادة الأسنان');
   insert into events (user_id, title, kind, starts_at, ends_at, status, place_id, notes)
     values (uid, 'محاضرة تعويضية', 'university', pg_temp.seed_ts(pw + 3, '15:00'), pg_temp.seed_ts(pw + 3, '16:30'), 'done', p_uni, null);
+
+  -- مرات منجزة من روتين المعهد بأوقات فعلية (§4): starts_at/ends_at = الخطة الأصلية لذلك التاريخ،
+  -- و actual_* ما حدث. مفتاح التعلّم = (الروتين، يوم الأسبوع): الاثنين وحده هنا يحصل على متوسط.
+  -- انحرافات نهاية الاثنين: -10 و 0 و -5 (ويُضاف 0 للخطة نفسها لأن العدد < 8).
+  insert into events (user_id, title, kind, starts_at, ends_at, status, place_id, routine_id, is_exception, actual_start_at, actual_end_at)
+    select uid, 'معهد المحاسبة البريطاني', 'course',
+           pg_temp.seed_ts(x.day, x.plan_start), pg_temp.seed_ts(x.day, '19:00'), 'done', p_inst, r_inst, true,
+           pg_temp.seed_ts(x.day, x.plan_start), pg_temp.seed_ts(x.day, '19:00') + make_interval(mins => x.dev)
+    from (values (pw + 2, '17:00'::time, -10),    -- الاثنين الماضي: انتهى مبكراً 10 د
+                 (pw - 5, '17:00'::time, 0),      -- الاثنين قبله: في موعده
+                 (pw - 12, '17:00'::time, -5),    -- وقبله: مبكراً 5 د
+                 (pw + 4, '17:30'::time, -5)      -- الأربعاء الماضي (يتعلم بمفتاح مستقل)
+         ) as x(day, plan_start, dev);
+
+  -- رحلة مفاجئة لمرة واحدة بين مكانين (حدث commute مع from/to)، وليست روتيناً
+  insert into events (user_id, title, kind, starts_at, ends_at, status, place_id, from_place_id, to_place_id, notes)
+    values (uid, 'توصيل إلى مقر الكورس', 'commute', pg_temp.seed_ts(ws + 5, '11:00'), pg_temp.seed_ts(ws + 5, '11:45'),
+            'planned', p_course, p_home, p_course, 'رحلة طارئة لمرة واحدة');
 
   -- ── رحلات، نوم، أنشطة: للأسبوع السابق والحالي حتى اليوم ──
   n := 0;

@@ -7,6 +7,7 @@ import Modal from './Modal';
 import { Toggle } from './formControls';
 import { WEEKDAY_AR } from './format';
 import { copyPayloads, nextSortOrder } from './routineDraft';
+import { routineDays, setRoutineDays } from './engine/phase3';
 import { strings } from './strings';
 
 const S = strings.copy;
@@ -29,7 +30,14 @@ export default function CopyDayModal({ fromDay, source, order, onClose }: { from
     try {
       const rows = all.data ?? [];
       for (const day of targets) {
-        if (replace) await Promise.all(rows.filter((r) => r.day_of_week === day).map((r) => del.mutateAsync(r.id)));
+        if (replace) {
+          // Phase 3: a routine that also runs on other weekdays only loses THIS weekday; deleting it would wipe the other days too.
+          await Promise.all(rows.filter((r) => routineDays(r).includes(day)).map((r) => {
+            const rest = routineDays(r).filter((n) => n !== day);
+            const change = rest.length ? setRoutineDays(r, rest) : null;
+            return change ? upsert.mutateAsync({ id: r.id, ...change }) : del.mutateAsync(r.id);
+          }));
+        }
         const first = replace ? 1 : nextSortOrder(rows, day);
         for (const p of copyPayloads(source, day, first)) await upsert.mutateAsync(p); // sequential keeps sort_order stable
       }

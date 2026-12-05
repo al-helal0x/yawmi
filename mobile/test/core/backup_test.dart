@@ -366,6 +366,97 @@ void main() {
     });
   });
 
+  group('phase 3 columns are optional in backups', () {
+    const id1 = '00000000-0000-4000-8000-0000000000c1';
+    const id2 = '00000000-0000-4000-8000-0000000000c2';
+    const place = '00000000-0000-4000-8000-0000000000c3';
+
+    Map<String, dynamic> doc(Map<String, dynamic> tables, {int version = 2}) => {'format': 'yawmi-backup', 'version': version, 'tables': tables};
+
+    test('an old (phase 2) routine / event / settings row imports with the defaults', () {
+      final plan = planImport(
+        parseBackup(_bytes(doc({
+          'routines': [
+            {'id': id1, 'title': 'قديم', 'day_of_week': 3, 'updated_at': '2026-01-01T00:00:00Z'}
+          ],
+          'events': [
+            {'id': id2, 'title': 'e', 'starts_at': '2026-01-01T10:00:00Z', 'ends_at': '2026-01-01T11:00:00Z', 'updated_at': '2026-01-01T00:00:00Z'}
+          ],
+          'user_settings': [
+            {'id': '00000000-0000-4000-8000-0000000000c4', 'updated_at': '2026-01-01T00:00:00Z'}
+          ],
+        }, version: 2))),
+        local: const {},
+        includeSettings: true,
+      );
+      expect(plan.totalInvalid, 0);
+      expect(plan.totalNew, 3);
+      final r = plan.writes.firstWhere((w) => w.table == 'routines').entity as Routine;
+      expect(r.daysMask, isNull);
+      expect(r.dayOverrides, isEmpty);
+      expect(r.learn, true);
+      expect(r.marginMin, isNull);
+      expect(r.fromPlaceId, isNull);
+      final e = plan.writes.firstWhere((w) => w.table == 'events').entity as CalEvent;
+      expect(e.actualEndAt, isNull);
+      final s = plan.writes.firstWhere((w) => w.table == 'user_settings').entity as UserSettings;
+      expect(s.tripMarginMin, 15);
+      expect(s.bedtimePrayer, isNull);
+    });
+
+    test('new columns round-trip through export -> import', () {
+      final routine = Routine.fromJson({
+        'id': id1, 'created_at': '2026-01-01T00:00:00Z', 'updated_at': '2026-02-01T00:00:00Z',
+        'title': 'جامعة', 'kind': 'university', 'day_of_week': 1, 'days_mask': 65,
+        'day_overrides': {'1': {'end_time': '14:45'}, '7': {'active': false}},
+        'start_mode': 'fixed', 'start_time': '08:35', 'end_mode': 'fixed', 'end_time': '13:30',
+        'margin_min': 20, 'learn': false, 'from_place_id': place, 'to_place_id': place,
+      });
+      final event = CalEvent.fromJson({
+        'id': id2, 'created_at': '2026-01-01T00:00:00Z', 'updated_at': '2026-02-01T00:00:00Z', 'title': 'عودة', 'kind': 'commute',
+        'starts_at': '2026-11-02T19:30:00Z', 'ends_at': '2026-11-02T20:10:00Z', 'routine_id': id1, 'is_exception': true, 'status': 'done',
+        'actual_start_at': '2026-11-02T19:31:00Z', 'actual_end_at': '2026-11-02T20:00:00Z', 'from_place_id': place, 'to_place_id': place,
+      });
+      final settings = UserSettings.fromJson({
+        'id': '00000000-0000-4000-8000-0000000000c4', 'created_at': '2026-01-01T00:00:00Z', 'updated_at': '2026-02-01T00:00:00Z',
+        'bedtime_prayer': 'isha', 'bedtime_offset_min': 90, 'wake_prayer': 'fajr', 'wake_offset_min': -5, 'trip_margin_min': 25,
+      });
+      final place1 = Place.fromJson({'id': place, 'created_at': '2026-01-01T00:00:00Z', 'updated_at': '2026-01-01T00:00:00Z', 'name': 'محطة', 'latitude': 1.0, 'longitude': 2.0});
+      final backup = buildBackup({'places': [place1.toJson()], 'routines': [routine.toJson()], 'events': [event.toJson()], 'user_settings': [settings.toJson()]}, DateTime.now());
+      final plan = planImport(parseBackup(_bytes(backup)), local: const {}, includeSettings: true);
+      expect(plan.totalInvalid, 0);
+      expect(plan.warnings, isEmpty); // the place exists in the file: no fk_nulled
+      expect(plan.strippedColumns, isEmpty); // the new columns are known, not "stripped"
+      final r = plan.writes.firstWhere((w) => w.table == 'routines').entity as Routine;
+      expect(r.daysMask, 65);
+      expect(r.dayOverrides['1'], {'end_time': '14:45'});
+      expect(r.marginMin, 20);
+      expect(r.learn, false);
+      expect(r.fromPlaceId, place);
+      final e = plan.writes.firstWhere((w) => w.table == 'events').entity as CalEvent;
+      expect(e.actualEndAt, DateTime.utc(2026, 11, 2, 20, 0));
+      expect(e.toPlaceId, place);
+      final s = plan.writes.firstWhere((w) => w.table == 'user_settings').entity as UserSettings;
+      expect([s.bedtimePrayer?.wire, s.bedtimeOffsetMin, s.wakePrayer?.wire, s.wakeOffsetMin, s.tripMarginMin], ['isha', 90, 'fajr', -5, 25]);
+    });
+
+    test('a route place that is missing is nulled (fk_nulled) for the new place columns too', () {
+      final plan = planImport(
+        parseBackup(_bytes(doc({
+          'routines': [
+            {'id': id1, 'title': 'r', 'day_of_week': 1, 'updated_at': '2026-01-01T00:00:00Z', 'from_place_id': place, 'to_place_id': place}
+          ],
+          'events': [
+            {'id': id2, 'title': 'e', 'kind': 'commute', 'starts_at': '2026-01-01T10:00:00Z', 'ends_at': '2026-01-01T11:00:00Z', 'updated_at': '2026-01-01T00:00:00Z', 'from_place_id': place}
+          ],
+        }))),
+        local: const {},
+      );
+      expect(plan.warnings, ['fk_nulled:routines.from_place_id:1', 'fk_nulled:routines.to_place_id:1', 'fk_nulled:events.from_place_id:1']);
+      expect((plan.writes.first.entity as Routine).fromPlaceId, isNull);
+    });
+  });
+
   test('warning texts are readable', () {
     expect(describeWarning('unknown_table:x'), contains('x'));
     expect(describeWarning('fk_nulled:routines.place_id:1'), contains('routines.place_id'));

@@ -36,8 +36,12 @@ Per-date exceptions are unchanged: an event with `routine_id` and `is_exception=
 - `shift = floor((2*S+n)/(2*n))` with integer math (**round half UP**; JS `Math.round`, Dart `round()` and Python `round()` all differ on negative halves, do not use them). Owner's example: plan 20:10, first actual 20:00 gives 20:05, then actual 20:10 gives 20:07.
 - Future days of that routine/weekday use `end + shift` when `learn=true`, `shift != 0` and the result stays at least 5 min after the start. Show both: "planned 20:10, average 20:07"; offer a one-tap reset (set `learn=false` or ignore). Stored plans are never silently rewritten.
 
+## 4b. Day window and skipped events (rule W, vector `day_rules.json`)
+- **Window start** = `wake_prayer`+offset if set, else `target_wake_time` if set, else fajr (the old behaviour). **Window end** = `bedtime_prayer`+offset if set, else `target_bedtime` (hour >= 12 same day, else next day), else isha + `bedtime_after_isha_min`. Every screen and both platforms use this one window (day view, reports, stats, reminders).
+- **Any** event with `status='skipped'` (exception or not) occupies no time: it is not a block, not in the gaps and not in the ledger. The UI may still list it struck-through.
+
 ## 5. The time ledger (rule A): every minute belongs to exactly one account
-Window = [wake target .. bedtime target] of that day. Accounts = the block kinds (`university`, `course`, `commute`, `prayer`, ...) + `margin`. The balancing account is **free time**. Overlaps: the earliest start wins, margins yield to everything. Gaps of 15+ minutes are `free` (with `usable_min = floor(minutes*(100-safety_margin_pct)/100)`); gaps under 15 minutes are `crumbs`.
+Window = rule W of that day. Accounts = the block kinds (`university`, `course`, `commute`, `prayer`, ...) + `margin`. The balancing account is **free time**. Overlaps: the earliest start wins, margins yield to everything. Gaps of 15+ minutes are `free` (with `usable_min = floor(minutes*(100-safety_margin_pct)/100)`); gaps under 15 minutes are `crumbs`.
 **Invariant (tested in `monday_full_day.json`): sum(accounts) + free + crumbs = window length.** Each account has its own journal (its transaction table): a routine's occurrence events, goals' `activities`, `trips`. Stats (`/reports`, `/stats`) read the same ledger.
 
 ## 6. Sleep and wake anchors (rule S)

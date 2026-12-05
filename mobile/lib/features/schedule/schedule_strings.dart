@@ -63,6 +63,27 @@ class ScheduleStrings {
   static const startsAt = 'يبدأ';
   static const endsAt = 'ينتهي';
   static const endBeforeStart = 'النهاية يجب أن تكون بعد البداية';
+  static const scopeAll = 'كل الأيام';
+  static const scopeDay = 'هذا اليوم فقط';
+  static const scopePick = 'اليوم المعدَّل';
+  static const dayOff = 'إيقاف الروتين في هذا اليوم';
+  static const scopeHint = 'التعديل على «كل الأيام» يغيّر الأساس لكل الأيام؛ و«هذا اليوم فقط» يحفظ استثناءً لذلك اليوم داخل الروتين نفسه.';
+  static const customDays = 'بتعديلات لأيام معيّنة';
+  static const route = 'المسار';
+  static const fromPlace = 'من';
+  static const toPlace = 'إلى';
+  static const marginOverride = 'هامش هذه الرحلة (دقيقة، فارغ = من الإعدادات)';
+  static const learnToggle = 'تعلّم متوسط وقت الانتهاء';
+  static const learnHint = 'يتحرك وقت الانتهاء في الأيام القادمة حسب ما حدث فعلاً (آخر 8 مرات لكل يوم أسبوع)';
+  static const finishedNow = 'أنهيتها الآن';
+  static const finishedAt = 'أنهيتها في وقت…';
+  static const finishedSaved = 'سُجّل الوقت الفعلي';
+  static const resetLearning = 'إعادة الضبط (إيقاف التعلّم)';
+  static const learningStopped = 'أُوقف التعلّم لهذا الروتين';
+  static const ledgerTitle = 'حساب الوقت';
+  static const accountMargin = 'هوامش الرحلات';
+  static const accountFree = 'وقت فراغ';
+  static const accountCrumbs = 'فتات (أقل من 15 د)';
   static const confirmDelete = 'حذف هذا الروتين؟';
 
   static const weekDays = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد']; // ISO 1..7

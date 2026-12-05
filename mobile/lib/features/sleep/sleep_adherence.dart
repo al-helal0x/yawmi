@@ -1,9 +1,27 @@
 // OWNER: Member 5. contracts/algorithms.md §4 — must match the web `sleepAdherence` (M3) to the minute.
 // Pure Dart (no Flutter imports). All times are the device-local wall clock; arithmetic is done on wall-clock
 // values so DST shifts can never change a night's result.
+import '../../shared/enums.dart';
 import '../../shared/models/models.dart';
+import '../ideas/idea_reminder_logic.dart' show prayerClock;
 
 const int kNapThresholdMin = 180;
+
+/// 'HH:MM' of [prayer] on [dateIso] ('YYYY-MM-DD'), or null when that day's times are unknown.
+typedef PrayerTimeLookup = String? Function(String dateIso, PrayerName prayer);
+
+/// Rule S: a target exists when it is anchored to a prayer OR a fixed clock time is set.
+bool hasBedtimeTarget(UserSettings s) => s.bedtimePrayer != null || s.targetBedtime != null;
+bool hasWakeTarget(UserSettings s) => s.wakePrayer != null || s.targetWakeTime != null;
+
+/// Lookup over cached [PrayerDay] rows (what the app has fetched); null for unknown dates.
+PrayerTimeLookup prayerLookupFromDays(Iterable<PrayerDay> days) {
+  final byDate = {for (final d in days) d.date: d};
+  return (iso, p) {
+    final d = byDate[iso];
+    return d == null ? null : prayerClock(d, p);
+  };
+}
 
 class NightAdherence {
   const NightAdherence({
@@ -116,10 +134,39 @@ Adherence _summarize(List<NightAdherence> nights, {required bool hasBedtime, req
   );
 }
 
-/// §4: adherence of [logs] (non-deleted sleep logs) to the targets in [s].
-Adherence sleepAdherence(UserSettings s, List<SleepLog> logs) {
+/// Bedtime target of the night starting on [day] (UTC-midnight wall date), or null.
+/// Anchored (rule S): prayer time of [day] + offset, may pass midnight. Fixed: unchanged §4 rule.
+DateTime? _bedtimeTarget(UserSettings s, DateTime day, PrayerTimeLookup? prayer) {
+  final p = s.bedtimePrayer;
+  if (p != null) {
+    final hm = _parseHm(prayer?.call(_isoOfWall(day), p));
+    if (hm != null) return day.add(Duration(minutes: hm.h * 60 + hm.m + s.bedtimeOffsetMin));
+    // prayer times unknown for that date: fall back to the fixed target when there is one
+  }
   final bed = _parseHm(s.targetBedtime);
+  if (bed == null) return null;
+  // §4: target on the night's date when its hour is >= 12, otherwise on the NEXT calendar day.
+  final targetDay = bed.h >= 12 ? day : DateTime.utc(day.year, day.month, day.day + 1);
+  return DateTime.utc(targetDay.year, targetDay.month, targetDay.day, bed.h, bed.m);
+}
+
+/// Wake target belonging to the date of `sleep_end` ([endDay]), or null.
+DateTime? _wakeTarget(UserSettings s, DateTime endDay, PrayerTimeLookup? prayer) {
+  final p = s.wakePrayer;
+  if (p != null) {
+    final hm = _parseHm(prayer?.call(_isoOfWall(endDay), p));
+    if (hm != null) return endDay.add(Duration(minutes: hm.h * 60 + hm.m + s.wakeOffsetMin));
+  }
   final wake = _parseHm(s.targetWakeTime);
+  if (wake == null) return null;
+  return DateTime.utc(endDay.year, endDay.month, endDay.day, wake.h, wake.m);
+}
+
+/// §4 + rule S: adherence of [logs] (non-deleted sleep logs) to the targets in [s]. Each night is compared with
+/// THAT night's target: when a target is anchored to a prayer, [prayer] supplies the prayer times of the relevant day.
+Adherence sleepAdherence(UserSettings s, List<SleepLog> logs, {PrayerTimeLookup? prayer}) {
+  final hasBed = hasBedtimeTarget(s);
+  final hasWake = hasWakeTarget(s);
 
   // 1+2: drop naps, attribute each log to a night, longest log per night wins.
   final byNight = <String, ({DateTime start, DateTime end, int minutes})>{};
@@ -144,17 +191,15 @@ Adherence sleepAdherence(UserSettings s, List<SleepLog> logs) {
     final day = _parseDay(key)!;
     int? bedDev, wakeDev;
     bool? bedMet, wakeMet;
-    if (bed != null) {
-      // 3: target on the night's date when its hour is >= 12, otherwise on the NEXT calendar day.
-      final targetDay = bed.h >= 12 ? day : DateTime.utc(day.year, day.month, day.day + 1);
-      final target = DateTime.utc(targetDay.year, targetDay.month, targetDay.day, bed.h, bed.m);
-      bedDev = _devMin(r.start, target);
+    final bedTarget = hasBed ? _bedtimeTarget(s, day, prayer) : null;
+    if (bedTarget != null) {
+      bedDev = _devMin(r.start, bedTarget);
       bedMet = bedDev.abs() <= s.bedtimeToleranceMin;
     }
-    if (wake != null) {
-      // 4: wake target on the date of sleep_end.
-      final target = DateTime.utc(r.end.year, r.end.month, r.end.day, wake.h, wake.m);
-      wakeDev = _devMin(r.end, target);
+    final endDay = DateTime.utc(r.end.year, r.end.month, r.end.day);
+    final wakeTarget = hasWake ? _wakeTarget(s, endDay, prayer) : null;
+    if (wakeTarget != null) {
+      wakeDev = _devMin(r.end, wakeTarget);
       wakeMet = wakeDev.abs() <= s.wakeToleranceMin;
     }
     nights.add(NightAdherence(
@@ -168,7 +213,7 @@ Adherence sleepAdherence(UserSettings s, List<SleepLog> logs) {
       wakeMet: wakeMet,
     ));
   }
-  return _summarize(nights, hasBedtime: bed != null, hasWake: wake != null);
+  return _summarize(nights, hasBedtime: hasBed, hasWake: hasWake);
 }
 
 /// Same targets, restricted to nights whose date is in [fromIso, toIso] (inclusive). Re-computes the summary.

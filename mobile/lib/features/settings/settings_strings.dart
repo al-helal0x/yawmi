@@ -42,6 +42,12 @@ class SettingsStrings {
   static const setTime = 'حدّد';
   static const clearTime = 'إزالة';
   static const toleranceRange = 'القيمة بين 5 و180';
+  static const bedtimeAnchor = 'موعد النوم مرتبط بصلاة (اختياري)';
+  static const wakeAnchor = 'الاستيقاظ مرتبط بصلاة (اختياري)';
+  static const fixedTimeOption = 'وقت ثابت';
+  static const anchorOffset = 'الإزاحة بالدقائق (سالبة = قبل الصلاة)';
+  static const tripMargin = 'هامش الرحلات (دقيقة)';
+  static const tripMarginHint = 'مهلة قبل كل رحلة وبعدها، لا تُحسب وقتاً حراً';
   static const sleepHint = 'عند تحديد موعد نوم ثابت ينتهي يومك عنده بدل «العشاء + مدة».';
 
   static const reminders = 'التذكيرات';

@@ -14,11 +14,11 @@ const hm = (iso: string | Date) => {
 };
 const settings = (o: Partial<UserSettings> = {}): UserSettings => ({
   ...base, id: 's', display_name: null, locale: 'ar', timezone: 'UTC', city: null, latitude: 0, longitude: 0,
-  prayer_method: 3, theme: 'system', week_start_day: 6, bedtime_after_isha_min: 90, safety_margin_pct: 10, ...o,
+  prayer_method: 3, theme: 'system', week_start_day: 6, bedtime_after_isha_min: 90, safety_margin_pct: 10, bedtime_prayer: null, bedtime_offset_min: 0, wake_prayer: null, wake_offset_min: 0, trip_margin_min: 0 /* pre-Phase-3 vectors have no trip margins */, ...o,
 });
 const prayerOf = (p: Record<string, string>, date: string): PrayerDay => ({ ...base, id: 'p', date, latitude: 0, longitude: 0, method: 3, ...p } as PrayerDay);
 const event = (o: Partial<CalEvent> & { id: string; starts_at: string; ends_at: string }): CalEvent => ({
-  ...base, title: o.id, kind: 'other', status: 'planned', place_id: null, routine_id: null, notes: null, is_exception: false, ...o,
+  ...base, title: o.id, kind: 'other', status: 'planned', place_id: null, routine_id: null, notes: null, is_exception: false, actual_start_at: null, actual_end_at: null, from_place_id: null, to_place_id: null, ...o,
 });
 const DATE = '2026-11-15';
 const PRAYER = prayerOf({ fajr: '05:10', sunrise: '06:30', dhuhr: '11:40', asr: '14:30', maghrib: '16:55', isha: '18:20' }, DATE);
@@ -27,7 +27,7 @@ const at = (t: string, date = DATE) => new Date(`${date}T${t}:00`).toISOString()
 describe('free_gaps_fixed_bedtime.json shared vector', () => {
   const v = vector as any;
   const routines: Routine[] = v.routines.map((r: any) => ({
-    ...base, place_id: null, companion_goal_id: null, color: null, active: true, start_time: null, start_prayer: null, start_offset_min: 0,
+    ...base, place_id: null, companion_goal_id: null, color: null, active: true, days_mask: null, day_overrides: {}, from_place_id: null, to_place_id: null, margin_min: null, learn: true, start_time: null, start_prayer: null, start_offset_min: 0,
     end_time: null, end_prayer: null, end_offset_min: 0, duration_min: null, ...r,
   }));
   const events: CalEvent[] = v.events.map((e: any) => event({ ...e, starts_at: new Date(e.starts_at).toISOString(), ends_at: new Date(e.ends_at).toISOString() }));
@@ -79,7 +79,7 @@ describe('prayer-anchored events', () => {
     expect([hm(b.start), hm(b.end)]).toEqual(['09:00', '09:45']);
   });
   it('skipped anchored event: a skipped exception hides its routine and adds nothing', () => {
-    const r: Routine = { ...base, id: 'r', title: 'r', kind: 'other', day_of_week: 7, sort_order: 1, start_mode: 'fixed', start_time: '16:00', start_prayer: null, start_offset_min: 0, end_mode: 'fixed', end_time: '17:00', end_prayer: null, end_offset_min: 0, duration_min: null, place_id: null, companion_goal_id: null, color: null, active: true };
+    const r: Routine = { ...base, id: 'r', title: 'r', kind: 'other', day_of_week: 7, sort_order: 1, start_mode: 'fixed', start_time: '16:00', start_prayer: null, start_offset_min: 0, end_mode: 'fixed', end_time: '17:00', end_prayer: null, end_offset_min: 0, duration_min: null, place_id: null, companion_goal_id: null, color: null, active: true, days_mask: null, day_overrides: {}, from_place_id: null, to_place_id: null, margin_min: null, learn: true };
     const ex = anchored({ routine_id: 'r', is_exception: true, status: 'skipped' });
     expect(resolveDay(DATE, [r], [ex], PRAYER, settings())).toEqual([]);
   });
@@ -88,7 +88,7 @@ describe('prayer-anchored events', () => {
     expect(hm(b.start)).toBe('16:25');
   });
   it('an anchored exception replaces its routine block at the recomputed time', () => {
-    const r: Routine = { ...base, id: 'r', title: 'r', kind: 'other', day_of_week: 7, sort_order: 1, start_mode: 'fixed', start_time: '08:00', start_prayer: null, start_offset_min: 0, end_mode: 'fixed', end_time: '09:00', end_prayer: null, end_offset_min: 0, duration_min: null, place_id: null, companion_goal_id: null, color: null, active: true };
+    const r: Routine = { ...base, id: 'r', title: 'r', kind: 'other', day_of_week: 7, sort_order: 1, start_mode: 'fixed', start_time: '08:00', start_prayer: null, start_offset_min: 0, end_mode: 'fixed', end_time: '09:00', end_prayer: null, end_offset_min: 0, duration_min: null, place_id: null, companion_goal_id: null, color: null, active: true, days_mask: null, day_overrides: {}, from_place_id: null, to_place_id: null, margin_min: null, learn: true };
     const out = resolveDay(DATE, [r], [anchored({ routine_id: 'r', is_exception: true })], PRAYER, settings());
     expect(out.map((b) => [b.eventId, hm(b.start)])).toEqual([['e', '16:25']]);
   });

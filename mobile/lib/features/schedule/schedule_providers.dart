@@ -8,12 +8,14 @@ import '../../shared/time_utils.dart';
 import '../prayer/prayer_providers.dart';
 import '../settings/settings_providers.dart';
 import 'engine/compute_gaps.dart';
+import 'engine/ledger.dart';
 import 'engine/resolve_routines.dart';
 
 final routinesProvider = StreamProvider<List<Routine>>((ref) => repoOf<Routine>().watch());
 final eventsProvider = StreamProvider<List<CalEvent>>((ref) => repoOf<CalEvent>().watch());
 // Own providers (this module must not depend on the names used by other members).
 final scheduleGoalsProvider = StreamProvider<List<Goal>>((ref) => repoOf<Goal>().watch());
+final schedulePlacesProvider = StreamProvider<List<Place>>((ref) => repoOf<Place>().watch());
 final scheduleActivitiesProvider = StreamProvider<List<Activity>>((ref) => repoOf<Activity>().watch());
 
 DateTime _today() {
@@ -28,7 +30,7 @@ final selectedDateProvider = StateProvider<DateTime>((ref) => _today());
 final weekOffsetProvider = StateProvider<int>((ref) => 0);
 
 class DayPlan {
-  const DayPlan({required this.date, required this.prayer, required this.blocks, required this.gaps, required this.commutes, required this.dayStart, required this.dayEnd});
+  const DayPlan({required this.date, required this.prayer, required this.blocks, required this.gaps, required this.commutes, required this.dayStart, required this.dayEnd, required this.ledger});
   final DateTime date;
   final PrayerDay prayer;
   final List<ResolvedBlock> blocks;
@@ -36,6 +38,9 @@ class DayPlan {
   final List<ResolvedBlock> commutes;
   final DateTime dayStart;
   final DateTime dayEnd;
+
+  /// Every minute of the window in exactly one account (kinds + margin + free + crumbs). `gaps` come from it.
+  final LedgerResult ledger;
 
   int get freeUsableMin => totalUsableMinutes(gaps);
   int get commuteMin => commutes.fold(0, (s, b) => s + b.end.difference(b.start).inMinutes);
@@ -50,8 +55,17 @@ final dayPlanProvider = FutureProvider.family<DayPlan, String>((ref, iso) async 
   final date = DateTime.parse(iso);
   final blocks = resolveDay(date, routines, events, prayer, settings);
   final b = dayBounds(date, prayer, settings);
-  final gaps = computeGaps(blocks, b.start, b.end, settings.safetyMarginPct);
-  return DayPlan(date: date, prayer: prayer, blocks: blocks, gaps: gaps, commutes: investableCommutes(blocks), dayStart: b.start, dayEnd: b.end);
+  // Phase 3 rules M + A: trip margins are not free time, so free gaps come from the ledger.
+  final marginOf = {for (final r in routines) r.id: r.marginMin};
+  final ledger = computeLedger(
+    blocks,
+    b.start,
+    b.end,
+    tripMarginMin: settings.tripMarginMin,
+    safetyMarginPct: settings.safetyMarginPct,
+    marginMinOf: (blk) => blk.routineId == null ? null : marginOf[blk.routineId],
+  );
+  return DayPlan(date: date, prayer: prayer, blocks: blocks, gaps: ledger.gaps, commutes: investableCommutes(blocks), dayStart: b.start, dayEnd: b.end, ledger: ledger);
 });
 
 /// Start of the week containing [d] per the user's `week_start_day`.

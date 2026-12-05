@@ -3,6 +3,7 @@ import '../../../shared/engine_types.dart';
 import '../../../shared/enums.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/time_utils.dart';
+import 'sleep_targets.dart';
 
 /// Free gaps inside [dayStart, dayEnd].
 ///
@@ -48,13 +49,16 @@ List<Gap> computeGaps(List<ResolvedBlock> blocks, DateTime dayStart, DateTime da
   return gaps;
 }
 
-/// Day window (algorithms.md §6): from Fajr to
-///  * `target_bedtime` on [date] when its hour is >= 12, otherwise on the next day (e.g. 00:30), when set;
-///  * otherwise Isha + `bedtimeAfterIshaMin` (previous behaviour; also used if the target is unreadable).
+/// Day window = wake target .. bedtime target (phase 3 §5/§6).
+///  * start: `wake_prayer + wake_offset_min` when anchored, else the fixed `target_wake_time`, else Fajr;
+///  * end: `bedtime_prayer + bedtime_offset_min` when anchored (that day's prayer times), else `target_bedtime`
+///    (today when its hour >= 12, otherwise tomorrow), else Isha + `bedtimeAfterIshaMin`.
+/// An unreadable target falls back to the previous behaviour; the window never ends before it starts.
 ({DateTime start, DateTime end}) dayBounds(DateTime date, PrayerDay prayer, UserSettings settings) {
   final iso = toIsoDate(date);
-  final start = hhmmOn(iso, prayer.fajr);
-  final fixed = targetBedtimeOn(date, settings.targetBedtime);
+  final day = DateTime(date.year, date.month, date.day);
+  final start = wakeTargetOn(day, settings, prayer) ?? hhmmOn(iso, prayer.fajr);
+  final fixed = bedtimeTargetOn(day, settings, prayer);
   if (fixed != null && fixed.isAfter(start)) return (start: start, end: fixed);
   return (start: start, end: hhmmOn(iso, prayer.isha).add(Duration(minutes: settings.bedtimeAfterIshaMin)));
 }

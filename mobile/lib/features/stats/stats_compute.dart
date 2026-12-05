@@ -21,34 +21,159 @@ int? pctChange(num current, num previous) {
 
 // ---------------------------------------------------------------- engine inputs
 
-/// One resolved day produced by the schedule engine (`resolveDay` + `computeGaps`); read-only for this module.
+/// One resolved day produced by the schedule engine (`resolveDay` + `dayBounds`); read-only for this module.
 class DayEngine {
-  const DayEngine({required this.date, required this.blocks, required this.gaps, required this.dayStart, required this.dayEnd});
+  const DayEngine({required this.date, required this.blocks, required this.dayStart, required this.dayEnd, this.routineMargins = const {}});
   final DateTime date;
   final List<ResolvedBlock> blocks;
-  final List<Gap> gaps;
+  /// The day window: wake target .. bedtime target of that day (anchored or fixed — the engine decides).
   final DateTime dayStart;
   final DateTime dayEnd;
+  /// routine id -> `margin_min` override (routines without an override use the settings' `trip_margin_min`).
+  final Map<String, int> routineMargins;
 }
 
-/// Minutes per block kind. Blocks are clipped to the day bounds and overlaps are counted once (the earlier
-/// block wins); the free time is the sum of the engine's gaps.
-Map<BlockKind, int> timeByKind(List<DayEngine> days) {
-  final out = {for (final k in BlockKind.values) k: 0};
-  for (final d in days) {
-    final sorted = [...d.blocks]..sort((a, b) => a.start.compareTo(b.start));
-    var cursor = d.dayStart;
-    for (final b in sorted) {
-      final s = [b.start, cursor, d.dayStart].reduce((a, c) => a.isAfter(c) ? a : c);
-      final e = b.end.isAfter(d.dayEnd) ? d.dayEnd : b.end;
-      if (e.isAfter(s)) {
-        out[b.kind] = out[b.kind]! + e.difference(s).inMinutes;
-        cursor = e;
+// ---------------------------------------------------------------- the time ledger (rule A)
+
+const int kMinFreeGapMin = 15;
+
+class LedgerBlock {
+  const LedgerBlock({required this.kind, required this.start, required this.end, this.marginMin});
+  final BlockKind kind;
+  final DateTime start;
+  final DateTime end;
+  /// Per-routine margin override (commute blocks only); null = use the settings' margin.
+  final int? marginMin;
+}
+
+/// Every minute of the window belongs to exactly one account (rule A):
+/// accounts = block kinds + `margin`; the balancing account is free time (gaps >= 15 min); gaps < 15 min are crumbs.
+/// Invariant: sum(kinds) + margin + free + crumbs == windowMin.
+class DayLedger {
+  const DayLedger({required this.kinds, required this.margin, required this.free, required this.crumbs, required this.windowMin, required this.gaps});
+  final Map<BlockKind, int> kinds;
+  final int margin;
+  final int free;
+  final int crumbs;
+  final int windowMin;
+  final List<Gap> gaps;
+  int get accountsMin => kinds.values.fold(0, (s, v) => s + v) + margin;
+  bool get balanced => accountsMin + free + crumbs == windowMin;
+}
+
+/// Reference: tools/phase3_reference.py `ledger()`. Earliest start wins an overlap (ties keep input order);
+/// margins (commute blocks only, `m` minutes before the start and after the end) yield to every block and are clipped
+/// by the window; they are computed, never stored.
+DayLedger computeDayLedger({
+  required List<LedgerBlock> blocks,
+  required DateTime winStart,
+  required DateTime winEnd,
+  required int tripMargin,
+  required int safetyPct,
+}) {
+  final len = winEnd.difference(winStart).inMinutes;
+  if (len <= 0) return const DayLedger(kinds: {}, margin: 0, free: 0, crumbs: 0, windowMin: 0, gaps: []);
+  const none = -1, marginCode = -2;
+  final owner = List<int>.filled(len, none);
+  int off(DateTime t) => t.difference(winStart).inMinutes;
+
+  final order = List<int>.generate(blocks.length, (i) => i)
+    ..sort((a, b) {
+      final c = blocks[a].start.compareTo(blocks[b].start);
+      return c != 0 ? c : a.compareTo(b); // stable: List.sort is not
+    });
+  for (final i in order) {
+    final b = blocks[i];
+    final lo = off(b.start) < 0 ? 0 : off(b.start);
+    final hi = off(b.end) > len ? len : off(b.end);
+    for (var m = lo; m < hi; m++) {
+      if (owner[m] == none) owner[m] = b.kind.index;
+    }
+  }
+  for (final b in blocks) {
+    if (b.kind != BlockKind.commute) continue;
+    final mg = b.marginMin ?? tripMargin;
+    final st = off(b.start), en = off(b.end);
+    for (final (lo, hi) in [(st - mg, st), (en, en + mg)]) {
+      final from = lo < 0 ? 0 : lo;
+      final to = hi > len ? len : hi;
+      for (var m = from; m < to; m++) {
+        if (owner[m] == none) owner[m] = marginCode;
       }
     }
-    out[BlockKind.free] = out[BlockKind.free]! + d.gaps.fold<int>(0, (s, g) => s + g.minutes);
   }
-  return out;
+
+  final kinds = <BlockKind, int>{};
+  var margin = 0, crumbs = 0, free = 0;
+  final gaps = <Gap>[];
+  var i = 0;
+  while (i < len) {
+    if (owner[i] == none) {
+      var j = i;
+      while (j < len && owner[j] == none) {
+        j++;
+      }
+      final n = j - i;
+      if (n >= kMinFreeGapMin) {
+        gaps.add(Gap(
+          start: winStart.add(Duration(minutes: i)),
+          end: winStart.add(Duration(minutes: j)),
+          minutes: n,
+          usableMinutes: n * (100 - safetyPct) ~/ 100,
+        ));
+        free += n;
+      } else {
+        crumbs += n;
+      }
+      i = j;
+    } else {
+      if (owner[i] == marginCode) {
+        margin++;
+      } else {
+        final k = BlockKind.values[owner[i]];
+        kinds[k] = (kinds[k] ?? 0) + 1;
+      }
+      i++;
+    }
+  }
+  return DayLedger(kinds: kinds, margin: margin, free: free, crumbs: crumbs, windowMin: len, gaps: gaps);
+}
+
+/// The ledger of one engine day (blocks of the engine + the settings' margins).
+DayLedger dayLedger(DayEngine d, {required int tripMargin, required int safetyPct}) => computeDayLedger(
+      blocks: [for (final b in d.blocks) LedgerBlock(kind: b.kind, start: b.start, end: b.end, marginMin: b.routineId == null ? null : d.routineMargins[b.routineId])],
+      winStart: d.dayStart,
+      winEnd: d.dayEnd,
+      tripMargin: tripMargin,
+      safetyPct: safetyPct,
+    );
+
+/// Sum of the daily ledgers of a week (the invariant holds for the sum too).
+class LedgerTotals {
+  const LedgerTotals({required this.kinds, required this.margin, required this.free, required this.crumbs, required this.windowMin});
+  final Map<BlockKind, int> kinds;
+  final int margin;
+  final int free;
+  final int crumbs;
+  final int windowMin;
+  int get accountsMin => kinds.values.fold(0, (s, v) => s + v) + margin;
+  bool get balanced => accountsMin + free + crumbs == windowMin;
+  int kind(BlockKind k) => kinds[k] ?? 0;
+  static const empty = LedgerTotals(kinds: {}, margin: 0, free: 0, crumbs: 0, windowMin: 0);
+}
+
+LedgerTotals weekLedger(List<DayEngine> days, {required int tripMargin, required int safetyPct}) {
+  final kinds = <BlockKind, int>{};
+  var margin = 0, free = 0, crumbs = 0, window = 0;
+  for (final d in days) {
+    final l = dayLedger(d, tripMargin: tripMargin, safetyPct: safetyPct);
+    l.kinds.forEach((k, v) => kinds[k] = (kinds[k] ?? 0) + v);
+    margin += l.margin;
+    free += l.free;
+    crumbs += l.crumbs;
+    window += l.windowMin;
+  }
+  return LedgerTotals(kinds: kinds, margin: margin, free: free, crumbs: crumbs, windowMin: window);
 }
 
 // ---------------------------------------------------------------- activities
@@ -253,33 +378,36 @@ class StatsData {
     required this.sleepKpi,
     required this.goalsKpi,
     required this.commuteKpi,
-    required this.timeByKind,
+    required this.ledger,
     required this.daily,
     required this.goals,
     required this.sleepWindow,
     required this.hasBedtimeTarget,
     required this.targetBedtime,
+    required this.bedtimeAnchored,
     required this.bedtimeTolerance,
     required this.insights,
     required this.hasAnyData,
   });
   final DateTime weekStart;
   final Kpi investedKpi, sleepKpi, goalsKpi, commuteKpi;
-  final Map<BlockKind, int> timeByKind;
+  final LedgerTotals ledger;
   final List<DailyBar> daily;
   final List<GoalBar> goals;
   final Adherence sleepWindow;
   final bool hasBedtimeTarget;
+  /// Fixed bedtime clock for the chart axis; null when the bedtime is prayer-anchored (axis in minutes).
   final String? targetBedtime;
+  final bool bedtimeAnchored;
   final int bedtimeTolerance;
   final List<Insight> insights;
   final bool hasAnyData;
-  int get totalTimeMin => timeByKind.values.fold(0, (s, v) => s + v);
+  int get totalTimeMin => ledger.windowMin;
 }
 
 /// Everything the page shows, from plain lists (so it can be unit-tested without Flutter).
 /// [days] = the 7 engine-resolved days of the selected week; [prevDays] = the previous week's (only needed for the
-/// commute fallback below).
+/// commute fallback below). [prayer] supplies the prayer times of the nights when a sleep target is anchored (rule S).
 StatsData buildStats({
   required UserSettings settings,
   required List<Goal> goals,
@@ -289,6 +417,7 @@ StatsData buildStats({
   required List<Idea> ideas,
   required List<DayEngine> days,
   List<DayEngine> prevDays = const [],
+  PrayerTimeLookup? prayer,
   required DateTime weekStart,
   required DateTime today,
 }) {
@@ -298,9 +427,9 @@ StatsData buildStats({
   final invested = investedMinutes(activities, weekStart);
   final prevInvested = investedMinutes(activities, prevStart);
 
-  final adh = sleepAdherence(settings, sleepLogs);
-  final hasBed = settings.targetBedtime != null;
-  final hasWake = settings.targetWakeTime != null;
+  final adh = sleepAdherence(settings, sleepLogs, prayer: prayer);
+  final hasBed = hasBedtimeTarget(settings);
+  final hasWake = hasWakeTarget(settings);
   Adherence range(DateTime from, DateTime toExclusive) =>
       adherenceInRange(adh, _iso(from), _iso(addDays(toExclusive, -1)), hasBedtime: hasBed, hasWake: hasWake);
   final weekAdh = range(weekStart, weekEnd);
@@ -317,13 +446,15 @@ StatsData buildStats({
   // Commute hours: from `trips`; when the displayed week has no trips, from the schedule's commute blocks
   // (both weeks use the same source so the comparison is like-for-like).
   final tripsNow = commuteMinutes(trips, weekStart);
-  final byKind = timeByKind(days);
-  final commute = tripsNow > 0 ? tripsNow : byKind[BlockKind.commute]!;
-  final prevCommute = tripsNow > 0 ? commuteMinutes(trips, prevStart) : timeByKind(prevDays)[BlockKind.commute]!;
+  final ledger = weekLedger(days, tripMargin: settings.tripMarginMin, safetyPct: settings.safetyMarginPct);
+  final commute = tripsNow > 0 ? tripsNow : ledger.kind(BlockKind.commute);
+  final prevCommute = tripsNow > 0
+      ? commuteMinutes(trips, prevStart)
+      : weekLedger(prevDays, tripMargin: settings.tripMarginMin, safetyPct: settings.safetyMarginPct).kind(BlockKind.commute);
 
   final daily = dailyAchievement(activities, weekStart);
   final bars = goalBars(goals, activities, weekStart, today);
-  final freeMin = days.fold<int>(0, (s, d) => s + d.gaps.fold<int>(0, (a, g) => a + g.minutes));
+  final freeMin = ledger.free; // free time = the balancing account of the ledger (gaps >= 15 min, margins excluded)
   final inbox = ideas.where((i) => i.deletedAt == null && i.status == IdeaStatus.inbox).length;
 
   final insights = buildInsights(InsightInput(
@@ -345,14 +476,15 @@ StatsData buildStats({
     sleepKpi: Kpi(value: sleepNow, changePct: pointsChange(sleepNow, sleepPrev), inPoints: true),
     goalsKpi: Kpi(value: goalsNow, changePct: pointsChange(goalsNow, goalsPrev), inPoints: true),
     commuteKpi: Kpi(value: commute, changePct: pctChange(commute, prevCommute)),
-    timeByKind: byKind,
+    ledger: ledger,
     daily: daily,
     goals: bars,
     sleepWindow: window,
     hasBedtimeTarget: hasBed,
-    targetBedtime: settings.targetBedtime,
+    targetBedtime: settings.bedtimePrayer != null ? null : settings.targetBedtime,
+    bedtimeAnchored: settings.bedtimePrayer != null,
     bedtimeTolerance: settings.bedtimeToleranceMin,
     insights: insights,
-    hasAnyData: invested > 0 || window.trackedNights > 0 || bars.isNotEmpty || commute > 0 || byKind.values.any((v) => v > 0),
+    hasAnyData: invested > 0 || window.trackedNights > 0 || bars.isNotEmpty || commute > 0 || ledger.windowMin > 0,
   );
 }

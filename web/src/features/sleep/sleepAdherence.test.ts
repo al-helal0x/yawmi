@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import vector from '../../../../contracts/test_vectors/sleep_adherence.json';
+import anchorVec from '../../../../contracts/test_vectors/sleep_anchor.json';
 import { adherenceBetween, bedtimeTargetFor, nightDateOf, sleepAdherence, targetSleepMinutes } from './sleepAdherence';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -65,5 +66,26 @@ describe('sleepAdherence — extra rules', () => {
     const r = adherenceBetween(c.settings, c.logs, '2026-11-10', '2026-11-11');
     expect(r.nights.map((n) => n.night_date)).toEqual(['2026-11-10', '2026-11-11']);
     expect(r.bedtime_rate_pct).toBe(0);
+  });
+});
+
+describe('Rule S — contracts/test_vectors/sleep_anchor.json', () => {
+  const v = anchorVec as unknown as { prayer_times: Record<string, { fajr: string; isha: string }>; settings_anchored: never; settings_fixed: never; logs: { sleep_start: string; sleep_end: string }[]; expected_anchored: object[]; expected_fixed: object[] };
+  it('anchored targets follow each night\'s prayer times', () => {
+    const r = sleepAdherence(v.settings_anchored, v.logs, v.prayer_times);
+    expect(r.nights).toHaveLength(2);
+    v.expected_anchored.forEach((e, i) => expect(r.nights[i]).toMatchObject(e));
+  });
+  it('fixed targets (prayer = null) ignore prayer times', () => {
+    const r = sleepAdherence(v.settings_fixed, v.logs, v.prayer_times);
+    v.expected_fixed.forEach((e, i) => expect(r.nights[i]).toMatchObject(e));
+  });
+  it('anchored but prayer time unknown → falls back to the fixed target', () => {
+    const r = sleepAdherence(v.settings_anchored, v.logs, {});
+    v.expected_fixed.forEach((e, i) => expect(r.nights[i]).toMatchObject(e));
+  });
+  it('anchor without any fixed target and no prayer times → no target fields', () => {
+    const r = sleepAdherence({ bedtime_prayer: 'isha', bedtime_offset_min: 90, target_bedtime: null, target_wake_time: null }, v.logs, {});
+    expect(r.nights[0].bedtime_dev_min).toBeUndefined();
   });
 });
