@@ -69,6 +69,8 @@ export interface Routine extends BaseRow {
   to_place_id: string | null;
   margin_min: number | null;
   learn: boolean;
+  anchor_routine_id: string | null;
+  anchor_side: string | null;
 }
 
 export interface CalEvent extends BaseRow {

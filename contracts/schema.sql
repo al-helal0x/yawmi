@@ -124,7 +124,9 @@ create table routines (
   from_place_id uuid references places(id) on delete set null,
   to_place_id uuid references places(id) on delete set null,
   margin_min integer,
-  learn boolean not null default true
+  learn boolean not null default true,
+  anchor_routine_id uuid,
+  anchor_side text
 );
 create index routines_user_updated_idx on routines (user_id, updated_at);
 create trigger routines_set_updated before update on routines for each row execute function set_updated_at();

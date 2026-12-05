@@ -73,6 +73,8 @@ Conventions: `day_of_week` is ISO (1=Mon … 7=Sun). Times of day are `'HH:MM'` 
 | `to_place_id` | uuid? | — | `toPlaceId` |
 | `margin_min` | int? | — | `marginMin` |
 | `learn` | bool | true | `learn` |
+| `anchor_routine_id` | uuid? | — | `anchorRoutineId` |
+| `anchor_side` | text? | — | `anchorSide` |
 
 ## `events`  (TS: `CalEvent`, Dart: `CalEvent`)
 | column | type | default | Dart field |

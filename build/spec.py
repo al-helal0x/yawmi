@@ -135,6 +135,14 @@ P3 = {
 for _t, _f in P3.items():
     E[_t] = E[_t] + _f
 
+# Phase 3b: a routine can be a TRIP attached to another routine (leg before / after it). Soft link, no DB foreign key
+# (sync pushes rows in batches; the engine ignores a companion whose anchor is missing or deleted).
+P3B = {
+    "routines": [("anchor_routine_id", "uuid?", None), ("anchor_side", "text?", None)],
+}
+for _t, _f in P3B.items():
+    E[_t] = E[_t] + _f
+
 COMMON = [("id", "uuid"), ("user_id", "uuid"), ("created_at", "timestamptz"),
           ("updated_at", "timestamptz"), ("deleted_at", "timestamptz?")]
 
@@ -484,4 +492,20 @@ def gen_migration_p3():
         "  and jsonb_typeof(day_overrides) = 'object');",
         "",
     ]
+    return "\n".join(o)
+
+
+def gen_migration_p3b():
+    o = ["-- GENERATED from build/spec.py (phase 3b). DO NOT EDIT. Owner: Manager.",
+         "-- Additive only. Soft link (no foreign key): see contracts/phase3_routines.md section 3b.", ""]
+    for tb, fs in P3B.items():
+        for (n, t, d) in fs:
+            bt, nl = split_type(t)
+            o.append("alter table %s add column if not exists %s %s%s;" % (tb, n, sql_type(bt), "" if nl else " not null"))
+    o += ["",
+          "alter table routines drop constraint if exists routines_p3b_check;",
+          "alter table routines add constraint routines_p3b_check check (",
+          "  (anchor_side is null or anchor_side in ('before', 'after'))",
+          "  and ((anchor_routine_id is null) = (anchor_side is null))",
+          "  and anchor_routine_id is distinct from id);", ""]
     return "\n".join(o)

@@ -66,7 +66,8 @@ def resolve_day(d, routines, events, prayer, learn_events=None):
     skipped = {e["routine_id"] for e in events if e.get("is_exception") and e.get("routine_id")
                and e["starts_at"][:10] == d and not e.get("deleted_at")}
     blocks = []
-    for r in sorted(routines, key=lambda r: r.get("sort_order", 0)):
+    anchored = [r for r in routines if r.get("anchor_routine_id")]
+    for r in sorted([r for r in routines if not r.get("anchor_routine_id")], key=lambda r: r.get("sort_order", 0)):
         if not applies(r, dow) or r["id"] in skipped:
             continue
         x = effective(r, dow)
@@ -82,6 +83,16 @@ def resolve_day(d, routines, events, prayer, learn_events=None):
             if sh and en + sh >= st + 5:
                 en += sh
         blocks.append({"id": r["id"], "title": x["title"], "kind": x["kind"], "start": st, "end": en,
+                       "margin_min": r.get("margin_min")})
+    by_id = {b["id"]: b for b in blocks}
+    for r in sorted(anchored, key=lambda r: r.get("sort_order", 0)):   # rule T: a trip leg glued to its anchor routine
+        a = by_id.get(r["anchor_routine_id"])
+        ov = (r.get("day_overrides") or {}).get(str(dow), {})
+        if a is None or r["id"] in skipped or not r.get("active", True) or ov.get("active", True) is False:
+            continue
+        dur = ov.get("duration_min", r["duration_min"])
+        st, en = (a["start"] - dur, a["start"]) if r["anchor_side"] == "before" else (a["end"], a["end"] + dur)
+        blocks.append({"id": r["id"], "title": r["title"], "kind": r["kind"], "start": st, "end": en,
                        "margin_min": r.get("margin_min")})
     for e in events:
         if e["starts_at"][:10] != d or e.get("deleted_at") or e.get("status") == "skipped":
@@ -170,6 +181,30 @@ def day_window(d, s, prayer):
         en = prayer_min(prayer, d, "isha") + s.get("bedtime_after_isha_min", 90)
     return st, en
 
+
+def write_trips():
+    uni = R("r-uni", "الدوام الجامعي", "university", 1, "08:35", "13:30", mask=65, ov={"1": {"end_time": "14:45"}})
+    to = R("t-to", "رحلة: البيت ← الجامعة", "commute", 2, "00:00", None, mask=None, dur=120, start_mode="after_previous",
+           anchor_routine_id="r-uni", anchor_side="before", learn=False)
+    back = R("t-back", "رحلة: الجامعة ← البيت", "commute", 3, "00:00", None, mask=None, dur=120, start_mode="after_previous",
+             anchor_routine_id="r-uni", anchor_side="after", learn=False, ov={"7": {"duration_min": 150}})
+    orphan = R("t-orphan", "رحلة بلا أصل", "commute", 4, "00:00", None, mask=None, dur=30, start_mode="after_previous",
+               anchor_routine_id="gone", anchor_side="before", learn=False)
+    rts = [uni, to, back, orphan]
+    ex = lambda id, rid, d, st, en: {"id": id, "routine_id": rid, "is_exception": True, "status": "skipped", "title": "x",
+                                     "kind": "other", "starts_at": d + "T" + st, "ends_at": d + "T" + en}
+    evs = [ex("e1", "t-back", "2026-11-22", "13:30", "16:00"), ex("e2", "r-uni", "2026-11-23", "08:35", "14:45")]
+    P = {"2026-11-%02d" % d: {"fajr": "05:10"} for d in (15, 16, 17, 22, 23)}
+    cs = [{"date": d, "expected_blocks": blocks_out(resolve_day(d, rts, evs, P))} for d in sorted(P)]
+    m = {c["date"]: c["expected_blocks"] for c in cs}
+    T, U, B = "رحلة: البيت ← الجامعة", "الدوام الجامعي", "رحلة: الجامعة ← البيت"
+    assert m["2026-11-15"] == [[T, "06:35", "08:35"], [U, "08:35", "13:30"], [B, "13:30", "16:00"]]   # Sunday: return leg 150 (override)
+    assert m["2026-11-16"] == [[T, "06:35", "08:35"], [U, "08:35", "14:45"], [B, "14:45", "16:45"]]   # Monday: follows the longer day
+    assert m["2026-11-17"] == []                                                                       # Tuesday: nothing
+    assert m["2026-11-22"] == [[T, "06:35", "08:35"], [U, "08:35", "13:30"]]                          # this Sunday's return leg skipped
+    assert m["2026-11-23"] == []                                                                       # anchor cancelled: both legs vanish
+    write("routine_trips.json", {"description": "Rule T. A routine with anchor_routine_id + anchor_side ('before'|'after') is a TRIP LEG glued to its anchor routine: before = ends exactly where the anchor starts (start = anchor.start - duration), after = starts exactly where the anchor ends. It runs on exactly the days the anchor runs (its own days_mask is ignored), follows the anchor's effective times (day overrides, learned shift), honours only active/duration_min in its own day_overrides, and is hidden when the anchor is hidden, skipped or missing (orphan), or when its own skipped exception exists. Legs are not anchors themselves (one level).",
+                                 "routines": rts, "events": evs, "prayer_times": P, "cases": cs})
 
 def write_day_rules():
     D = "2026-11-16"; PW = {D: {"fajr": "05:10", "isha": "18:20"}}
@@ -301,6 +336,7 @@ def main():
                                 "prayer_times": PS, "settings_anchored": st, "settings_fixed": fixed, "logs": logs,
                                 "expected_anchored": exp, "expected_fixed": [night_check(l, fixed, PS) for l in logs]})
     write_day_rules()
+    write_trips()
     print("ok: reference asserts passed; vectors written")
 
 

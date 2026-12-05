@@ -282,6 +282,8 @@ class Routine implements Entity {
   final String? toPlaceId;
   final int? marginMin;
   final bool learn;
+  final String? anchorRoutineId;
+  final String? anchorSide;
   const Routine({required this.id, required this.userId, required this.createdAt, required this.updatedAt, this.deletedAt,
     required this.title,
     this.kind = BlockKind.other,
@@ -306,6 +308,8 @@ class Routine implements Entity {
     this.toPlaceId,
     this.marginMin,
     this.learn = true,
+    this.anchorRoutineId,
+    this.anchorSide,
   });
   /// New local row: id generated here, userId empty (server fills it from auth.uid()).
   factory Routine.create({
@@ -332,10 +336,12 @@ class Routine implements Entity {
     String? toPlaceId,
     int? marginMin,
     bool learn = true,
+    String? anchorRoutineId,
+    String? anchorSide,
   }) {
     final now = DateTime.now().toUtc();
     return Routine(id: const Uuid().v4(), userId: '', createdAt: now, updatedAt: now,
-      title: title, kind: kind, dayOfWeek: dayOfWeek, sortOrder: sortOrder, startMode: startMode, startTime: startTime, startPrayer: startPrayer, startOffsetMin: startOffsetMin, endMode: endMode, endTime: endTime, endPrayer: endPrayer, endOffsetMin: endOffsetMin, durationMin: durationMin, placeId: placeId, companionGoalId: companionGoalId, color: color, active: active, daysMask: daysMask, dayOverrides: dayOverrides, fromPlaceId: fromPlaceId, toPlaceId: toPlaceId, marginMin: marginMin, learn: learn);
+      title: title, kind: kind, dayOfWeek: dayOfWeek, sortOrder: sortOrder, startMode: startMode, startTime: startTime, startPrayer: startPrayer, startOffsetMin: startOffsetMin, endMode: endMode, endTime: endTime, endPrayer: endPrayer, endOffsetMin: endOffsetMin, durationMin: durationMin, placeId: placeId, companionGoalId: companionGoalId, color: color, active: active, daysMask: daysMask, dayOverrides: dayOverrides, fromPlaceId: fromPlaceId, toPlaceId: toPlaceId, marginMin: marginMin, learn: learn, anchorRoutineId: anchorRoutineId, anchorSide: anchorSide);
   }
   factory Routine.fromJson(Map<String, dynamic> j) => Routine(
     id: j['id'] as String, userId: (j['user_id'] as String?) ?? '',
@@ -364,6 +370,8 @@ class Routine implements Entity {
     toPlaceId: j['to_place_id'] as String?,
     marginMin: (j['margin_min'] as num?)?.toInt(),
     learn: j['learn'] == null ? true : j['learn'] as bool,
+    anchorRoutineId: j['anchor_routine_id'] as String?,
+    anchorSide: j['anchor_side'] as String?,
   );
   @override
   Map<String, dynamic> toJson() => {
@@ -393,6 +401,8 @@ class Routine implements Entity {
     'to_place_id': toPlaceId,
     'margin_min': marginMin,
     'learn': learn,
+    'anchor_routine_id': anchorRoutineId,
+    'anchor_side': anchorSide,
   };
   /// Patch with JSON keys (snake_case), e.g. item.copyWithJson({'status': 'done'}).
   Routine copyWithJson(Map<String, dynamic> patch) => Routine.fromJson({...toJson(), ...patch});

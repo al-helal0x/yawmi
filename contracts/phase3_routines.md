@@ -10,6 +10,7 @@ Owner: Manager. Generated columns: `supabase/migrations/0008_phase3_routines.sql
 | routines | `from_place_id`, `to_place_id` | for commute routines: the known route between two places |
 | routines | `margin_min int?` | overrides the trip margin for this routine (null = use settings) |
 | routines | `learn bool` (default true) | learn from actual finish times (section 4); user can lock it |
+| routines | `anchor_routine_id uuid?`, `anchor_side text?` | this routine is a **trip leg** glued to another routine (section 3b). Soft link, no DB foreign key |
 | events | `actual_start_at`, `actual_end_at` | what really happened (section 4) |
 | events | `from_place_id`, `to_place_id` | planned one-off trip between places |
 | user_settings | `bedtime_prayer`, `bedtime_offset_min`, `wake_prayer`, `wake_offset_min` | prayer-anchored sleep/wake (section 6). `*_prayer` null = fixed time |
@@ -27,6 +28,14 @@ Per-date exceptions are unchanged: an event with `routine_id` and `is_exception=
 - **Known route durations.** No new table. A commute routine with `from_place_id`/`to_place_id` and its duration IS the known duration of that route.
 - **Rule P (prefill when adding a trip from A to B).** values = [duration of the matching commute routine, while the window has room] + the durations of the last 8 recorded `trips` for that pair (oldest first, window 8). `prefill = floor((2*S+n)/(2*n))` (round half up). No routine and no trips: no prefill. The user can always overwrite it.
 - Planned one-off or sudden trips are `events` of kind `commute` (with optional `from_place_id`/`to_place_id`); recorded real trips stay in `trips`.
+
+## 3b. Trips attached to a routine (rule T, vector `routine_trips.json`)
+The routine form lets the owner add, in the same screen, **a trip to** and **a trip back from** the routine's place (from a chosen place, duration prefilled by rule P). Each leg is stored as a normal `commute` routine (own `from_place_id`/`to_place_id`, `duration_min`, optional `margin_min`) with `anchor_routine_id` = the main routine and `anchor_side` = `before` | `after`; its `start_mode` is `after_previous` and `end_mode` is `duration` (the engine ignores start fields of a leg).
+- **before** ends exactly where the anchor starts (`start = anchor.start - duration`); **after** starts exactly where the anchor ends (`start = anchor.end`, `end = start + duration`).
+- A leg runs on exactly the days its anchor runs (own `days_mask` ignored) and follows the anchor's effective times (weekday overrides, learned shift). In its own `day_overrides[w]` only `active` (no return trip that weekday) and `duration_min` (a longer trip on that weekday) are honoured.
+- A leg is hidden when the anchor is hidden, skipped or missing/deleted (orphan), or when a skipped exception event exists for the leg itself on that date ("today I continue to Damascus").
+- One level only: an anchor cannot itself be a leg, at most one `before` and one `after` leg per anchor. Complex multi-leg days (walk, wait for the bus, bus) stay explicit fixed-time commute routines as in the Monday vector.
+- UI: the legs are edited inside the main routine's form and listed nested under it, never as separate entities in the routines list. Deleting the main routine soft-deletes its legs; saving writes the main routine and its legs together. Margins (rule M) apply to legs like any commute block.
 
 ## 4. Actual times and learned averages (rule L)
 - **Occurrence event.** When the user marks a routine occurrence done ("finished now" or edits the real times), create an event: `routine_id`, `is_exception=true`, `status='done'`, `title`/`kind` copied, **`starts_at`/`ends_at` = the BASELINE plan of that date (effective fields of section 2, without any learned shift)**, `actual_start_at`/`actual_end_at` = what happened. Display and ledger of that day use `actual_* ?? planned`.
@@ -49,3 +58,9 @@ Each of bedtime and wake is either fixed (`target_bedtime`/`target_wake_time`, u
 
 ## 7. Unchanged / out of scope
 `after_previous` start mode, safety margin %, free-gap threshold, the sync rules and RLS are unchanged. Backups: new columns are optional with the defaults above (an old file imports as before). Out of scope for this phase: automatic travel before/after a class, learning of start times.
+
+## 8. Quick tasks (no new table)
+A task is an `ideas` row with `kind='task'`. `status`: `active` = open, `done` = ticked (`inbox`/`archived` as for ideas). **Urgent = `priority = 3`** (scale 0..3 as today). Optional due date = `remind_date` (+ `remind_prayer`/`remind_offset_min`/`remind_at` as already defined for ideas). Quick add = title only (`kind='task'`, `status='active'`, `source` as usual). The Ideas list **hides** `kind='task'` by default; tasks live in their own screen `/tasks` (web route exported by `features/ideas/routes.tsx`, mobile route `/tasks`) and in a compact "today's tasks" panel on the day view (open tasks, urgent first, then due today/overdue). Ticking sets `status='done'` and un-ticking sets it back to `active`.
+
+## 9. Daily achievement on a goal
+`activities` already stores it (`goal_id`, `started_at`, `duration_min`, `status='done'`). The goal card/row must offer a **quick log**: one tap on preset minutes (5/10/15/20/30), a custom minutes field, defaulting to `started_at = now`, `status='done'`, domain = the goal's domain; the weekly progress and today's total update at once. The full activity form stays for backdating and notes.

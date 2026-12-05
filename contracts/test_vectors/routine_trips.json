@@ -1,0 +1,187 @@
+{
+  "description": "Rule T. A routine with anchor_routine_id + anchor_side ('before'|'after') is a TRIP LEG glued to its anchor routine: before = ends exactly where the anchor starts (start = anchor.start - duration), after = starts exactly where the anchor ends. It runs on exactly the days the anchor runs (its own days_mask is ignored), follows the anchor's effective times (day overrides, learned shift), honours only active/duration_min in its own day_overrides, and is hidden when the anchor is hidden, skipped or missing (orphan), or when its own skipped exception exists. Legs are not anchors themselves (one level).",
+  "routines": [
+    {
+      "id": "r-uni",
+      "title": "الدوام الجامعي",
+      "kind": "university",
+      "sort_order": 1,
+      "day_of_week": 1,
+      "days_mask": 65,
+      "day_overrides": {
+        "1": {
+          "end_time": "14:45"
+        }
+      },
+      "start_mode": "fixed",
+      "start_time": "08:35",
+      "end_mode": "fixed",
+      "end_time": "13:30",
+      "duration_min": null,
+      "active": true,
+      "learn": true
+    },
+    {
+      "id": "t-to",
+      "title": "رحلة: البيت ← الجامعة",
+      "kind": "commute",
+      "sort_order": 2,
+      "day_of_week": 1,
+      "days_mask": null,
+      "day_overrides": {},
+      "start_mode": "after_previous",
+      "start_time": "00:00",
+      "end_mode": "duration",
+      "end_time": null,
+      "duration_min": 120,
+      "active": true,
+      "learn": false,
+      "anchor_routine_id": "r-uni",
+      "anchor_side": "before"
+    },
+    {
+      "id": "t-back",
+      "title": "رحلة: الجامعة ← البيت",
+      "kind": "commute",
+      "sort_order": 3,
+      "day_of_week": 1,
+      "days_mask": null,
+      "day_overrides": {
+        "7": {
+          "duration_min": 150
+        }
+      },
+      "start_mode": "after_previous",
+      "start_time": "00:00",
+      "end_mode": "duration",
+      "end_time": null,
+      "duration_min": 120,
+      "active": true,
+      "learn": false,
+      "anchor_routine_id": "r-uni",
+      "anchor_side": "after"
+    },
+    {
+      "id": "t-orphan",
+      "title": "رحلة بلا أصل",
+      "kind": "commute",
+      "sort_order": 4,
+      "day_of_week": 1,
+      "days_mask": null,
+      "day_overrides": {},
+      "start_mode": "after_previous",
+      "start_time": "00:00",
+      "end_mode": "duration",
+      "end_time": null,
+      "duration_min": 30,
+      "active": true,
+      "learn": false,
+      "anchor_routine_id": "gone",
+      "anchor_side": "before"
+    }
+  ],
+  "events": [
+    {
+      "id": "e1",
+      "routine_id": "t-back",
+      "is_exception": true,
+      "status": "skipped",
+      "title": "x",
+      "kind": "other",
+      "starts_at": "2026-11-22T13:30",
+      "ends_at": "2026-11-22T16:00"
+    },
+    {
+      "id": "e2",
+      "routine_id": "r-uni",
+      "is_exception": true,
+      "status": "skipped",
+      "title": "x",
+      "kind": "other",
+      "starts_at": "2026-11-23T08:35",
+      "ends_at": "2026-11-23T14:45"
+    }
+  ],
+  "prayer_times": {
+    "2026-11-15": {
+      "fajr": "05:10"
+    },
+    "2026-11-16": {
+      "fajr": "05:10"
+    },
+    "2026-11-17": {
+      "fajr": "05:10"
+    },
+    "2026-11-22": {
+      "fajr": "05:10"
+    },
+    "2026-11-23": {
+      "fajr": "05:10"
+    }
+  },
+  "cases": [
+    {
+      "date": "2026-11-15",
+      "expected_blocks": [
+        [
+          "رحلة: البيت ← الجامعة",
+          "06:35",
+          "08:35"
+        ],
+        [
+          "الدوام الجامعي",
+          "08:35",
+          "13:30"
+        ],
+        [
+          "رحلة: الجامعة ← البيت",
+          "13:30",
+          "16:00"
+        ]
+      ]
+    },
+    {
+      "date": "2026-11-16",
+      "expected_blocks": [
+        [
+          "رحلة: البيت ← الجامعة",
+          "06:35",
+          "08:35"
+        ],
+        [
+          "الدوام الجامعي",
+          "08:35",
+          "14:45"
+        ],
+        [
+          "رحلة: الجامعة ← البيت",
+          "14:45",
+          "16:45"
+        ]
+      ]
+    },
+    {
+      "date": "2026-11-17",
+      "expected_blocks": []
+    },
+    {
+      "date": "2026-11-22",
+      "expected_blocks": [
+        [
+          "رحلة: البيت ← الجامعة",
+          "06:35",
+          "08:35"
+        ],
+        [
+          "الدوام الجامعي",
+          "08:35",
+          "13:30"
+        ]
+      ]
+    },
+    {
+      "date": "2026-11-23",
+      "expected_blocks": []
+    }
+  ]
+}
