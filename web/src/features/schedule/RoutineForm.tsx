@@ -1,9 +1,9 @@
 // OWNER: Member 2 — create / edit a routine template (all `routines` fields).
 // Phase 3 (half B1): ONE routine over many weekdays, "all days" vs "this weekday only" (writes day_overrides[w]),
 // trip route + margin, and the learning switch. No scheduling maths here: everything comes from the engine (`engine/phase3`).
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { Button, Input } from '@/shared/ui';
-import { useRows, useUpsertRow } from '@/shared/lib/useTable';
+import { useRows, useSoftDelete, useUpsertRow } from '@/shared/lib/useTable';
 import type { Routine } from '@/shared/types/entities';
 import { BlockKindLabelAr, BlockKindValues, PrayerNameLabelAr, PrayerNameValues } from '@/shared/types/enums';
 import { BLOCK_KIND_COLORS } from '@/shared/types/enums';
@@ -16,11 +16,16 @@ import {
   validateDraft, type RoutineDraft,
 } from './routineDraft';
 import { ALL_DAYS_MASK, clearDayOverride, hasDayOverride, maskToDays, routineDays } from './engine/phase3';
+import {
+  LEG_SIDES, legDayOverrides, legIdsOf, legPayload, legsDayDraft, legsOf, prefillTripMinutes, routineRow, tripsDraftFromRows, validateLegsDay, validateTrips, withoutLegs,
+  type LegDraft, type LegSide, type LegsDayDraft, type TripsDraft,
+} from './routineTrips';
 import { strings } from './strings';
 import { p3 } from './strings.routinesP3';
 
 const S = strings.routineForm;
 const T = p3.form;
+const TR = p3.trips;
 const PALETTE = ['#2563eb', '#7c3aed', '#0f766e', '#16a34a', '#f59e0b', '#ea580c', '#dc2626', '#db2777', '#64748b'];
 
 export interface RoutineFormProps {
@@ -69,10 +74,21 @@ export default function RoutineForm({ routine, defaultDay, onClose, mode = 'all'
   const [dDay, setDDay] = useState<RoutineDraft>(() => (routine && canDayOnly ? draftForWeekday(routine, dow) : emptyDraft(dow)));
   const [errors, setErrors] = useState<ReturnType<typeof validateDraft>>({});
   const [failed, setFailed] = useState(false);
+  const [tripsFailed, setTripsFailed] = useState(false);
   const routines = useRows('routines');
   const places = useRows('places');
   const goals = useRows('goals');
+  const tripsQ = useRows('trips'); // rule P reads the recorded trips through the data layer only (no import from another feature)
   const upsert = useUpsertRow('routines');
+  const softDelete = useSoftDelete('routines');
+  // Rule T: the routine and its two legs are saved together. Ids are fixed up front, so a retry after a partial failure upserts the same rows.
+  const [mainId] = useState(() => routine?.id ?? crypto.randomUUID());
+  const [newLegIds] = useState<Record<LegSide, string>>(() => ({ before: crypto.randomUUID(), after: crypto.randomUUID() }));
+  const sortUsed = useRef<number | null>(null);
+  const [trips, setTrips] = useState<TripsDraft>(() => tripsDraftFromRows(routines.data ?? [], routine?.id));
+  const [tripErrors, setTripErrors] = useState<ReturnType<typeof validateTrips>>({});
+  const [dayErrors, setDayErrors] = useState<ReturnType<typeof validateLegsDay>>({});
+  const [legsDay, setLegsDay] = useState<LegsDayDraft>(() => (routine ? legsDayDraft(routines.data ?? [], routine.id, dow) : { before: { noTripToday: false, duration: '' }, after: { noTripToday: false, duration: '' } }));
 
   const dayOnly = scope === 'dayOnly';
   const d = dayOnly ? dDay : dAll;
@@ -80,7 +96,28 @@ export default function RoutineForm({ routine, defaultDay, onClose, mode = 'all'
 
   const weekOrder = useMemo(() => Array.from({ length: 7 }, (_, i) => ((settings.week_start_day - 1 + i) % 7) + 1), [settings.week_start_day]);
   const placeList = places.data ?? [];
-  const all = routines.data ?? [];
+  const everyRow = routines.data ?? [];
+  const all = useMemo(() => withoutLegs(everyRow), [everyRow]); // legs are not routines of the list: they never count for ordering or `after_previous`
+  const existingLegs = useMemo(() => legsOf(everyRow, mainId), [everyRow, mainId]);
+  const placeNameOf = (id: string) => placeList.find((p) => p.id === id)?.name;
+  const tripsAllowed = d.kind !== 'commute';
+  // Rule P: while the owner has not typed a duration, the shown value is the prefill of that pair (routine place ↔ chosen place).
+  const prefill = useMemo(() => {
+    const ignore = [mainId];
+    const mine = dAll.place_id;
+    return {
+      before: prefillTripMinutes(trips.before.place_id || null, mine || null, everyRow, tripsQ.data ?? [], ignore),
+      after: prefillTripMinutes(mine || null, trips.after.place_id || null, everyRow, tripsQ.data ?? [], ignore),
+    } as Record<LegSide, number | null>;
+  }, [trips.before.place_id, trips.after.place_id, dAll.place_id, everyRow, tripsQ.data, mainId]);
+  const shownDuration = (s: LegSide) => (trips[s].durationTouched ? trips[s].duration : prefill[s] != null ? String(prefill[s]) : '');
+  const setLeg = (s: LegSide, p: Partial<LegDraft>) => setTrips((t) => ({ ...t, [s]: { ...t[s], ...p } }));
+  const toggleLeg = (s: LegSide, on: boolean) => setTrips((t) => {
+    const other: LegSide = s === 'before' ? 'after' : 'before';
+    // Convenience: the return trip usually goes back to where the outbound trip started (and vice versa).
+    const place = t[s].place_id || (on ? t[other].place_id : '');
+    return { ...t, [s]: { ...t[s], enabled: on, place_id: place } };
+  });
   const noPrevDays = useMemo(() => (d.start_mode === 'after_previous' && !dayOnly ? daysWithoutPrevious(all, d, routine) : []), [all, d, routine, dayOnly]);
   const dropped = useMemo(() => (dayOnly ? [] : droppedOverrideDays(routine, d.days)), [dayOnly, routine, d.days]);
   const names = (days: number[]) => days.map((n) => WEEKDAY_AR[n]).join('، ');
@@ -93,19 +130,57 @@ export default function RoutineForm({ routine, defaultDay, onClose, mode = 'all'
     const errs = validateDraft(d, { scope });
     setErrors(errs);
     setFailed(false);
-    if (Object.keys(errs).length) return;
+    setTripsFailed(false);
+    // The legs are validated with the durations the owner SEES (typed value, or the rule-P prefill).
+    const effTrips: TripsDraft = {
+      before: { ...trips.before, duration: shownDuration('before'), enabled: trips.before.enabled && tripsAllowed },
+      after: { ...trips.after, duration: shownDuration('after'), enabled: trips.after.enabled && tripsAllowed },
+    };
+    const tErrs = dayOnly ? {} : validateTrips(effTrips, d.place_id);
+    const dErrs = dayOnly ? validateLegsDay(legsDay) : {};
+    setTripErrors(tErrs);
+    setDayErrors(dErrs);
+    if (Object.keys(errs).length || Object.keys(tErrs).length || Object.keys(dErrs).length) return;
+    let mainSaved = false;
     try {
       if (dayOnly && routine) {
         await upsert.mutateAsync({ id: routine.id, day_overrides: draftToDayOverrides(d, routine, dow) });
+        mainSaved = true;
+        // «لا رحلة عودة اليوم» / «مدة مختلفة اليوم»: written on the legs themselves (only `active` + `duration_min` are honoured there).
+        for (const s of LEG_SIDES) {
+          const leg = existingLegs[s];
+          if (!leg) continue;
+          const next = legDayOverrides(leg, dow, legsDay[s]);
+          if (JSON.stringify(next) !== JSON.stringify(leg.day_overrides ?? {})) await upsert.mutateAsync(routineRow(leg, { day_overrides: next }));
+        }
       } else {
         const lowest = Math.min(...d.days);
         const keepsSort = routine && routineDays(routine).includes(lowest) && Math.min(...routineDays(routine)) === lowest;
-        const sort = keepsSort ? routine.sort_order : nextSortOrder(all, lowest);
-        await upsert.mutateAsync({ ...(routine ? { id: routine.id } : {}), ...draftToPayload(d, sort, routine) });
+        sortUsed.current ??= keepsSort ? routine.sort_order : nextSortOrder(all.filter((r) => r.id !== mainId), lowest);
+        const payload = draftToPayload(d, sortUsed.current, routine);
+        await upsert.mutateAsync({ id: mainId, ...payload });
+        mainSaved = true;
+        const kept = new Set<string>();
+        for (const s of LEG_SIDES) {
+          const l = effTrips[s];
+          const cur = existingLegs[s];
+          if (!l.enabled) continue;
+          const id = cur?.id ?? newLegIds[s];
+          kept.add(id);
+          await upsert.mutateAsync({
+            id,
+            ...legPayload(s, l, {
+              anchorId: mainId, anchorTitle: payload.title, anchorPlaceId: d.place_id, anchorDay: payload.day_of_week, anchorSortOrder: sortUsed.current,
+              placeName: placeNameOf, current: cur,
+            }),
+          });
+        }
+        // switched off (or the routine became a commute, or duplicated rows): the leg is soft-deleted, never left orphaned
+        for (const id of legIdsOf(everyRow, mainId)) if (!kept.has(id)) await softDelete.mutateAsync(id);
       }
       onSaved?.();
       onClose();
-    } catch { setFailed(true); }
+    } catch { if (mainSaved && !dayOnly) setTripsFailed(true); else setFailed(true); }
   };
 
   const resetDay = async () => {
@@ -273,15 +348,92 @@ export default function RoutineForm({ routine, defaultDay, onClose, mode = 'all'
           </>
         )}
 
+        {!dayOnly && tripsAllowed && (
+          <fieldset className="space-y-3 rounded-xl border border-slate-100 p-3" data-testid="trips-section">
+            <legend className="px-1 text-sm font-medium">{TR.section}</legend>
+            <p className="text-xs text-muted">{TR.hint}</p>
+            {!d.place_id ? (
+              <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{TR.needPlace}</p>
+            ) : (
+              <p className="text-xs text-muted">{TR.routinePlace(placeNameOf(d.place_id) ?? TR.routinePlaceFallback)}</p>
+            )}
+            {LEG_SIDES.map((s) => {
+              const l = trips[s];
+              const before = s === 'before';
+              const shown = shownDuration(s);
+              const perr = tripErrors[`${s}_place`], derr = tripErrors[`${s}_duration`], merr = tripErrors[`${s}_margin`];
+              return (
+                <div key={s} className="space-y-2 rounded-lg bg-canvas p-2.5" data-testid={`trip-${s}`}>
+                  <Toggle checked={l.enabled} onChange={(v) => toggleLeg(s, v)} label={before ? TR.to : TR.back} />
+                  {l.enabled && (
+                    <div className="space-y-2">
+                      <Field label={before ? TR.fromPlace : TR.toPlace} error={perr ? TR.errors[perr as keyof typeof TR.errors] : undefined}>
+                        <Select value={l.place_id} onChange={(e) => setLeg(s, { place_id: e.target.value })}>
+                          <option value="">{TR.pickPlace}</option>
+                          {placeList.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                        </Select>
+                      </Field>
+                      <div className="grid grid-cols-2 gap-2">
+                        <Field label={TR.duration} error={derr ? TR.errors[derr as keyof typeof TR.errors] : undefined}>
+                          <Input type="number" inputMode="numeric" min={1} max={1440} dir="ltr" value={shown}
+                            onChange={(e) => setLeg(s, { duration: e.target.value, durationTouched: true })} />
+                        </Field>
+                        <Field label={TR.margin} error={merr ? TR.errors[merr as keyof typeof TR.errors] : undefined}>
+                          <Input type="number" inputMode="numeric" min={0} max={60} dir="ltr" placeholder={TR.marginPlaceholder(showDefaultMargin)}
+                            value={l.margin} onChange={(e) => setLeg(s, { margin: e.target.value })} />
+                        </Field>
+                      </div>
+                      {!l.durationTouched && (prefill[s] != null
+                        ? <p className="text-xs text-muted" data-testid={`trip-${s}-prefill`}>{TR.prefilled(prefill[s] as number)}</p>
+                        : l.place_id && d.place_id ? <p className="text-xs text-muted">{TR.noHistory}</p> : null)}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </fieldset>
+        )}
+        {!dayOnly && !tripsAllowed && (existingLegs.before || existingLegs.after) && (
+          <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{TR.commuteNote}</p>
+        )}
+        {dayOnly && routine && (existingLegs.before || existingLegs.after) && (
+          <fieldset className="space-y-3 rounded-xl border border-slate-100 p-3" data-testid="trips-day-section">
+            <legend className="px-1 text-sm font-medium">{TR.day.section}</legend>
+            {LEG_SIDES.map((s) => {
+              const leg = existingLegs[s];
+              if (!leg) return null;
+              const derr = dayErrors[`${s}_duration`];
+              return (
+                <div key={s} className="space-y-2 rounded-lg bg-canvas p-2.5" data-testid={`trip-day-${s}`}>
+                  <div className="text-sm font-medium">{s === 'before' ? TR.to : TR.back}: <span className="text-muted">{leg.title}</span></div>
+                  {s === 'after' && (
+                    <div className="space-y-1">
+                      <Toggle checked={legsDay.after.noTripToday} onChange={(v) => setLegsDay((x) => ({ ...x, after: { ...x.after, noTripToday: v } }))} label={TR.day.noReturn} />
+                      <p className="ps-6 text-xs text-muted">{TR.day.noReturnHint}</p>
+                    </div>
+                  )}
+                  {!(s === 'after' && legsDay.after.noTripToday) && (
+                    <Field label={TR.day.otherDuration} error={derr ? TR.errors[derr as keyof typeof TR.errors] : undefined}>
+                      <Input type="number" inputMode="numeric" min={1} max={1440} dir="ltr" placeholder={TR.day.otherDurationPlaceholder(leg.duration_min)}
+                        value={legsDay[s].duration} onChange={(e) => setLegsDay((x) => ({ ...x, [s]: { ...x[s], duration: e.target.value } }))} />
+                    </Field>
+                  )}
+                </div>
+              );
+            })}
+          </fieldset>
+        )}
+
         <Toggle checked={d.active} onChange={(v) => set({ active: v })} label={dayOnly ? T.dayOnlyActive : S.active} />
 
         {failed && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{S.saveFailed}</p>}
+        {tripsFailed && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{TR.saveTripsFailed}</p>}
         <div className="flex items-center justify-end gap-2 pt-1">
           {dayOnly && routine && hasDayOverride(routine, dow) && (
             <Button type="button" variant="ghost" className="me-auto" onClick={resetDay} disabled={upsert.isPending}>{T.dayOnlyReset}</Button>
           )}
           <Button type="button" variant="ghost" onClick={onClose}>{S.cancel}</Button>
-          <Button type="submit" disabled={upsert.isPending}>{upsert.isPending ? S.saving : S.save}</Button>
+          <Button type="submit" disabled={upsert.isPending || softDelete.isPending}>{upsert.isPending || softDelete.isPending ? S.saving : S.save}</Button>
         </div>
       </form>
     </Modal>

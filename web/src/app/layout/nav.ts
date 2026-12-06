@@ -1,5 +1,5 @@
 // OWNER: Member 2 — navigation items, in the order of contracts/routes.md ("التنقل — الويب").
-import { CalendarDays, CalendarRange, Lightbulb, Target, BookOpenText, ChartColumn, MapPin, BedDouble, Settings, type LucideIcon } from 'lucide-react';
+import { CalendarDays, CalendarRange, Lightbulb, ListChecks, Target, BookOpenText, ChartColumn, MapPin, BedDouble, Settings, type LucideIcon } from 'lucide-react';
 
 export interface NavItem { to: string; label: string; icon: LucideIcon }
 
@@ -8,6 +8,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/week', label: 'الأسبوع', icon: CalendarRange },
   { to: '/ideas', label: 'الأفكار', icon: Lightbulb },
   { to: '/goals', label: 'الأهداف', icon: Target },
+  { to: '/tasks', label: 'المهام', icon: ListChecks }, // built by Member 3 (features/ideas/routes.tsx)
   { to: '/journal', label: 'اليوميات', icon: BookOpenText },
   { to: '/reports', label: 'التقارير', icon: ChartColumn },
   { to: '/places', label: 'الأماكن', icon: MapPin },

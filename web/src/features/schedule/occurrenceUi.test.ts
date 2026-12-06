@@ -11,7 +11,7 @@ const hm = (iso: string | null) => { if (!iso) return null; const d = new Date(i
 const uni = (o: Partial<Routine> = {}): Routine => ({
   ...base, id: 'uni', title: 'الجامعة', kind: 'university', day_of_week: 1, sort_order: 1, start_mode: 'fixed', start_time: '08:35', start_prayer: null, start_offset_min: 0,
   end_mode: 'fixed', end_time: '13:30', end_prayer: null, end_offset_min: 0, duration_min: null, place_id: 'p1', companion_goal_id: null, color: null, active: true,
-  days_mask: 65, day_overrides: {}, from_place_id: null, to_place_id: null, margin_min: null, learn: true, ...o,
+  days_mask: 65, day_overrides: {}, from_place_id: null, to_place_id: null, margin_min: null, learn: true, anchor_routine_id: null, anchor_side: null, ...o,
 });
 const ev = (o: Partial<CalEvent>): CalEvent => ({
   ...base, id: 'e1', title: 'الجامعة', kind: 'university', starts_at: '', ends_at: '', status: 'planned', place_id: null, routine_id: 'uni', notes: null, is_exception: true,

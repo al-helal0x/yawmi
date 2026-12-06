@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../shared/enums.dart';
 import '../../shared/models/models.dart';
 import '../places/geofence_service.dart' show locationAccessMessage, LocationAccess;
+import 'trip_consent.dart';
 import 'trip_form.dart';
 import 'trip_tracker.dart';
 import 'trips_providers.dart';
@@ -25,6 +26,29 @@ class _TripsPageState extends ConsumerState<TripsPage> {
     isTripTrackingEnabled().then((v) {
       if (mounted) setState(() => _tracking = v);
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAskConsent());
+  }
+
+  /// First open only: explain location + battery and ask. Nothing is switched on without a tap on «تفعيل».
+  Future<void> _maybeAskConsent() async {
+    final enabled = await isTripTrackingEnabled();
+    final prompted = await hasPromptedTracking();
+    if (!mounted || !shouldPromptTracking(enabled: enabled, prompted: prompted)) return;
+    await markTrackingPrompted(); // asked once, whatever the answer
+    if (!mounted) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (c) => AlertDialog(
+        title: const Text(TripsStrings.consentTitle),
+        content: const SingleChildScrollView(child: Text(TripsStrings.consentBody)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text(TripsStrings.consentLater)),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text(TripsStrings.consentEnable)),
+        ],
+      ),
+    );
+    if (ok == true && mounted) await _toggle(true);
   }
 
   Future<void> _toggle(bool v) async {

@@ -6,8 +6,7 @@ import 'goal_form.dart';
 import 'goal_progress.dart';
 import 'goals_providers.dart';
 import 'goals_strings.dart';
-
-const _quickMinutes = [15, 30, 60];
+import 'quick_log.dart';
 
 class GoalsPage extends ConsumerWidget {
   const GoalsPage({super.key});
@@ -93,29 +92,93 @@ class _GoalCard extends StatelessWidget {
               ),
             ] else
               Text(GoalsStrings.noTarget, style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 2),
+            Text(GoalsStrings.todayTotal(p.todayMin), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.primary)),
             const SizedBox(height: 8),
-            Wrap(spacing: 6, runSpacing: 4, children: [
-              for (final m in _quickMinutes)
-                ActionChip(
-                  label: Text(GoalsStrings.quickLabel(m)),
-                  onPressed: () async {
-                    await logActivity(g, m);
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context)
-                        ..hideCurrentSnackBar()
-                        ..showSnackBar(const SnackBar(content: Text(GoalsStrings.logSaved), duration: Duration(seconds: 2)));
-                    }
-                  },
-                ),
-              ActionChip(
-                avatar: const Icon(Icons.history, size: 18),
-                label: const Text(GoalsStrings.logHistory),
+            _QuickLogRow(goal: g),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
                 onPressed: () => showActivityLogSheet(context, g),
+                icon: const Icon(Icons.history, size: 18),
+                label: const Text(GoalsStrings.logHistory),
               ),
-            ]),
+            ),
           ]),
         ),
       ),
     );
+  }
+}
+
+/// One tap on 5/10/15/20/30 min or a custom minutes field: creates a `done` activity starting now (goal's domain).
+class _QuickLogRow extends StatefulWidget {
+  const _QuickLogRow({required this.goal});
+  final Goal goal;
+  @override
+  State<_QuickLogRow> createState() => _QuickLogRowState();
+}
+
+class _QuickLogRowState extends State<_QuickLogRow> {
+  final _ctrl = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _log(int minutes) async {
+    await logActivity(widget.goal, minutes);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(GoalsStrings.loggedMinutes(minutes)), duration: const Duration(seconds: 2)));
+  }
+
+  Future<void> _submitCustom() async {
+    final m = parseQuickMinutes(_ctrl.text);
+    if (m == null) {
+      setState(() => _error = GoalsStrings.quickLogInvalid);
+      return;
+    }
+    setState(() => _error = null);
+    _ctrl.clear();
+    FocusScope.of(context).unfocus();
+    await _log(m);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Wrap(spacing: 6, runSpacing: 4, children: [
+        for (final m in kQuickLogPresets)
+          ActionChip(label: Text(GoalsStrings.quickLabel(m)), onPressed: () => _log(m)),
+      ]),
+      const SizedBox(height: 6),
+      Row(children: [
+        SizedBox(
+          width: 140,
+          child: TextField(
+            controller: _ctrl,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.done,
+            decoration: InputDecoration(
+              hintText: GoalsStrings.quickLogHint,
+              isDense: true,
+              errorText: _error,
+              border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
+            ),
+            onChanged: (_) {
+              if (_error != null) setState(() => _error = null);
+            },
+            onSubmitted: (_) => _submitCustom(),
+          ),
+        ),
+        const SizedBox(width: 6),
+        FilledButton.tonal(onPressed: _submitCustom, child: const Text(GoalsStrings.quickLogDo)),
+      ]),
+    ]);
   }
 }

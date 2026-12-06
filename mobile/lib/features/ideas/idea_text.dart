@@ -49,11 +49,12 @@ IdeaDraft? draftFromShared(String raw) {
 }
 
 /// Inbox view rules: pinned first, then priority, then most recently updated.
-/// With no status filter, archived ideas are hidden.
-List<Idea> filterIdeas(List<Idea> all, {IdeaStatus? status, String query = ''}) {
+/// With no status filter, archived ideas are hidden. Tasks (kind='task') live on the tasks screen: hidden unless [includeTasks].
+List<Idea> filterIdeas(List<Idea> all, {IdeaStatus? status, String query = '', bool includeTasks = false}) {
   final q = query.trim().toLowerCase();
   final out = all.where((i) {
     if (i.deletedAt != null) return false;
+    if (!includeTasks && i.kind == IdeaKind.task) return false;
     if (status == null ? i.status == IdeaStatus.archived : i.status != status) return false;
     if (q.isEmpty) return true;
     return i.title.toLowerCase().contains(q) ||

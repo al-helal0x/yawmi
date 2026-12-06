@@ -70,4 +70,22 @@ class IdeasStrings {
   static const prayerDate = 'تاريخ التذكير';
   static const prayerResult = 'الوقت الناتج';
   static const taskKind = 'مهمة';
+
+  // tasks (phase 3b)
+  static const tasksTitle = 'المهام';
+  static const tasksAddHint = 'أضف مهمة…';
+  static const tasksAdd = 'إضافة';
+  static const tasksEmptyTitle = 'لا توجد مهام';
+  static const tasksEmptyHint = 'اكتب عنوان المهمة في الحقل أعلاه وأضفها بضغطة';
+  static const tasksNoneOpen = 'كل المهام منجزة ✓';
+  static const tasksDone = 'المنجزة';
+  static const taskUrgent = 'مستعجلة';
+  static const taskNotUrgent = 'إلغاء الاستعجال';
+  static const taskSetDue = 'تحديد موعد';
+  static const taskDue = 'موعد المهمة';
+  static const taskNoDue = 'بلا موعد';
+  static const taskClearDue = 'إزالة الموعد';
+  static const showTasks = 'إظهار المهام';
+  static const openTasksScreen = 'المهام';
+  static String tasksDoneCount(int n) => 'المنجزة ($n)';
 }

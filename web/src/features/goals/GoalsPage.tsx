@@ -6,13 +6,18 @@ import { Button, Card, EmptyState, PageHeader, Spinner } from '@/shared/ui';
 import { ErrorNote, Chip, ProgressBar } from '../ideas/ui';
 import ActivityLog from './ActivityLog';
 import GoalForm from './GoalForm';
-import { goalPayload, useGoals, useSaveGoal, useWeeklyProgress } from './hooks';
+import { goalPayload, useActivities, useGoals, useSaveGoal, useWeeklyProgress } from './hooks';
+import QuickLog from './QuickLogBar';
+import { doneToday } from './quickLog';
 import { strings as s } from './strings';
 
 export default function GoalsPage() {
   const { data: goals = [], isLoading, error } = useGoals();
   const save = useSaveGoal();
   const { done } = useWeeklyProgress();
+  const { data: activities = [] } = useActivities();
+  const now = new Date();
+  const todayAll = doneToday(activities, now);
   const [tab, setTab] = useState<'goals' | 'log'>('goals');
   const [editing, setEditing] = useState<Goal | 'new' | null>(null);
   const [showArchived, setShowArchived] = useState(false);
@@ -38,6 +43,7 @@ export default function GoalsPage() {
           <ErrorNote error={error ?? save.error} />
           {isLoading ? <Spinner /> : (
             <>
+              {todayAll > 0 && <div className="text-sm font-medium text-brand" data-testid="today-total">{s.todayTotal(todayAll)}</div>}
               {archivedCount > 0 && (
                 <label className="flex items-center gap-2 text-sm text-muted"><input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> {s.showArchived} ({archivedCount})</label>
               )}
@@ -71,6 +77,7 @@ export default function GoalsPage() {
                               </>
                             ) : <div className="text-xs text-muted">{s.noTarget}</div>}
                           </div>
+                          {g.active && <QuickLog goal={g} todayMin={doneToday(activities, now, g.id)} />}
                         </Card>
                       </li>
                     );

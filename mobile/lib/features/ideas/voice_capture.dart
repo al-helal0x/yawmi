@@ -27,6 +27,9 @@ class VoiceCapture {
       if (!_ready) return false;
       _localeId ??= await _pickArabicLocale();
       await _stt.listen(
+        // Arabic must be requested explicitly (the device language may differ). `flutter analyze` flags this parameter as
+        // deprecated in the resolved speech_to_text version; the replacement could not be verified here, so the call is kept.
+        // ignore: deprecated_member_use
         localeId: _localeId,
         onResult: (r) => onWords(r.recognizedWords, r.finalResult),
       );

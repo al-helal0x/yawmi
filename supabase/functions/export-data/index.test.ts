@@ -117,3 +117,33 @@ Deno.test('المرحلة 3: الأعمدة الجديدة تُصدَّر كما
   assert.equal(j.format, 'yawmi-backup');
   assert.equal(j.version, 2, 'الإصدار لم يتغيّر: الأعمدة الجديدة اختيارية بافتراضياتها');
 });
+
+Deno.test('المرحلة 3ب: anchor_routine_id و anchor_side تُصدَّران كما هما (رحلتا الدوام)', async () => {
+  const main = { id: 'r-uni', user_id: USER, title: 'الدوام الجامعي', kind: 'university', day_of_week: 1, days_mask: 65,
+    day_overrides: { '1': { end_time: '14:45' } }, anchor_routine_id: null, anchor_side: null };
+  const to = { id: 't-to', user_id: USER, title: 'رحلة: البيت ← الجامعة', kind: 'commute', day_of_week: 1, days_mask: 65,
+    day_overrides: {}, duration_min: 120, from_place_id: 'p-home', to_place_id: 'p-uni',
+    anchor_routine_id: 'r-uni', anchor_side: 'before' };
+  const back = { id: 't-back', user_id: USER, title: 'رحلة: الجامعة ← البيت', kind: 'commute', day_of_week: 1, days_mask: 65,
+    day_overrides: { '1': { active: false } }, duration_min: 120, from_place_id: 'p-uni', to_place_id: 'p-home',
+    anchor_routine_id: 'r-uni', anchor_side: 'after' };
+  const orphan = { id: 't-orphan', user_id: USER, title: 'يتيمة', day_of_week: 1, days_mask: null, day_overrides: {},
+    anchor_routine_id: 'gone', anchor_side: 'before', deleted_at: '2026-11-20T10:00:00+00:00' };
+  const { handler } = setup({ routines: [main, to, back, orphan] });
+  const j = await (await handler(get())).json();
+  assert.deepEqual(j.tables.routines, [main, to, back, orphan]);
+  const [m, t, b, o] = j.tables.routines;
+  assert.equal(m.anchor_routine_id, null, 'الروتين الرئيسي بلا ارتباط');
+  assert.equal(m.anchor_side, null);
+  assert.equal(t.anchor_routine_id, 'r-uni');
+  assert.equal(t.anchor_side, 'before');
+  assert.equal(b.anchor_routine_id, 'r-uni');
+  assert.equal(b.anchor_side, 'after');
+  assert.equal(o.anchor_routine_id, 'gone', 'الرحلة اليتيمة المحذوفة ناعماً تُصدَّر بارتباطها كما هو');
+  // كل رحلة مرتبطة فيها الحقلان معاً (قيد 0009)، وغير المرتبطة بلا شيء
+  for (const r of j.tables.routines as { anchor_routine_id: string | null; anchor_side: string | null }[]) {
+    assert.equal(r.anchor_routine_id === null, r.anchor_side === null);
+    assert.ok(r.anchor_side === null || ['before', 'after'].includes(r.anchor_side));
+  }
+  assert.equal(j.version, 2, 'الإصدار لم يتغيّر: الحقلان اختياريان');
+});

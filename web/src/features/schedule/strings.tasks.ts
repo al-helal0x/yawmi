@@ -1,0 +1,22 @@
+// OWNER: Member 2 — Arabic strings for the «مهام اليوم» panel (contract §8).
+export const tk = {
+  title: 'مهام اليوم',
+  placeholder: 'أضف مهمة بعنوانها فقط…',
+  add: 'إضافة',
+  addLabel: 'عنوان المهمة',
+  empty: 'لا توجد مهام مفتوحة. أضف مهمة بعنوانها فقط.',
+  urgent: 'مستعجلة',
+  overdue: 'متأخرة',
+  dueToday: 'اليوم',
+  due: (d: string) => `حتى ${d}`,
+  all: (n: number) => `كل المهام (${n})`,
+  allShort: 'كل المهام',
+  more: (n: number) => `عرض ${n} أخرى`,
+  less: 'إخفاء',
+  tick: (t: string) => `إنجاز: ${t}`,
+  untick: (t: string) => `إلغاء إنجاز: ${t}`,
+  failed: 'تعذّر الحفظ، حاول مرة أخرى.',
+  pressing: (n: number) => (n === 1 ? 'واحدة عاجلة' : n === 2 ? 'اثنتان عاجلتان' : `${n} عاجلة`),
+  skippedTitle: 'ملغاة في هذا اليوم',
+  skippedHint: 'لا تُحسب وقتاً ولا تظهر في الفراغات.',
+} as const;

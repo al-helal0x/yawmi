@@ -24,7 +24,7 @@ const routine = (o: Partial<Routine> & { id: string }): Routine => ({
   start_mode: 'fixed', start_time: null, start_prayer: null, start_offset_min: 0,
   end_mode: 'fixed', end_time: null, end_prayer: null, end_offset_min: 0,
   duration_min: null, place_id: null, companion_goal_id: null, color: null, active: true,
-  days_mask: null, day_overrides: {}, from_place_id: null, to_place_id: null, margin_min: null, learn: true, ...o,
+  days_mask: null, day_overrides: {}, from_place_id: null, to_place_id: null, margin_min: null, learn: true, anchor_routine_id: null, anchor_side: null, ...o,
 });
 const event = (o: Partial<CalEvent> & { id: string; starts_at: string; ends_at: string }): CalEvent => ({
   ...base, title: o.id, kind: 'other', status: 'planned', place_id: null, routine_id: null, notes: null, is_exception: false, actual_start_at: null, actual_end_at: null, from_place_id: null, to_place_id: null, ...o,

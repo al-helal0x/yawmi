@@ -15,11 +15,13 @@ import { WEEKDAY_AR, describeEnd, describeStart, formatClock } from './format';
 import { nextDateForWeekday } from './dates';
 import { dayOverrideOf, effectiveMarginMin, effectiveRoutine, planVsAverage, routineAppliesOn, routineDays } from './engine/phase3';
 import { moveItem, reorderUpdates, sortRoutines } from './routineDraft';
+import { LEG_SIDES, legIdsOf, legsOf, withoutLegs } from './routineTrips';
 import { strings } from './strings';
 import { p3 } from './strings.routinesP3';
 
 const S = strings.routines;
 const P = p3.page;
+const TC = p3.trips.card;
 
 export default function RoutinesPage() {
   const { settings } = useUserSettings();
@@ -36,13 +38,21 @@ export default function RoutinesPage() {
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
 
-  const all = routines.data ?? [];
+  const everyRow = routines.data ?? [];
+  // Rule T (§3b): trip legs are never separate entities of this list — they are shown nested in their routine's card and saved/deleted with it.
+  const all = useMemo(() => withoutLegs(everyRow), [everyRow]);
   const list = useMemo(() => all.filter((r) => routineDays(r).includes(day)).sort(sortRoutines), [all, day]);
   const counts = useMemo(() => {
     const m: Record<number, number> = {};
     all.forEach((r) => routineDays(r).forEach((n) => { m[n] = (m[n] ?? 0) + 1; }));
     return m;
   }, [all]);
+  const removeRoutine = async (r: Routine) => {
+    const legs = legIdsOf(everyRow, r.id);
+    if (!window.confirm(legs.length ? p3.trips.confirmDeleteWithTrips(r.title) : S.confirmDelete(r.title))) return;
+    await del.mutateAsync(r.id);
+    for (const id of legs) await del.mutateAsync(id); // deleting the main routine soft-deletes its legs (contract §3b)
+  };
   // "Planned / average" is shown for the next date that falls on the selected weekday (today counts).
   const dateISO = useMemo(() => nextDateForWeekday(toISODate(new Date()), day), [day]);
   const prayer = usePrayerTimes(dateISO);
@@ -131,6 +141,31 @@ export default function RoutinesPage() {
                       {r.margin_min != null ? P.margin(r.margin_min) : `${P.marginDefault}: ${margin}`}
                     </div>
                   )}
+                  {r.kind !== 'commute' && (() => {
+                    const legs = legsOf(everyRow, r.id);
+                    const items = LEG_SIDES.filter((s) => legs[s]);
+                    if (!items.length) return null;
+                    return (
+                      <ul className="mt-1.5 space-y-0.5 border-s-2 border-slate-100 ps-2" data-testid={`legs-${r.id}`}>
+                        {items.map((s) => {
+                          const leg = legs[s]!;
+                          const o = dayOverrideOf(leg, day);
+                          const off = !leg.active || o?.active === false;
+                          const dur = o?.duration_min ?? leg.duration_min;
+                          const margin = effectiveMarginMin({ marginMin: leg.margin_min }, settings);
+                          return (
+                            <li key={leg.id} className={`text-xs ${off ? 'text-muted line-through' : 'text-muted'}`}>
+                              <span className="font-medium text-ink">{s === 'before' ? TC.to : TC.back}</span> · {leg.title}
+                              {dur != null && <> · {TC.minutes(dur)}</>}
+                              {margin > 0 && <> · {P.margin(margin)}</>}
+                              {off && <> · <span className="no-underline">{TC.pausedToday}</span></>}
+                              {!off && o?.duration_min != null && <> · {TC.changedToday}</>}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    );
+                  })()}
                   {r.learn === false ? (
                     <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
                       <span>{P.learningOff}</span>
@@ -153,7 +188,7 @@ export default function RoutinesPage() {
                   <button aria-label={S.moveDown} disabled={i === list.length - 1} onClick={() => move(i, i + 1)} className="rounded-lg p-1.5 text-muted hover:bg-slate-100 disabled:opacity-30"><ArrowDown size={16} /></button>
                   {days.length > 1 && <button aria-label={`${P.editDayOnly}: ${WEEKDAY_AR[day]}`} title={P.editDayOnly} onClick={() => setEditing({ routine: r, mode: 'dayOnly' })} className="rounded-lg p-1.5 text-muted hover:bg-slate-100"><CalendarDays size={16} /></button>}
                   <button aria-label={S.edit} onClick={() => setEditing({ routine: r, mode: 'all' })} className="rounded-lg p-1.5 text-muted hover:bg-slate-100"><Pencil size={16} /></button>
-                  <button aria-label={S.delete} onClick={() => { if (window.confirm(S.confirmDelete(r.title))) del.mutate(r.id); }} className="rounded-lg p-1.5 text-red-600 hover:bg-red-50"><Trash2 size={16} /></button>
+                  <button aria-label={S.delete} onClick={() => void removeRoutine(r)} className="rounded-lg p-1.5 text-red-600 hover:bg-red-50"><Trash2 size={16} /></button>
                 </div>
               </li>
             );

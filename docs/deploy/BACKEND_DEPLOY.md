@@ -4,7 +4,7 @@
 ```
 cd supabase
 supabase start                      # يتطلب Docker
-supabase db reset                   # migrations 0001–0006 ثم seed/seed.sql
+supabase db reset                   # migrations 0001–0009 بالترتيب (انظر §2ب) ثم seed/seed.sql
 supabase functions serve            # دوال Deno (تحتاج JWT مستخدم)
 ```
 - حساب تجريبي محلي (من `seed.sql`): `demo@yawmi.test` / `Demo-Yawmi-2026!` — للتطوير فقط.
@@ -16,6 +16,7 @@ psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/sync_test.sql
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/constraints_test.sql
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase2_test.sql
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase3_test.sql
+psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase3b_test.sql
 deno test supabase/functions/
 ```
 - بدون Docker: أنشئ مشروعاً مجانياً ونفّذ ملفات `migrations/` بالترتيب من محرّر SQL، واختبر الدوال بـ `deno test`.
@@ -33,6 +34,29 @@ supabase functions deploy
 ```
 5. تحقق: bucket `journal-audio` موجود وغير عام (Storage)، وRealtime مفعّل للجداول الـ11 (يضبطه `0001`).
 
+## 2ب) ترتيب تطبيق الهجرات
+**الترتيب الإلزامي: `0001` ثم `0007` ثم `0008` ثم `0009`** (وبينها `0002`–`0006` للخلفية). الأرقام الأربعة خانات فيُطبَّق الترتيب تلقائياً بـ `supabase db reset` و`supabase db push`؛ التطبيق اليدوي من محرّر SQL يجب أن يحترمه حرفياً دون تخطّي ملف.
+
+| # | الملف | مصدره | ما يضيفه | يعتمد على |
+|---|---|---|---|---|
+| 1 | `0001_init.sql` | المدير (مولَّد) | الجداول الـ11 والأنواع (منها `prayer_name`) وRLS ومشغّل `updated_at` وRealtime | — (لقاعدة فارغة فقط) |
+| 2–6 | `0002`…`0006` | العضو 1 | bucket الصوت، `search_ideas`، إنشاء `user_settings` تلقائياً، قيود التحقق، العرض `v_week_activity_totals` | 0001 |
+| 3 | `0007_phase2_columns.sql` | المدير (مولَّد) | النوم المستهدف وسماحياته، ربط الأحداث والتذكيرات بالصلاة (`anchor_prayer`، `remind_*`) | 0001 (نوع `prayer_name`) |
+| 4 | `0008_phase3_routines.sql` | المدير (مولَّد) | روتين متعدد الأيام (`days_mask`، `day_overrides`)، مسارات `from/to_place_id`، `margin_min`، `learn`، الأوقات الفعلية `actual_*`، مراسي النوم، `trip_margin_min` | 0001 (`places`، `prayer_name`) |
+| 5 | `0009_phase3_anchors.sql` | المدير (مولَّد) | رحلات مرتبطة بروتين: `anchor_routine_id` و`anchor_side` + القيد `routines_p3b_check` | 0001 (`routines`) |
+
+- **الإنتاج القائم**: `supabase db push` يطبّق ما لم يُطبَّق فقط (راجع `supabase migration list` أولاً)؛ قاعدة عند `0008` تتلقى `0009` وحده. خذ نسخة احتياطية قبل الدفع (§5).
+- `0007`–`0009` إضافية بالكامل (أعمدة بقيم افتراضية أو null) وقابلة لإعادة التشغيل؛ الصفوف القديمة تبقى صالحة.
+- **`anchor_routine_id` رابط ناعم بلا مفتاح أجنبي** (حسب العقد §3b): حذف الروتين الرئيسي لا يحذف رحلتيه ولا يفرّغ ارتباطهما، والمحرك يخفي اليتيم. التطبيق هو من يحذف الرحلتين مع الروتين.
+- `0001` و`0007`–`0009` **مولَّدة من `build/spec.py` بيد المدير**: لا تُعدَّل يدوياً أبداً، وCI يفشل إن اختلف ملف مولَّد عن المحفوظ (§4). أي تغيير جديد = ملف هجرة جديد بالرقم التالي من المدير.
+- **تحقق بعد التطبيق** (يجب أن يعيد 6):
+```
+select count(*) from pg_constraint where conname in (
+  'user_settings_p2_check','events_anchor_check','ideas_remind_check',
+  'user_settings_p3_check','routines_p3_check','routines_p3b_check');
+```
+- لا تُشغَّل `seed.sql` على الإنتاج إطلاقاً (للتطوير المحلي فقط).
+
 ## 3) المتغيرات
 | أين | المتغير | ملاحظة |
 |---|---|---|
@@ -45,8 +69,9 @@ supabase functions deploy
 
 ## 4) النشر الآلي
 - `ci.yml`: عند كل push/PR: `db reset` + اختبارات SQL + `deno check/test` + typecheck للويب + `flutter analyze`.
+- **job `generated` في `ci.yml`**: يشغّل `python build/generate_contracts.py` و`python tools/phase3_reference.py` ثم `git diff --exit-code --ignore-cr-at-eol` على `contracts/ supabase/migrations web/src/shared mobile/lib/shared` (ويفشل أيضاً إن وُلد ملف جديد غير مرفوع)، فيفشل البناء إن اختلف ملف مولَّد عن المحفوظ. الإصلاح: التعديل في `build/spec.py` (المدير) ثم إعادة التوليد، لا تحرير الملف المولَّد يدوياً.
 - `deploy.yml`: عند الدمج في `main` (وتغيّر `supabase/**`) أو يدوياً: اختبارات الدوال ← `db push --dry-run` ← `db push` ← `functions deploy`. استخدم بيئة GitHub باسم `production` مع **Required reviewers** كي لا يُنشر شيء دون موافقة.
-- لا تُعدّل migration مُطبَّقة؛ أي تغيير = ملف migration جديد (0007…).
+- لا تُعدّل migration مُطبَّقة؛ أي تغيير = ملف migration جديد بالرقم التالي (من المدير؛ انظر §2ب).
 
 ## 5) النسخ الاحتياطي والاستعادة
 - حسب خطة Supabase قد تتوفر نسخ يومية أو PITR؛ **تحقق من خطتك** ولا تفترض وجودها (الخطة المجانية لا تضمنها).

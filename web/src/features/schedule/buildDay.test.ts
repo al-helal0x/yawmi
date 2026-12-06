@@ -10,7 +10,7 @@ const settings: UserSettings = { ...base, id: 's', display_name: null, locale: '
 const prayer = { ...base, id: 'p', date: '2026-11-15', latitude: 0, longitude: 0, method: 3, fajr: '05:10', sunrise: '06:30', dhuhr: '11:40', asr: '14:30', maghrib: '16:55', isha: '18:20' } as PrayerDay;
 const r = (o: Partial<Routine> & { id: string }): Routine => ({
   ...base, title: o.id, kind: 'other', day_of_week: 7, sort_order: 0, start_mode: 'fixed', start_time: null, start_prayer: null, start_offset_min: 0,
-  end_mode: 'fixed', end_time: null, end_prayer: null, end_offset_min: 0, duration_min: null, place_id: null, companion_goal_id: null, color: null, active: true, days_mask: null, day_overrides: {}, from_place_id: null, to_place_id: null, margin_min: null, learn: true, ...o,
+  end_mode: 'fixed', end_time: null, end_prayer: null, end_offset_min: 0, duration_min: null, place_id: null, companion_goal_id: null, color: null, active: true, days_mask: null, day_overrides: {}, from_place_id: null, to_place_id: null, margin_min: null, learn: true, anchor_routine_id: null, anchor_side: null, ...o,
 });
 
 describe('buildDay', () => {

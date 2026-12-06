@@ -66,6 +66,11 @@ export function sanitizeRow(table: TableName, raw: unknown, stripped: string[]):
     if (out.created_at === undefined) return null;
     out.updated_at = out.created_at;
   }
+  // Phase 3b (routines_p3b_check): a trip leg has BOTH anchor_routine_id and anchor_side, and is never its own anchor. Otherwise the DB would reject the row.
+  if (table === 'routines') {
+    const a = out.anchor_routine_id ?? null, s = out.anchor_side ?? null;
+    if ((a === null) !== (s === null) || a === out.id) return null;
+  }
   return out;
 }
 

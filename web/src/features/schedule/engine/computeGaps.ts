@@ -69,6 +69,8 @@ const HHMM_STRICT = /^([01]?\d|2[0-3]):[0-5]\d$/;
 
 type BoundsSettings = Pick<UserSettings, 'bedtime_after_isha_min'> & {
   target_bedtime?: string | null;
+  /** Rule W (contract §4b): fixed wake target, used as the window start when `wake_prayer` is not set. */
+  target_wake_time?: string | null;
   /** Rule S (contract §6): when set, the target is that day's prayer time + offset (offset may be negative). */
   bedtime_prayer?: PrayerName | null; bedtime_offset_min?: number;
   wake_prayer?: PrayerName | null; wake_offset_min?: number;
@@ -82,8 +84,8 @@ const prayerAt = (dateISO: string, prayer: PrayerDay | undefined, name: PrayerNa
 };
 
 /**
- * Day window (§2 + §6; Phase 3 rule S).
- * dayStart = the anchored wake target (`wake_prayer` + offset) when set, otherwise Fajr (unchanged).
+ * Day window (§2 + §6; Phase 3 rules S and W — contract §4b, vector day_rules.json).
+ * dayStart = the anchored wake target (`wake_prayer` + offset) when set, else a valid `target_wake_time`, else Fajr (unchanged).
  * dayEnd = the anchored bedtime target (`bedtime_prayer` + offset) when set; otherwise `target_bedtime` on the day when its hour is >= 12,
  * else on the next day; with no (valid) target_bedtime it is Isha + bedtime_after_isha_min.
  * Missing prayer times: an anchored target falls back to the fixed rule; dayStart falls back to 05:00, dayEnd to 22:00 unless a bedtime is set.
@@ -94,7 +96,9 @@ export function dayBounds(
   settings: BoundsSettings,
 ): { dayStart: Date; dayEnd: Date } {
   const hasPrayer = !!(prayer?.fajr && prayer?.isha);
+  const fixedWake = settings.target_wake_time?.trim();
   const dayStart = prayerAt(dateISO, prayer, settings.wake_prayer, settings.wake_offset_min)
+    ?? (fixedWake && HHMM_STRICT.test(fixedWake) ? hhmmOn(dateISO, fixedWake.padStart(5, '0')) : null)
     ?? (hasPrayer ? hhmmOn(dateISO, prayer!.fajr.slice(0, 5)) : hhmmOn(dateISO, FALLBACK_DAY_START));
 
   const anchoredEnd = prayerAt(dateISO, prayer, settings.bedtime_prayer, settings.bedtime_offset_min);

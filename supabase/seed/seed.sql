@@ -6,7 +6,8 @@
 --     معهد المحاسبة الاثنين+الأربعاء (mask 5) 17:00–19:00 مع تخصيص الأربعاء: يبدأ 17:30
 --     قراءة الصباح يومياً (mask 127) 06:00–06:30 وتُعطَّل الجمعة بتخصيص active=false
 --     كورس السبت: روتين قديم بـ day_of_week فقط (days_mask = null) لإثبات التوافق
---   ومواصلات بمسار معروف (from_place_id/to_place_id): بيت→جامعة، جامعة→بيت (الأحد)، جامعة→معهد (الاثنين)، معهد→بيت.
+--   رحلتا الدوام مرتبطتان به (anchor_routine_id + anchor_side، 120 د): ذهاب before وعودة after (الاثنين لا عودة: تخصيص active=false)
+--   ومواصلات بمسار معروف (from_place_id/to_place_id) للاثنين: جامعة→معهد (105 د)، معهد→بيت (الاثنين والأربعاء).
 --   الثلاثاء والخميس: قراءة الصباح فقط ثم فراغ؛ الجمعة: فراغ كامل.
 -- التواريخ نسبية لليوم (الأسبوع الحالي والسابق) فتبقى البيانات حديثة دائماً.
 -- قابل لإعادة التشغيل: يحذف المستخدم التجريبي (وكل بياناته بالتتالي) ثم يعيد إنشاءه.
@@ -25,7 +26,7 @@ declare
   d date; dow int; n int;
   p_home uuid; p_uni uuid; p_inst uuid; p_course uuid;
   g_read uuid; g_quran uuid; g_skill uuid; g_study uuid; g_course uuid;
-  r_inst uuid;
+  r_inst uuid; r_uni uuid;
   -- انزياحات (بالدقائق) عن 23:00 و05:30: خارج ±30 = ليلة فائتة (-50 مبكر زائد، 75 متأخر، 50/-40 استيقاظ خارج الهامش)
   bed_off int[] := array[-10, 5, 75, -5, 20, -50, 10];
   wake_off int[] := array[-10, 20, 50, 0, -40];
@@ -82,15 +83,21 @@ begin
   -- قراءة الصباح يومياً (mask 127) وتُعطَّل الجمعة (ISO 5) بتخصيص active=false
   insert into routines (user_id, title, kind, day_of_week, days_mask, day_overrides, sort_order, start_mode, start_time, end_mode, end_time, companion_goal_id, color)
     values (uid, 'قراءة الصباح', 'other', 1, 127, '{"5":{"active":false}}', 3, 'fixed', '06:00', 'fixed', '06:30', g_read, '#3B82F6');
-  -- مواصلات الأحد والاثنين من البيت إلى الجامعة (مسار معروف: المدة 120 د هي مدة المسار)
-  insert into routines (user_id, title, kind, day_of_week, days_mask, sort_order, start_mode, start_time, end_mode, duration_min, place_id, from_place_id, to_place_id, companion_goal_id, color)
-    values (uid, 'مواصلات للجامعة', 'commute', 1, 65, 4, 'fixed', '06:30', 'duration', 120, p_uni, p_home, p_uni, g_read, '#64748B');
   -- الدوام الجامعي الأحد+الاثنين: روتين واحد، والاثنين ينتهي 14:45 بدل 13:30
   insert into routines (user_id, title, kind, day_of_week, days_mask, day_overrides, sort_order, start_mode, start_time, end_mode, end_time, place_id, color)
-    values (uid, 'الدوام الجامعي', 'university', 1, 65, '{"1":{"end_time":"14:45"}}', 5, 'fixed', '08:35', 'fixed', '13:30', p_uni, '#2563EB');
-  -- الأحد فقط: العودة من الجامعة إلى البيت
-  insert into routines (user_id, title, kind, day_of_week, days_mask, sort_order, start_mode, end_mode, duration_min, place_id, from_place_id, to_place_id, color)
-    values (uid, 'مواصلات للبيت', 'commute', 7, 64, 6, 'after_previous', 'duration', 120, p_home, p_uni, p_home, '#64748B');
+    values (uid, 'الدوام الجامعي', 'university', 1, 65, '{"1":{"end_time":"14:45"}}', 5, 'fixed', '08:35', 'fixed', '13:30', p_uni, '#2563EB') returning id into r_uni;
+  -- رحلتا الدوام (rule T، contracts/phase3_routines.md §3b): كل رحلة روتين commute عادي مرتبط بالدوام بـ anchor_routine_id + anchor_side،
+  -- start_mode = after_previous و end_mode = duration (يتجاهل المحرك حقول البداية). تعمل في أيام الدوام نفسها وتتبع أوقاته الفعلية.
+  -- ذهاب (before): تنتهي حيث يبدأ الدوام (08:35 - 120 د = 06:35).
+  insert into routines (user_id, title, kind, day_of_week, days_mask, sort_order, start_mode, end_mode, duration_min,
+                        place_id, from_place_id, to_place_id, companion_goal_id, anchor_routine_id, anchor_side, learn, color)
+    values (uid, 'رحلة: البيت ← الجامعة', 'commute', 1, 65, 4, 'after_previous', 'duration', 120,
+            p_uni, p_home, p_uni, g_read, r_uni, 'before', false, '#64748B');
+  -- عودة (after): تبدأ حيث ينتهي الدوام. الاثنين لا عودة إلى البيت (يذهب إلى المعهد) فيُعطَّلها تخصيص الاثنين active=false.
+  insert into routines (user_id, title, kind, day_of_week, days_mask, day_overrides, sort_order, start_mode, end_mode, duration_min,
+                        place_id, from_place_id, to_place_id, companion_goal_id, anchor_routine_id, anchor_side, learn, color)
+    values (uid, 'رحلة: الجامعة ← البيت', 'commute', 1, 65, '{"1":{"active":false}}', 6, 'after_previous', 'duration', 120,
+            p_home, p_uni, p_home, g_read, r_uni, 'after', false, '#64748B');
   -- الاثنين فقط: من الجامعة إلى المعهد (هامش مخصّص 10 د بدل هامش الإعدادات)
   insert into routines (user_id, title, kind, day_of_week, days_mask, sort_order, start_mode, end_mode, duration_min, place_id, from_place_id, to_place_id, margin_min, color)
     values (uid, 'مواصلات إلى المعهد', 'commute', 1, 1, 7, 'after_previous', 'duration', 105, p_inst, p_uni, p_inst, 10, '#64748B');
@@ -210,6 +217,11 @@ begin
     (uid, 'فكرة: لوحة إنجاز أسبوعية على الجدار', null, 'project', 'archived', 0, '{}', 'typed', null, false, now() - interval '20 days', now() - interval '12 days'),
     (uid, 'رحلة نهاية الأسبوع', 'اختيار وجهة قريبة بعد الاختبارات.', 'plan', 'inbox', 1, '{سفر}', 'voice', null, false, now() - interval '2 hours', now() - interval '2 hours');
   update ideas set remind_at = pg_temp.seed_ts(today + 2, '20:00') where user_id = uid and title = 'تجديد بطاقة الجامعة';
+
+  -- ── مهمتان سريعتان (contracts/phase3_routines.md §8): صف ideas بـ kind='task'؛ status: active = مفتوحة، done = منجزة؛ مستعجلة = priority 3 ──
+  insert into ideas (user_id, title, body, kind, status, priority, tags, source, remind_date, created_at, updated_at) values
+    (uid, 'حجز موعد تجديد الإقامة', null, 'task', 'active', 3, '{}', 'typed', today, now() - interval '3 hours', now() - interval '3 hours'),   -- مستعجلة، موعدها اليوم
+    (uid, 'طباعة جدول الاختبارات', null, 'task', 'done', 1, '{}', 'typed', null, now() - interval '1 day', now() - interval '2 hours');          -- منجزة
 
   -- ── مواقيت الصلاة المخزَّنة (من متجه الاختبار، بانزياح دقيقة لكل يوم) ──
   for d in select generate_series(today - 1, today + 7, interval '1 day')::date loop

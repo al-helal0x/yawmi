@@ -41,6 +41,15 @@ class LocalDatabase implements SyncStore {
         for (final sql in upgradeStatements(oldVersion, newVersion)) {
           await db.execute(sql);
         }
+        if (needsAnchorBackfill(oldVersion, newVersion)) {
+          // v3: fill the new anchor columns of the routines already stored (their json has the values)
+          final rows = await db.query('routines', columns: ['id', 'json']);
+          for (final r in rows) {
+            final a = anchorColumnsOf(jsonDecode(r['json'] as String) as Map<String, dynamic>);
+            if (a.anchorId == null) continue;
+            await db.update('routines', {kRoutinesAnchorColumn: a.anchorId, kRoutinesAnchorSideColumn: a.side}, where: 'id = ?', whereArgs: [r['id']]);
+          }
+        }
       },
     );
     return LocalDatabase._(db);
@@ -48,13 +57,21 @@ class LocalDatabase implements SyncStore {
 
   static Map<String, dynamic> _decode(Map<String, Object?> row) => Map<String, dynamic>.from(jsonDecode(row['json'] as String) as Map);
 
-  static Map<String, Object?> _values(Map<String, dynamic> json, {required bool dirty}) => {
-        'id': json['id'] as String,
-        'json': jsonEncode(json),
-        'updated_at': json['updated_at'] as String,
-        'deleted_at': json['deleted_at'] as String?,
-        'dirty': dirty ? 1 : 0,
-      };
+  static Map<String, Object?> _values(String table, Map<String, dynamic> json, {required bool dirty}) {
+    final v = <String, Object?>{
+      'id': json['id'] as String,
+      'json': jsonEncode(json),
+      'updated_at': json['updated_at'] as String,
+      'deleted_at': json['deleted_at'] as String?,
+      'dirty': dirty ? 1 : 0,
+    };
+    if (table == 'routines') {
+      final a = anchorColumnsOf(json);
+      v[kRoutinesAnchorColumn] = a.anchorId;
+      v[kRoutinesAnchorSideColumn] = a.side;
+    }
+    return v;
+  }
 
   /// Update-then-insert keeps `rowid` stable (insertion order) and avoids `ON CONFLICT` (needs SQLite >= 3.24).
   static Future<void> _write(DatabaseExecutor ex, String table, Map<String, Object?> values) async {
@@ -75,6 +92,12 @@ class LocalDatabase implements SyncStore {
     return [for (final x in r) _decode(x)];
   }
 
+  /// Live trip legs (rule T) of the routine [anchorId], via the indexed `anchor_routine_id` column.
+  Future<List<Map<String, dynamic>>> legRows(String anchorId) async {
+    final r = await _db.query('routines', where: '$kRoutinesAnchorColumn = ? AND deleted_at IS NULL', whereArgs: [anchorId], orderBy: 'rowid ASC');
+    return [for (final x in r) _decode(x)];
+  }
+
   /// ALL rows including soft-deleted ones (backup export / import merge), insertion order.
   Future<List<Map<String, dynamic>>> allRows(String table) async {
     final r = await _db.query('"$table"', orderBy: 'rowid ASC');
@@ -86,7 +109,7 @@ class LocalDatabase implements SyncStore {
   /// Writes [json] (must contain id + updated_at) and marks it dirty.
   Future<void> putLocal(String table, Map<String, dynamic> json) async {
     final normalised = {...json, 'updated_at': normalizeTs(json['updated_at'] as String)};
-    await _write(_db, table, _values(normalised, dirty: true));
+    await _write(_db, table, _values(table, normalised, dirty: true));
     _changes.add(table);
     _localWrites.add(table);
   }
@@ -130,7 +153,7 @@ class LocalDatabase implements SyncStore {
     final server = {...serverRow, 'updated_at': normalizeTs(serverRow['updated_at'] as String)};
     final n = await _db.update(
       '"$table"',
-      _values(server, dirty: false),
+      _values(table, server, dirty: false),
       // only if the row was not edited since it was read for pushing
       where: 'id = ? AND dirty = 1 AND updated_at = ?',
       whereArgs: [id, normalizeTs(pushedUpdatedAt)],
@@ -152,7 +175,7 @@ class LocalDatabase implements SyncStore {
           )) {
         return false;
       }
-      await _write(txn, table, _values(remote, dirty: false));
+      await _write(txn, table, _values(table, remote, dirty: false));
       return true;
     });
     if (written) _changes.add(table);

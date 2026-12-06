@@ -1,5 +1,6 @@
 // Member 3 — ideas inbox: status tabs, kind/tag filters, RPC search, pin & priority.
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { IdeaKindLabelAr, IdeaKindValues, IdeaStatusLabelAr, IdeaStatusValues, type IdeaKind, type IdeaStatus } from '@/shared/types/enums';
 import type { Idea } from '@/shared/types/entities';
@@ -31,7 +32,7 @@ export default function IdeasPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <PageHeader title={s.title} actions={<Button onClick={openQuickCapture}>{s.add}</Button>} />
+      <PageHeader title={s.title} actions={<div className="flex items-center gap-3"><Link to="/tasks" className="text-sm text-brand">{s.tasksLink}</Link><Button onClick={openQuickCapture}>{s.add}</Button></div>} />
 
       <div className="relative">
         <Search size={16} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted" />

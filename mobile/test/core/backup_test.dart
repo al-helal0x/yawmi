@@ -111,7 +111,7 @@ void main() {
     });
 
     test('invalid rows: bad id, missing updated_at, unknown enum, bad date, non-object', () {
-      final id = '00000000-0000-4000-8000-0000000000f1';
+      const id = '00000000-0000-4000-8000-0000000000f1';
       final doc = {
         'format': 'yawmi-backup',
         'version': 1,
@@ -153,7 +153,7 @@ void main() {
     });
 
     test('soft-deleted rows follow the same rules (newer deletion wins)', () {
-      final id = '00000000-0000-4000-8000-0000000000f2';
+      const id = '00000000-0000-4000-8000-0000000000f2';
       final doc = {
         'format': 'yawmi-backup',
         'version': 2,
@@ -331,7 +331,7 @@ void main() {
     });
 
     test('an exported ideas.csv re-imports with its id, updated_at and extra columns', () {
-      final id = '00000000-0000-4000-8000-000000000007';
+      const id = '00000000-0000-4000-8000-000000000007';
       final exported = tableToCsv([
         {'id': id, 'created_at': '2026-11-01T00:00:00Z', 'updated_at': '2026-11-02T00:00:00Z', 'title': 'x, y', 'body': 'b', 'kind': 'task', 'status': 'inbox', 'priority': 2, 'tags': ['t1', 't2'], 'source': 'voice', 'pinned': true, 'meta': {'a': 1}},
       ]);
@@ -454,6 +454,50 @@ void main() {
       );
       expect(plan.warnings, ['fk_nulled:routines.from_place_id:1', 'fk_nulled:routines.to_place_id:1', 'fk_nulled:events.from_place_id:1']);
       expect((plan.writes.first.entity as Routine).fromPlaceId, isNull);
+    });
+  });
+
+  group('phase 3b: anchor_routine_id / anchor_side are optional in backups', () {
+    const main = '00000000-0000-4000-8000-0000000000d1';
+    const leg = '00000000-0000-4000-8000-0000000000d2';
+    Map<String, dynamic> doc(List<Map<String, dynamic>> routines) => {'format': 'yawmi-backup', 'version': 2, 'tables': {'routines': routines}};
+
+    test('a file without the two columns (phase 2 / early phase 3) imports as ordinary routines', () {
+      final plan = planImport(
+        parseBackup(_bytes(doc([
+          {'id': main, 'title': 'جامعة', 'day_of_week': 1, 'updated_at': '2026-01-01T00:00:00Z'}
+        ]))),
+        local: const {},
+      );
+      expect(plan.totalInvalid, 0);
+      final r = plan.writes.single.entity as Routine;
+      expect(r.anchorRoutineId, isNull);
+      expect(r.anchorSide, isNull);
+    });
+
+    test('a routine + its two legs round-trip; the new columns are known (not stripped) and no FK warning', () {
+      Map<String, dynamic> row(String id, Map<String, dynamic> extra) => {'id': id, 'created_at': '2026-01-01T00:00:00Z', 'updated_at': '2026-02-01T00:00:00Z', 'title': id, 'day_of_week': 1, ...extra};
+      final routines = [
+        Routine.fromJson(row(main, {'kind': 'university'})).toJson(),
+        Routine.fromJson(row(leg, {'kind': 'commute', 'start_mode': 'after_previous', 'end_mode': 'duration', 'duration_min': 120, 'anchor_routine_id': main, 'anchor_side': 'before'})).toJson(),
+      ];
+      final plan = planImport(parseBackup(_bytes(buildBackup({'routines': routines}, DateTime.now()))), local: const {});
+      expect(plan.totalNew, 2);
+      expect(plan.warnings, isEmpty);
+      expect(plan.strippedColumns, isEmpty);
+      final l = plan.writes.map((w) => w.entity).whereType<Routine>().firstWhere((r) => r.id == leg);
+      expect([l.anchorRoutineId, l.anchorSide, l.durationMin], [main, 'before', 120]);
+    });
+
+    test('an orphan leg (its anchor is not in the file nor local) is imported unchanged: the engine hides it', () {
+      final plan = planImport(
+        parseBackup(_bytes(doc([
+          {'id': leg, 'title': 'يتيمة', 'day_of_week': 1, 'updated_at': '2026-01-01T00:00:00Z', 'anchor_routine_id': main, 'anchor_side': 'after'}
+        ]))),
+        local: const {},
+      );
+      expect(plan.warnings, isEmpty); // anchor_routine_id has no FK in the schema
+      expect((plan.writes.single.entity as Routine).anchorRoutineId, main);
     });
   });
 

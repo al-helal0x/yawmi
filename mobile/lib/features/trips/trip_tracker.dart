@@ -7,7 +7,8 @@ import '../../shared/repo.dart';
 import '../places/geofence_service.dart';
 import 'trip_logic.dart';
 
-const String kPrefsTrackingEnabled = 'tracking_enabled';
+/// Asked-once flag of the first-open consent dialog (trips page).
+const String kPrefsTrackingPrompted = 'trips_tracking_prompted';
 const String kPrefsTripPending = 'trip_pending_left'; // "placeId|isoTime"
 
 StreamSubscription<PlaceEvent>? _sub;
@@ -29,6 +30,7 @@ Future<LocationAccess> setTripTrackingEnabled(bool enabled) async {
     if (!enabled) {
       _builder.pending = null;
       await prefs.remove(kPrefsTripPending);
+      await stopGeofences(); // no more background location once tracking is off
       return LocationAccess.granted;
     }
     return await startGeofences(requestPermission: true);
@@ -71,5 +73,20 @@ Future<void> _onEvent(PlaceEvent e) async {
     final trip = _builder.onEvent(e);
     await _savePending();
     if (trip != null) await repoOf<Trip>().upsert(trip);
+  } catch (_) {}
+}
+
+/// Has the first-open consent question already been asked?
+Future<bool> hasPromptedTracking() async {
+  try {
+    return (await SharedPreferences.getInstance()).getBool(kPrefsTrackingPrompted) ?? false;
+  } catch (_) {
+    return true; // if prefs are unavailable, do not nag
+  }
+}
+
+Future<void> markTrackingPrompted() async {
+  try {
+    await (await SharedPreferences.getInstance()).setBool(kPrefsTrackingPrompted, true);
   } catch (_) {}
 }

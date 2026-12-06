@@ -7,7 +7,7 @@ class TripsStrings {
   static const emptyTitle = 'لا توجد رحلات بعد';
   static const emptyHint = 'فعّل التتبّع التلقائي أو أضف رحلة يدوياً لتعرف كم تقضي في الطريق';
   static const tracking = 'تتبّع الرحلات تلقائياً';
-  static const trackingHint = 'يعتمد فقط على دخولك وخروجك من الأماكن المسجّلة، ولا يحفظ مسارك.';
+  static const trackingHint = 'يعتمد على دخولك وخروجك من الأماكن المسجّلة ولا يحفظ مسارك. يستخدم الموقع في الخلفية وقد يزيد استهلاك البطارية.';
   static const trackingNeedsPlaces = 'سجّل بيتك وجامعتك في «الأماكن» ليعمل التتبّع.';
   static const averages = 'متوسط المدة لكل مسار';
   static const unknownPlace = 'غير محدد';
@@ -30,4 +30,12 @@ class TripsStrings {
   static const prefillFromRoutine = 'مقترحة من مدة روتين المواصلات المعروف (يمكنك تعديلها)';
   static String prefillFromTrips(int n) => 'مقترحة من متوسط آخر $n ${n == 1 ? 'رحلة' : 'رحلات'} (يمكنك تعديلها)';
   static String prefillFromBoth(int n) => 'مقترحة من الروتين وآخر $n ${n == 1 ? 'رحلة' : 'رحلات'} (يمكنك تعديلها)';
+  // first-open consent
+  static const consentTitle = 'تفعيل تتبّع الرحلات تلقائياً؟';
+  static const consentBody =
+      'يسجّل «يومي» رحلاتك تلقائياً عندما تغادر مكاناً مسجّلاً وتصل إلى آخر، ليحسب مدة طريقك ويقترحها عليك.\n\n'
+      'يستخدم هذا موقعك في الخلفية وقد يزيد استهلاك البطارية. لا يحفظ مسارك، بل وقتي المغادرة والوصول فقط، ويمكنك إيقافه في أي وقت.\n\n'
+      'لن يُفعَّل شيء دون موافقتك.';
+  static const consentEnable = 'تفعيل';
+  static const consentLater = 'ليس الآن';
 }

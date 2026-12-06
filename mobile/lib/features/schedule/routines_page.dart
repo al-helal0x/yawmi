@@ -9,6 +9,7 @@ import '../../shared/theme.dart';
 import '../settings/settings_providers.dart';
 import 'routine_form.dart';
 import 'routine_logic.dart';
+import 'trip_legs_logic.dart';
 import 'schedule_providers.dart';
 import 'schedule_strings.dart';
 
@@ -48,6 +49,8 @@ class RoutinesPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final routines = ref.watch(routinesProvider);
+    final places = ref.watch(schedulePlacesProvider).valueOrNull ?? const <Place>[];
+    String placeName(String? id) => places.where((p) => p.id == id).map((p) => p.name).firstOrNull ?? '؟';
     final settings = ref.watch(effectiveSettingsProvider);
     return Scaffold(
       appBar: AppBar(
@@ -70,7 +73,8 @@ class RoutinesPage extends ConsumerWidget {
             );
           }
           // ONE tile per routine (it may run on many days): ordered by sort_order, then by its first day.
-          final list = [...all]..sort((a, b) {
+          // trip legs (rule T) are shown INSIDE their routine's card, never as separate entries
+          final list = [...all.where((r) => r.anchorRoutineId == null)]..sort((a, b) {
               final c = a.sortOrder.compareTo(b.sortOrder);
               return c != 0 ? c : a.dayOfWeek.compareTo(b.dayOfWeek);
             });
@@ -90,7 +94,23 @@ class RoutinesPage extends ConsumerWidget {
                     onTap: () => showRoutineForm(context, initial: r),
                     leading: CircleAvatar(radius: 8, backgroundColor: kBlockColors[r.kind]),
                     title: Text(r.title, style: TextStyle(decoration: r.active ? null : TextDecoration.lineThrough)),
-                    subtitle: Text('${daysText(r)}\n${r.kind.labelAr} · ${describeRoutine(r)}${r.dayOverrides.isNotEmpty ? ' · ${ScheduleStrings.customDays}' : ''}'),
+                    subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${daysText(r)}\n${r.kind.labelAr} · ${describeRoutine(r)}${r.dayOverrides.isNotEmpty ? ' · ${ScheduleStrings.customDays}' : ''}'),
+                      for (final leg in legsOf(all, r.id))
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Row(children: [
+                            const Icon(Icons.directions_bus_outlined, size: 14),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                '${leg.anchorSide == kLegBefore ? ScheduleStrings.goTrip : ScheduleStrings.backTrip}: ${placeName(leg.fromPlaceId)} ← ${placeName(leg.toPlaceId)} · ${leg.durationMin ?? '؟'} د',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
+                          ]),
+                        ),
+                    ]),
                     isThreeLine: true,
                     trailing: Switch(value: r.active, onChanged: (v) => repoOf<Routine>().upsert(r.copyWithJson({'active': v}))),
                   ),

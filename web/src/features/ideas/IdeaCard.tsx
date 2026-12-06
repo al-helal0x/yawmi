@@ -25,7 +25,7 @@ export default function IdeaCard({ idea, onTogglePin, onCyclePriority, onStatusC
     <Card className={`${idea.pinned ? 'border-accent' : ''} ${isTask ? 'border-s-4 !border-s-brand' : ''}`}>
       <div className="flex items-start justify-between gap-2">
         {isTask && (
-          <button type="button" onClick={() => onStatusChange?.(idea, done ? 'inbox' : 'done')} aria-pressed={done} aria-label={done ? s.taskReopen : s.taskDone} title={done ? s.taskReopen : s.taskDone}
+          <button type="button" onClick={() => onStatusChange?.(idea, done ? 'active' : 'done')} aria-pressed={done} aria-label={done ? s.taskReopen : s.taskDone} title={done ? s.taskReopen : s.taskDone}
             className={`mt-0.5 shrink-0 rounded-full ${done ? 'text-brand' : 'text-slate-300 hover:text-brand'}`}>
             {done ? <CheckCircle2 size={22} /> : <Circle size={22} />}
           </button>

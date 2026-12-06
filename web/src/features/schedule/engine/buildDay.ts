@@ -5,17 +5,25 @@ import { resolveDay } from './resolveRoutines';
 import { computeGaps, dayBounds } from './computeGaps';
 import { marginSpans } from './margins';
 import { buildLedger } from './ledger';
+import { toISODate } from '@/shared/lib/time';
 import type { EngineBlock, Ledger } from './types';
 
 /** `blocks` are `EngineBlock`s (a `ResolvedBlock` plus margin/learning info); `gaps` already exclude trip margins (rule M). */
-export interface DayResult { blocks: EngineBlock[]; gaps: Gap[]; dayStart: Date; dayEnd: Date; ledger: Ledger }
+export interface DayResult {
+  blocks: EngineBlock[]; gaps: Gap[]; dayStart: Date; dayEnd: Date; ledger: Ledger;
+  /** Rule W (§4b): events of this local day with status 'skipped'. They occupy no time (not in blocks/gaps/ledger); the UI lists them struck-through. */
+  skipped: CalEvent[];
+}
 
 /** `prayer` may be undefined (not loaded / unavailable): prayer-relative routines are then skipped. */
 export function buildDay(dateISO: string, routines: Routine[], events: CalEvent[], prayer: PrayerDay | undefined, settings: UserSettings): DayResult {
   const blocks = resolveDay(dateISO, routines, events, prayer as PrayerDay, settings);
   const { dayStart, dayEnd } = dayBounds(dateISO, prayer, settings);
   const gaps = computeGaps(blocks, dayStart, dayEnd, settings.safety_margin_pct, 15, marginSpans(blocks, settings));
-  return { blocks, gaps, dayStart, dayEnd, ledger: buildLedger(blocks, dayStart, dayEnd, settings) };
+  const skipped = events
+    .filter((e) => !e.deleted_at && e.status === 'skipped' && toISODate(new Date(e.starts_at)) === dateISO)
+    .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  return { blocks, gaps, dayStart, dayEnd, ledger: buildLedger(blocks, dayStart, dayEnd, settings), skipped };
 }
 
 export type TimelineItem = { type: 'block'; block: ResolvedBlock } | { type: 'gap'; gap: Gap };

@@ -186,7 +186,7 @@ begin
     begin
       execute format('insert into %I (%s) select %s from jsonb_populate_record(null::%I, $1)', t, cols, cols, t)
         using doc || jsonb_build_object('id', gen_random_uuid(), 'user_id', A);
-    exception when insufficient_privilege then ok := true;
+    exception when insufficient_privilege or foreign_key_violation then ok := true;   -- 42501 من RLS (أو 23503 إن وُجد مشغّل المراجع بين المستخدمين)
     end;
     perform rls_t.check(t || ': B لا يدرج صفاً بـ user_id = A', ok);
 
@@ -194,7 +194,7 @@ begin
     ok := false;
     begin
       execute format('update %I set user_id = $1 where id = $2', t) using A, b_id;
-    exception when insufficient_privilege then ok := true;
+    exception when insufficient_privilege or foreign_key_violation then ok := true;   -- 42501 من RLS (أو 23503 إن وُجد مشغّل المراجع بين المستخدمين)
     end;
     perform rls_t.check(t || ': B لا ينقل ملكية صفه إلى A', ok);
 
@@ -209,7 +209,11 @@ begin
                    then doc || jsonb_build_object('id', gen_random_uuid(), 'user_id', B, 'method', 99)
                    when t = 'ideas'   -- عنوان محايد كي لا تتأثر فحوص البحث لاحقاً
                    then doc || jsonb_build_object('id', gen_random_uuid(), 'user_id', B, 'title', 'عنوان محايد', 'body', 'نص محايد')
-                   else doc || jsonb_build_object('id', gen_random_uuid(), 'user_id', B) end;
+                   -- الضابط الإيجابي يختبر ملكية الصف لا المراجع: تُفرَّغ أعمدة FK كي لا يشير صف B إلى صفوف A
+                   -- (أعمدة غير موجودة في الجدول يتجاهلها jsonb_populate_record)
+                   else doc || jsonb_build_object('id', gen_random_uuid(), 'user_id', B,
+                          'place_id', null, 'from_place_id', null, 'to_place_id', null, 'companion_goal_id', null,
+                          'goal_id', null, 'event_id', null, 'routine_id', null, 'anchor_routine_id', null) end;
       perform rls_t.check(t || ': B يدرج صفاً لنفسه (ضابط إيجابي)', true);
     end if;
 

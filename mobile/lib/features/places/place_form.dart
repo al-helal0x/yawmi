@@ -54,7 +54,8 @@ class _PlaceFormState extends State<_PlaceForm> {
       _locating = true;
       _status = PlacesStrings.locating;
     });
-    final access = await startGeofences(requestPermission: true);
+    // permission only: using the current location for a place must not start background monitoring
+    final access = await ensureLocationAccess(request: true);
     String msg;
     if (access != LocationAccess.granted) {
       msg = locationAccessMessage(access);

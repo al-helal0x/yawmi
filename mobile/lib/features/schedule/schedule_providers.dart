@@ -16,6 +16,8 @@ final eventsProvider = StreamProvider<List<CalEvent>>((ref) => repoOf<CalEvent>(
 // Own providers (this module must not depend on the names used by other members).
 final scheduleGoalsProvider = StreamProvider<List<Goal>>((ref) => repoOf<Goal>().watch());
 final schedulePlacesProvider = StreamProvider<List<Place>>((ref) => repoOf<Place>().watch());
+final scheduleIdeasProvider = StreamProvider<List<Idea>>((ref) => repoOf<Idea>().watch());
+final scheduleTripsProvider = StreamProvider<List<Trip>>((ref) => repoOf<Trip>().watch());
 final scheduleActivitiesProvider = StreamProvider<List<Activity>>((ref) => repoOf<Activity>().watch());
 
 DateTime _today() {

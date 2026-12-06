@@ -9,6 +9,8 @@ import '../../core/sync/sync_engine.dart';
 import '../auth/auth_controller.dart';
 import '../schedule/engine/sleep_targets.dart' show hasBedtimeTarget;
 import '../schedule/schedule_reminders.dart';
+import '../places/geofence_service.dart' show LocationAccess;
+import '../trips/trip_tracker.dart' show setTripTrackingEnabled;
 import 'backup/backup_section.dart';
 import 'settings_form.dart';
 import 'settings_providers.dart';
@@ -52,6 +54,22 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     setState(() => apply(value));
     await LocalPrefs.setBool(key, value);
     if (reminders) ref.invalidate(reminderSyncProvider);
+  }
+
+  /// Trip tracking switch: Member 5's tracker owns the permission + geofences; we keep the 15-minute background
+  /// geofence task in step with it (scheduled only while tracking is on).
+  Future<void> _setTracking(bool on) async {
+    setState(() => _tracking = on);
+    final access = await setTripTrackingEnabled(on);
+    if (on && access != LocationAccess.granted) {
+      // no location permission: do not leave tracking "on" without effect
+      await setTripTrackingEnabled(false);
+      if (!mounted) return;
+      setState(() => _tracking = false);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(SettingsStrings.trackingNeedsLocation)));
+      return;
+    }
+    await updateGeofenceBackground(on);
   }
 
   Future<void> _signOut() async {
@@ -128,7 +146,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   title: const Text(SettingsStrings.tracking),
                   subtitle: const Text(SettingsStrings.trackingHint),
                   value: _tracking,
-                  onChanged: _prefsLoaded ? (v) => _toggle(LocalPrefs.trackingKey, v, (x) => _tracking = x) : null,
+                  onChanged: _prefsLoaded ? _setTracking : null,
                 ),
                 const BackupSection(),
                 if (!kIsDemo) ...[

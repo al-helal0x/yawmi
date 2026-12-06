@@ -24,8 +24,9 @@ export function localSearch(ideas: Idea[], q: string): Idea[] {
 }
 
 export function filterIdeas(ideas: Idea[], f: IdeaFilter): Idea[] {
+  // phase 3b §8: tasks live in /tasks, so the default (kind = all) view hides kind='task'
   return ideas.filter((i) => !i.deleted_at && i.status === f.status
-    && (f.kind === 'all' || i.kind === f.kind)
+    && (f.kind === 'all' ? i.kind !== 'task' : i.kind === f.kind)
     && f.tags.every((t) => (i.tags ?? []).includes(t)));
 }
 
@@ -39,7 +40,7 @@ export function sortIdeas(ideas: Idea[]): Idea[] {
 
 export function countByStatus(ideas: Idea[]): Record<IdeaStatus, number> {
   const out: Record<IdeaStatus, number> = { inbox: 0, active: 0, done: 0, archived: 0 };
-  for (const i of ideas) if (!i.deleted_at) out[i.status] += 1;
+  for (const i of ideas) if (!i.deleted_at && i.kind !== 'task') out[i.status] += 1;
   return out;
 }
 

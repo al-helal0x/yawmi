@@ -2,8 +2,10 @@
 import type { RouteObject } from 'react-router-dom';
 import IdeasPage from './IdeasPage';
 import IdeaDetailPage from './IdeaDetailPage';
+import TasksPage from './TasksPage';
 
 export const ideasRoutes: RouteObject[] = [
   { path: '/ideas', element: <IdeasPage /> },
   { path: '/ideas/:id', element: <IdeaDetailPage /> },
+  { path: '/tasks', element: <TasksPage /> },
 ];

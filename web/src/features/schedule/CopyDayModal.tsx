@@ -6,7 +6,8 @@ import type { Routine } from '@/shared/types/entities';
 import Modal from './Modal';
 import { Toggle } from './formControls';
 import { WEEKDAY_AR } from './format';
-import { copyPayloads, nextSortOrder } from './routineDraft';
+import { copyPayloads, nextSortOrder, sortRoutines } from './routineDraft';
+import { legCopyPayload, legIdsOf, legsOf, LEG_SIDES, withoutLegs } from './routineTrips';
 import { routineDays, setRoutineDays } from './engine/phase3';
 import { strings } from './strings';
 
@@ -28,18 +29,34 @@ export default function CopyDayModal({ fromDay, source, order, onClose }: { from
     if (!source.length) return setMsg(S.nothing);
     setBusy(true); setMsg(null);
     try {
-      const rows = all.data ?? [];
+      const everyRow = all.data ?? [];
+      const rows = withoutLegs(everyRow); // trip legs (rule T) are not routines of a day: they follow their anchor
       for (const day of targets) {
         if (replace) {
           // Phase 3: a routine that also runs on other weekdays only loses THIS weekday; deleting it would wipe the other days too.
-          await Promise.all(rows.filter((r) => routineDays(r).includes(day)).map((r) => {
+          // A routine that is deleted takes its trip legs with it.
+          await Promise.all(rows.filter((r) => routineDays(r).includes(day)).map(async (r) => {
             const rest = routineDays(r).filter((n) => n !== day);
             const change = rest.length ? setRoutineDays(r, rest) : null;
-            return change ? upsert.mutateAsync({ id: r.id, ...change }) : del.mutateAsync(r.id);
+            if (change) return upsert.mutateAsync({ id: r.id, ...change });
+            await del.mutateAsync(r.id);
+            for (const id of legIdsOf(everyRow, r.id)) await del.mutateAsync(id);
           }));
         }
         const first = replace ? 1 : nextSortOrder(rows, day);
-        for (const p of copyPayloads(source, day, first)) await upsert.mutateAsync(p); // sequential keeps sort_order stable
+        const sorted = [...source].sort(sortRoutines);
+        const payloads = copyPayloads(source, day, first); // same order as `sorted`
+        for (let i = 0; i < payloads.length; i++) {
+          const id = crypto.randomUUID();
+          await upsert.mutateAsync({ id, ...payloads[i] }); // sequential keeps sort_order stable
+          // the copy carries its trips (durations as they are on the source weekday); a paused leg is not copied
+          const legs = legsOf(everyRow, sorted[i].id);
+          for (const s of LEG_SIDES) {
+            const leg = legs[s];
+            const p = leg ? legCopyPayload(leg, fromDay, day, id, payloads[i].sort_order) : null;
+            if (p) await upsert.mutateAsync({ id: crypto.randomUUID(), ...p });
+          }
+        }
       }
       onClose();
     } catch {

@@ -4,6 +4,7 @@ import '../../shared/models/models.dart';
 import '../../shared/repo.dart';
 import '../../shared/time_utils.dart';
 import 'goal_progress.dart';
+import 'quick_log.dart';
 
 final goalsProvider = StreamProvider<List<Goal>>((ref) => repoOf<Goal>().watch());
 final activitiesProvider = StreamProvider<List<Activity>>((ref) => repoOf<Activity>().watch());
@@ -28,13 +29,7 @@ final goalProgressProvider = Provider<AsyncValue<List<GoalProgress>>>((ref) {
   return AsyncValue.data(computeProgress(goals.value!, acts.value!, ws.value!));
 });
 
-/// One-tap activity log for [goal].
+/// Quick log for [goal]: `started_at` = [at] (default now), `status = done`, domain = the goal's, `duration_min` = [minutes].
 Future<Activity> logActivity(Goal goal, int minutes, {DateTime? at}) {
-  return repoOf<Activity>().upsert(Activity.create(
-    goalId: goal.id,
-    title: goal.title,
-    domain: goal.domain,
-    startedAt: (at ?? DateTime.now()).toUtc(),
-    durationMin: minutes,
-  ));
+  return repoOf<Activity>().upsert(quickLogActivity(goal, minutes, now: at));
 }

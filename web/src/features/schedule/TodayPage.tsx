@@ -11,6 +11,8 @@ import { toISODate } from '@/shared/lib/time';
 import PrayerStrip from '@/features/prayer/PrayerStrip';
 import { suggestForGap } from '@/features/goals/suggest';
 import EventForm from './EventForm';
+import TodayTasks from './TodayTasksPanel';
+import { tk } from './strings.tasks';
 import { addDaysISO, isValidISODate, weekStartISOFor } from './dates';
 import { buildTimeline, dayTotals, gapRemaining } from './engine/buildDay';
 import OccurrenceModal from './OccurrenceModal';
@@ -250,6 +252,24 @@ export default function TodayPage() {
             );
           })}
         </ol>
+      )}
+
+      {isToday && <TodayTasks todayISO={todayISO} />}
+
+      {day.skipped.length > 0 && (
+        <section aria-label={tk.skippedTitle} className="rounded-xl border border-dashed border-slate-200 p-3" data-testid="skipped-events">
+          <div className="text-sm font-medium">{tk.skippedTitle}</div>
+          <div className="mb-1 text-xs text-muted">{tk.skippedHint}</div>
+          <ul className="space-y-1">
+            {day.skipped.map((e) => (
+              <li key={e.id} className="flex items-center gap-2 text-sm text-muted">
+                <span className="line-through">{e.title}</span>
+                <span className="text-xs tabular-nums" dir="ltr">{formatClock(e.starts_at)} – {formatClock(e.ends_at)}</span>
+                <button aria-label={strings.block.editEvent} title={strings.block.editEvent} onClick={() => setFormState({ event: e })} className="ms-auto rounded-lg p-1 hover:bg-slate-100"><Pencil size={14} /></button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {bedtime && (

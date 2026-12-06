@@ -8,18 +8,18 @@ import 'package:yawmi/shared/registry.dart';
 String _ts(DateTime d) => d.toUtc().toIso8601String();
 String _srv(DateTime d) => _ts(d).replaceFirst('Z', '+00:00'); // Postgres-style offset
 
-class _Row {
-  _Row(this.json, {this.dirty = false});
+class StoreRow {
+  StoreRow(this.json, {this.dirty = false});
   Map<String, dynamic> json;
   bool dirty;
 }
 
 /// In-memory SyncStore with the same merge semantics as the SQLite one.
 class MemoryStore implements SyncStore {
-  final Map<String, Map<String, _Row>> t = {for (final x in kSyncTables) x: {}};
+  final Map<String, Map<String, StoreRow>> t = {for (final x in kSyncTables) x: {}};
   final Map<String, String> cursors = {};
 
-  void putLocal(String table, Map<String, dynamic> json, {bool dirty = true}) => t[table]![json['id'] as String] = _Row(Map.of(json), dirty: dirty);
+  void putLocal(String table, Map<String, dynamic> json, {bool dirty = true}) => t[table]![json['id'] as String] = StoreRow(Map.of(json), dirty: dirty);
   Map<String, dynamic>? row(String table, String id) => t[table]![id]?.json;
   bool isDirty(String table, String id) => t[table]![id]!.dirty;
 
@@ -31,7 +31,7 @@ class MemoryStore implements SyncStore {
   Future<bool> markPushed(String table, String id, String pushedUpdatedAt, Map<String, dynamic> serverRow) async {
     final r = t[table]![id];
     if (r == null || !r.dirty || r.json['updated_at'] != pushedUpdatedAt) return false;
-    t[table]![id] = _Row(Map.of(serverRow));
+    t[table]![id] = StoreRow(Map.of(serverRow));
     return true;
   }
 
@@ -47,7 +47,7 @@ class MemoryStore implements SyncStore {
         )) {
       return false;
     }
-    t[table]![id] = _Row(Map.of(remote));
+    t[table]![id] = StoreRow(Map.of(remote));
     return true;
   }
 

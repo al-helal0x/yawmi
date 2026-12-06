@@ -25,9 +25,10 @@ export const routineDays = (r: Pick<Routine, 'days_mask' | 'day_of_week'>): numb
   r.days_mask ? maskToDays(r.days_mask) : [r.day_of_week];
 
 /** Does the routine run on ISO weekday `dow`? (rule R; ignores `deleted_at` — callers decide) */
-export function routineAppliesOn(r: Pick<Routine, 'active' | 'days_mask' | 'day_of_week' | 'day_overrides'>, dow: number): boolean {
+export function routineAppliesOn(r: Pick<Routine, 'active' | 'days_mask' | 'day_of_week' | 'day_overrides'> & Partial<Pick<Routine, 'anchor_routine_id'>>, dow: number): boolean {
   if (!r.active) return false;
-  if (!routineRunsOn(r.days_mask, r.day_of_week, dow)) return false;
+  // Rule T (§3b): a trip leg has no weekday set of its own — the anchor decides (resolveDay checks the anchor); only `active` and its override matter here.
+  if (!r.anchor_routine_id && !routineRunsOn(r.days_mask, r.day_of_week, dow)) return false;
   return dayOverrideOf(r, dow)?.active !== false;
 }
 

@@ -31,4 +31,10 @@ class GoalsStrings {
   static String progress(int done, int target) => '$done / $target دقيقة';
   static String remaining(int m) => 'متبقٍ $m دقيقة';
   static String quickLabel(int m) => '+$m د';
+  // quick log (phase 3b)
+  static const quickLogHint = 'دقائق أخرى';
+  static const quickLogDo = 'سجّل';
+  static const quickLogInvalid = 'أدخل دقائق صحيحة (من 1 إلى 1440)';
+  static String todayTotal(int m) => 'اليوم: $m د';
+  static String loggedMinutes(int m) => 'سُجّل +$m د';
 }

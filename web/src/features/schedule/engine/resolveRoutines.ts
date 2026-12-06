@@ -4,7 +4,7 @@ import type { CalEvent, PrayerDay, Routine, UserSettings } from '@/shared/types/
 import type { PrayerName } from '@/shared/types/enums';
 import { addMinutes, hhmmOn, isoDow, toISODate } from '@/shared/lib/time';
 import { anchoredTimes, storedDurationMin } from './anchor';
-import { effectiveRoutine, routineAppliesOn } from './ruleR';
+import { dayOverrideOf, effectiveRoutine, routineAppliesOn } from './ruleR';
 import { shiftApplies, shiftFor } from './learn';
 import type { EngineBlock, ResolveOptions } from './types';
 
@@ -43,8 +43,11 @@ export function resolveDay(
   const dow = isoDow(hhmmOn(dateISO, '12:00'));
 
   // Rule R (contract §2): the mask decides (legacy day_of_week when it is null/0); day_overrides[dow].active=false switches the day off.
+  // Rule T (contract §3b): a routine with `anchor_routine_id` is a trip LEG glued to another routine. Legs never take part in the
+  // normal chain (not in `after_previous`, not in the mask rule): they are derived from their anchor below.
+  const isLeg = (r: Routine) => !!r.anchor_routine_id;
   const todays = routines
-    .filter((r) => !r.deleted_at && routineAppliesOn(r, dow))
+    .filter((r) => !r.deleted_at && !isLeg(r) && routineAppliesOn(r, dow))
     .sort((a, b) => a.sort_order - b.sort_order);
   const learnOn = opts.learn !== false;
 
@@ -91,8 +94,8 @@ export function resolveDay(
 
   const marginOf = new Map(routines.map((r) => [r.id, r.margin_min ?? null]));
   const blocks: EngineBlock[] = [];
-  for (const c of computed) {
-    if (hiddenRoutineIds.has(c.routine.id)) continue;
+  const visible = computed.filter((c) => !hiddenRoutineIds.has(c.routine.id));
+  for (const c of visible) {
     blocks.push({
       routineId: c.routine.id,
       eventId: null,
@@ -106,9 +109,28 @@ export function resolveDay(
       ...(c.plannedEnd ? { plannedEnd: c.plannedEnd.toISOString(), learnedShiftMin: c.shift } : {}),
     });
   }
+  // Rule T: legs follow the anchor's EFFECTIVE times (weekday override + learned shift). Hidden when the anchor is hidden/skipped/missing
+  // (an orphan, or an anchor that is itself a leg), when the leg is inactive or paused for this weekday, or when its own exception exists.
+  const anchorsToday = new Map(visible.map((c) => [c.routine.id, c]));
+  for (const leg of routines) {
+    if (!isLeg(leg) || leg.deleted_at || !leg.active || hiddenRoutineIds.has(leg.id)) continue;
+    const anchor = anchorsToday.get(leg.anchor_routine_id as string);
+    if (!anchor || (leg.anchor_side !== 'before' && leg.anchor_side !== 'after')) continue;
+    const ov = dayOverrideOf(leg, dow); // only `active` and `duration_min` are honoured on a leg
+    if (ov?.active === false) continue;
+    const dur = ov?.duration_min ?? leg.duration_min;
+    if (dur == null || !(dur > 0)) continue;
+    const start = leg.anchor_side === 'before' ? addMinutes(anchor.start, -dur) : anchor.end;
+    const end = leg.anchor_side === 'before' ? anchor.start : addMinutes(anchor.end, dur);
+    blocks.push({
+      routineId: leg.id, eventId: null, title: leg.title, kind: leg.kind,
+      start: start.toISOString(), end: end.toISOString(),
+      placeId: leg.place_id, companionGoalId: leg.companion_goal_id, marginMin: leg.margin_min ?? null,
+    });
+  }
   for (const e of dayEvents) {
-    // A skipped exception only hides its routine block and adds nothing.
-    if (e.is_exception && e.routine_id && e.status === 'skipped') continue;
+    // Rule W (contract §4b): ANY skipped event (exception or not) occupies no time: it is not a block. A skipped exception also hides its routine (above).
+    if (e.status === 'skipped') continue;
     // Prayer-anchored events are recomputed from this day's prayer times (duration kept);
     // without prayer times the stored starts_at/ends_at are used as-is (§5).
     const anchored = e.anchor_prayer

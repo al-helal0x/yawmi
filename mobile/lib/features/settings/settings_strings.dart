@@ -58,6 +58,7 @@ class SettingsStrings {
 
   static const trips = 'الرحلات';
   static const tracking = 'تتبع الرحلات تلقائياً';
+  static const trackingNeedsLocation = 'يلزم السماح بالوصول إلى الموقع لتشغيل تتبع الرحلات';
   static const trackingHint = 'يسجّل رحلاتك بين أماكنك المعرّفة، ويمكن إيقافه في أي وقت';
 
   static const data = 'البيانات';

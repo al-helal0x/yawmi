@@ -22,7 +22,7 @@ const settings = (o: Partial<UserSettings> = {}): UserSettings => ({
 const routine = (o: Record<string, unknown>): Routine => ({
   ...base, kind: 'other', day_of_week: 1, sort_order: 0, start_mode: 'fixed', start_time: null, start_prayer: null, start_offset_min: 0,
   end_mode: 'fixed', end_time: null, end_prayer: null, end_offset_min: 0, duration_min: null, place_id: null, companion_goal_id: null, color: null,
-  active: true, days_mask: null, day_overrides: {}, from_place_id: null, to_place_id: null, margin_min: null, learn: true, ...o,
+  active: true, days_mask: null, day_overrides: {}, from_place_id: null, to_place_id: null, margin_min: null, learn: true, anchor_routine_id: null, anchor_side: null, ...o,
 } as Routine);
 const event = (o: Record<string, unknown>): CalEvent => ({
   ...base, kind: 'other', status: 'planned', place_id: null, routine_id: null, notes: null, is_exception: false,

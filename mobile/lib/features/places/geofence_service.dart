@@ -13,6 +13,8 @@ import 'places_strings.dart';
 
 export 'geofence_logic.dart' show PlaceEvent, PlaceEventKind;
 
+/// Automatic trip tracking switch (off by default). Place monitoring only runs while it is on.
+const String kPrefsTrackingEnabled = 'tracking_enabled';
 const String kPrefsGeofenceInside = 'geofence_inside';
 const String kPrefsUnknownPlace = 'pending_unknown_place'; // "lat,lon"
 
@@ -31,10 +33,19 @@ List<Place> _places = const [];
 bool get _platformSupported =>
     !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
 
+Future<bool> _trackingEnabled() async {
+  try {
+    return (await SharedPreferences.getInstance()).getBool(kPrefsTrackingEnabled) ?? false;
+  } catch (_) {
+    return false;
+  }
+}
+
 Future<void> initGeofences() async {
   try {
     _placesSub ??= repoOf<Place>().watch().listen((p) => _places = p, onError: (_) {});
-    await startGeofences();
+    // Background location costs battery: it starts only after the user enabled trip tracking (never silently).
+    if (await _trackingEnabled()) await startGeofences();
   } catch (_) {
     // Demo mode / emulator / denied permission: geofencing is optional.
   }
@@ -143,6 +154,7 @@ Future<void> _notifyUnknownPlace(double lat, double lon) async {
 /// initTripTracking(), takes one low-power fix and emits any enter/leave events.
 Future<void> runGeofenceCheckOnce() async {
   try {
+    if (!await _trackingEnabled()) return;
     if (await ensureLocationAccess() != LocationAccess.granted) return;
     final prefs = await SharedPreferences.getInstance();
     final tracker = GeofenceTracker(initialInside: (prefs.getStringList(kPrefsGeofenceInside) ?? const []).toSet());

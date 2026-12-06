@@ -1,0 +1,89 @@
+// OWNER: Member 5. Quick tasks (contracts/phase3_routines.md §8): a task is an `ideas` row with kind='task'.
+// open = status active, ticked = done, urgent = priority 3, optional due date = remind_date. Pure Dart (unit-tested).
+import '../../shared/enums.dart';
+import '../../shared/models/models.dart';
+
+const int kUrgentPriority = 3;
+
+bool isTask(Idea i) => i.kind == IdeaKind.task && i.deletedAt == null;
+
+/// Open = `active`. A task still in `inbox` (created by the generic idea form) is also treated as open so it never
+/// disappears: the Ideas list hides all tasks, and this screen is the only place they live.
+bool isOpenTask(Idea i) => isTask(i) && (i.status == IdeaStatus.active || i.status == IdeaStatus.inbox);
+
+bool isDoneTask(Idea i) => isTask(i) && i.status == IdeaStatus.done;
+
+bool isUrgent(Idea i) => i.priority >= kUrgentPriority;
+
+/// `remind_date` is 'YYYY-MM-DD', so plain string comparison orders dates correctly.
+bool isDueOrOverdue(Idea i, String todayIso) => i.remindDate != null && i.remindDate!.compareTo(todayIso) <= 0;
+
+bool isOverdue(Idea i, String todayIso) => i.remindDate != null && i.remindDate!.compareTo(todayIso) < 0;
+
+String todayIsoOf(DateTime now) =>
+    '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+
+/// Open tasks: urgent first, then due-today-or-overdue, then newest (by creation; id keeps it deterministic).
+List<Idea> openTasks(List<Idea> all, String todayIso) {
+  final out = all.where(isOpenTask).toList();
+  out.sort((a, b) {
+    final ua = isUrgent(a) ? 0 : 1, ub = isUrgent(b) ? 0 : 1;
+    if (ua != ub) return ua.compareTo(ub);
+    final da = isDueOrOverdue(a, todayIso) ? 0 : 1, db = isDueOrOverdue(b, todayIso) ? 0 : 1;
+    if (da != db) return da.compareTo(db);
+    final c = b.createdAt.compareTo(a.createdAt);
+    return c != 0 ? c : a.id.compareTo(b.id);
+  });
+  return out;
+}
+
+/// Ticked tasks, most recently completed (updated) first.
+List<Idea> doneTasks(List<Idea> all) {
+  final out = all.where(isDoneTask).toList();
+  out.sort((a, b) {
+    final c = b.updatedAt.compareTo(a.updatedAt);
+    return c != 0 ? c : a.id.compareTo(b.id);
+  });
+  return out;
+}
+
+/// Compact "today's tasks" list for the day view: the open tasks in the same order, capped at [limit].
+List<Idea> todayTasks(List<Idea> all, String todayIso, {int limit = 5}) {
+  final open = openTasks(all, todayIso);
+  return open.length <= limit ? open : open.sublist(0, limit);
+}
+
+/// A task is born open (`active`); every other kind of idea starts in the inbox.
+IdeaStatus initialStatusFor(IdeaKind kind) => kind == IdeaKind.task ? IdeaStatus.active : IdeaStatus.inbox;
+
+/// Quick add = title only. null for a blank title.
+Idea? newTask(String raw, {String? remindDate}) {
+  final title = raw.trim().replaceAll(RegExp(r'\s+'), ' ');
+  if (title.isEmpty) return null;
+  return Idea.create(title: title, kind: IdeaKind.task, status: IdeaStatus.active, remindDate: remindDate);
+}
+
+// ---- patches applied with `Idea.copyWithJson` ----
+
+/// Ticking sets `done`; un-ticking sets it back to `active`.
+Map<String, dynamic> toggleDonePatch(Idea i) => {'status': i.status == IdeaStatus.done ? IdeaStatus.active.wire : IdeaStatus.done.wire};
+
+/// Urgent = priority 3; un-marking returns to the normal priority 0.
+Map<String, dynamic> toggleUrgentPatch(Idea i) => {'priority': isUrgent(i) ? 0 : kUrgentPriority};
+
+/// Sets or clears the due date. Clearing it also drops the prayer anchor (a prayer reminder needs a date).
+Map<String, dynamic> setDuePatch(String? dateIso) =>
+    dateIso == null ? {'remind_date': null, 'remind_prayer': null, 'remind_offset_min': 0} : {'remind_date': dateIso};
+
+/// Arabic due label: «اليوم» / «غداً» / «متأخرة يوم» / «متأخرة N أيام» / the ISO date.
+String dueLabel(String dueIso, String todayIso) {
+  final d = DateTime.tryParse(dueIso);
+  final t = DateTime.tryParse(todayIso);
+  if (d == null || t == null) return dueIso;
+  final diff = DateTime.utc(d.year, d.month, d.day).difference(DateTime.utc(t.year, t.month, t.day)).inDays;
+  if (diff == 0) return 'اليوم';
+  if (diff == 1) return 'غداً';
+  if (diff == -1) return 'متأخرة يوماً';
+  if (diff < -1) return 'متأخرة ${-diff} أيام';
+  return dueIso;
+}

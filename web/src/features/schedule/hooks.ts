@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRows, useUpsertRow } from '@/shared/lib/useTable';
 import type { Gap, ResolvedBlock } from '@/shared/types/engine';
-import type { PrayerDay, UserSettings } from '@/shared/types/entities';
+import type { CalEvent, PrayerDay, UserSettings } from '@/shared/types/entities';
 import { usePrayerTimes, usePrayerTimesMany } from '@/features/prayer/usePrayerTimes';
 import { useUserSettings } from '@/features/settings/useSettings';
 import { buildDay, dayTotals, type DayTotals } from './engine/buildDay';
@@ -20,6 +20,8 @@ export function useNow(ms = 60_000): Date {
 }
 
 export interface UseDay {
+  /** Rule W: skipped events of the day — they occupy no time; the day view lists them struck-through. */
+  skipped: CalEvent[];
   blocks: EngineBlock[];
   gaps: Gap[];
   prayer: PrayerDay | undefined;

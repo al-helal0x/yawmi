@@ -11,27 +11,57 @@
 import '../../shared/registry.dart';
 
 /// Version 1: first release (phases 1-2). Version 2: phase 3 columns (cursor reset).
-const int kLocalDbVersion = 2;
+/// Version 3: `routines.anchor_routine_id` / `anchor_side` become real, indexed columns (rule T: a trip leg is a
+/// routine glued to its anchor; finding the legs of an anchor must not decode every row).
+const int kLocalDbVersion = 3;
+
+/// Extra real columns of the `routines` table (copied from the row's json on every write).
+const String kRoutinesAnchorColumn = 'anchor_routine_id';
+const String kRoutinesAnchorSideColumn = 'anchor_side';
+const String kRoutinesAnchorIndex = 'routines_anchor_idx';
+
+/// The two anchor columns of a routine json (null for an ordinary routine).
+({String? anchorId, String? side}) anchorColumnsOf(Map<String, dynamic> json) {
+  final id = json['anchor_routine_id'];
+  final side = json['anchor_side'];
+  return (anchorId: id is String && id.isNotEmpty ? id : null, side: side is String && side.isNotEmpty ? side : null);
+}
 
 const String kSyncMetaDdl = 'CREATE TABLE IF NOT EXISTS sync_meta (table_name TEXT PRIMARY KEY, last_pulled_at TEXT)';
 
 List<String> tableDdl(String t) => [
       'CREATE TABLE IF NOT EXISTS "$t" ('
           'id TEXT PRIMARY KEY, json TEXT NOT NULL, updated_at TEXT NOT NULL, '
-          'deleted_at TEXT, dirty INTEGER NOT NULL DEFAULT 0)',
+          'deleted_at TEXT, dirty INTEGER NOT NULL DEFAULT 0'
+          '${t == 'routines' ? ', $kRoutinesAnchorColumn TEXT, $kRoutinesAnchorSideColumn TEXT' : ''})',
       'CREATE INDEX IF NOT EXISTS "${t}_dirty_idx" ON "$t" (dirty)',
     ];
 
+const String _anchorIndexDdl = 'CREATE INDEX IF NOT EXISTS $kRoutinesAnchorIndex ON routines ($kRoutinesAnchorColumn)';
+
 /// Statements for a brand-new database.
-List<String> createStatements() => [for (final t in kSyncTables) ...tableDdl(t), kSyncMetaDdl];
+List<String> createStatements() => [for (final t in kSyncTables) ...tableDdl(t), _anchorIndexDdl, kSyncMetaDdl];
 
 /// Statements that bring a database from [oldVersion] to [newVersion]. Never drops a table or a row (dirty rows =
-/// unsynced work must survive); idempotent (`IF NOT EXISTS`).
+/// unsynced work must survive). The only non-idempotent statements are the two `ALTER TABLE ... ADD COLUMN` of v3,
+/// which run once, when the old version is below 3. After running them the caller must also backfill the two
+/// columns from each routine's json ([anchorColumnsOf]) — json1 is not guaranteed on every Android SQLite.
 List<String> upgradeStatements(int oldVersion, int newVersion) {
-  final out = <String>[for (final t in kSyncTables) ...tableDdl(t), kSyncMetaDdl];
+  final out = <String>[for (final t in kSyncTables) ...tableDdl(t)];
+  if (oldVersion < 3 && newVersion >= 3) {
+    out
+      ..add('ALTER TABLE routines ADD COLUMN $kRoutinesAnchorColumn TEXT')
+      ..add('ALTER TABLE routines ADD COLUMN $kRoutinesAnchorSideColumn TEXT');
+  }
+  out
+    ..add(_anchorIndexDdl)
+    ..add(kSyncMetaDdl);
   if (oldVersion < 2 && newVersion >= 2) {
     // phase 3: rows cached by an older build lack the new columns -> force a full re-pull on the next sync
     out.add('DELETE FROM sync_meta');
   }
   return out;
 }
+
+/// True when [upgradeStatements] added the anchor columns and they must be backfilled from the json.
+bool needsAnchorBackfill(int oldVersion, int newVersion) => oldVersion < 3 && newVersion >= 3;

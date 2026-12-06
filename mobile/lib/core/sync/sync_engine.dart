@@ -16,13 +16,53 @@ import 'package:workmanager/workmanager.dart';
 import '../../app/env.dart';
 import '../../shared/registry.dart';
 import '../db/local_database.dart';
-import '../db/repo_bootstrap.dart' show localDatabase;
+import '../../features/places/geofence_service.dart' show runGeofenceCheckOnce;
+import '../../features/trips/trip_tracker.dart' show initTripTracking, isTripTrackingEnabled;
+import '../db/repo_bootstrap.dart' show bootstrapRepos, localDatabase;
 import 'supabase_remote.dart';
 import 'sync_core.dart';
 
 export 'sync_core.dart' show SyncStatus;
 
 const _kBackgroundTask = 'yawmiSync';
+
+/// Workmanager task name of the geofence check (Member 5's `runGeofenceCheckOnce`).
+const kGeofenceTask = 'yawmi.geofence.check';
+const _kGeofenceUniqueName = 'yawmi-geofence';
+bool _workmanagerReady = false;
+
+Future<bool> _ensureWorkmanager() async {
+  if (_workmanagerReady) return true;
+  try {
+    if (!Platform.isAndroid) return false;
+    await Workmanager().initialize(syncCallbackDispatcher, isInDebugMode: false);
+    _workmanagerReady = true;
+  } catch (e) {
+    debugPrint('workmanager unavailable: $e');
+  }
+  return _workmanagerReady;
+}
+
+/// Registers (or cancels) the 15-minute background geofence check. Tied to the trip-tracking setting
+/// (`tracking_enabled`, off by default): nothing is scheduled while tracking is off. Android only; NOT tested on a
+/// real device.
+Future<void> updateGeofenceBackground(bool trackingEnabled) async {
+  try {
+    if (!await _ensureWorkmanager()) return;
+    if (trackingEnabled) {
+      await Workmanager().registerPeriodicTask(
+        _kGeofenceUniqueName,
+        kGeofenceTask,
+        frequency: const Duration(minutes: 15),
+        existingWorkPolicy: ExistingWorkPolicy.keep,
+      );
+    } else {
+      await Workmanager().cancelByUniqueName(_kGeofenceUniqueName);
+    }
+  } catch (e) {
+    debugPrint('geofence background task not updated ($e)');
+  }
+}
 
 /// Current sync status. A StreamProvider: read it with `ref.watch(syncStatusProvider).valueOrNull ?? SyncStatus.idle`.
 final syncStatusProvider = StreamProvider<SyncStatus>((ref) async* {
@@ -111,6 +151,7 @@ class SyncEngine with WidgetsBindingObserver {
     });
     if (_signedIn) _onSignedIn();
     unawaited(_registerBackgroundSync());
+    unawaited(isTripTrackingEnabled().then(updateGeofenceBackground)); // tracking is off by default
   }
 
   void _onSignedIn() {
@@ -241,8 +282,7 @@ class SyncEngine with WidgetsBindingObserver {
 
   Future<void> _registerBackgroundSync() async {
     try {
-      if (!Platform.isAndroid) return;
-      await Workmanager().initialize(syncCallbackDispatcher, isInDebugMode: false);
+      if (!await _ensureWorkmanager()) return;
       await Workmanager().registerPeriodicTask(
         'yawmi-periodic-sync',
         _kBackgroundTask,
@@ -276,6 +316,7 @@ class SyncEngine with WidgetsBindingObserver {
 @pragma('vm:entry-point')
 void syncCallbackDispatcher() {
   Workmanager().executeTask((task, inputData) async {
+    if (task == kGeofenceTask) return _runGeofenceTask();
     LocalDatabase? db;
     try {
       WidgetsFlutterBinding.ensureInitialized();
@@ -292,4 +333,20 @@ void syncCallbackDispatcher() {
     }
     return true;
   });
+}
+
+/// Background geofence check (task `yawmi.geofence.check`): only when trip tracking is on (default off). Needs its own
+/// repos in this isolate, then Member 5's one-shot low-power fix. Never throws; always returns true.
+Future<bool> _runGeofenceTask() async {
+  try {
+    WidgetsFlutterBinding.ensureInitialized();
+    if (kIsDemo) return true;
+    if (!await isTripTrackingEnabled()) return true; // same key as the settings switch
+    await bootstrapRepos();
+    await initTripTracking();
+    await runGeofenceCheckOnce();
+  } catch (e) {
+    debugPrint('background geofence check failed: $e');
+  }
+  return true;
 }

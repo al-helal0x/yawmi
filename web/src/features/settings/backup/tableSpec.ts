@@ -8,6 +8,7 @@ export const ENUMS: Record<string, readonly string[]> = {
   block_kind: BlockKindValues, start_mode: StartModeValues, end_mode: EndModeValues, prayer_name: PrayerNameValues, place_kind: PlaceKindValues,
   event_status: EventStatusValues, goal_domain: GoalDomainValues, activity_status: ActivityStatusValues, idea_kind: IdeaKindValues,
   idea_status: IdeaStatusValues, idea_source: IdeaSourceValues, trip_source: TripSourceValues, sleep_source: SleepSourceValues, theme_pref: ThemePrefValues,
+  anchor_side: ['before', 'after'],
 };
 
 /** Columns every table has. `user_id` is deliberately absent: it is always stripped (the owner is the current user). */
@@ -27,6 +28,8 @@ const T: Record<TableName, Record<string, string>> = {
     end_mode: 'e:end_mode', end_time: 'text?', end_prayer: 'e:prayer_name?', end_offset_min: 'int', duration_min: 'int?', place_id: 'uuid?', companion_goal_id: 'uuid?', color: 'text?', active: 'bool',
     // Phase 3 (all optional)
     days_mask: 'int?', day_overrides: 'json', from_place_id: 'uuid?', to_place_id: 'uuid?', margin_min: 'int?', learn: 'bool',
+    // Phase 3b (optional; a SOFT link — no foreign key, a dangling anchor is just an orphan the engine hides): this routine is a trip leg of another routine
+    anchor_routine_id: 'uuid?', anchor_side: 'e:anchor_side?',
   },
   events: {
     title: 'text!', kind: 'e:block_kind', starts_at: 'ts!', ends_at: 'ts!', status: 'e:event_status', place_id: 'uuid?', routine_id: 'uuid?', notes: 'text?', is_exception: 'bool',

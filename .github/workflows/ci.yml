@@ -39,11 +39,43 @@ jobs:
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase3_test.sql
       - name: Migration 0008 is re-runnable
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0008_phase3_routines.sql
+      - name: Phase 3b tests
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase3b_test.sql
+      - name: Migration 0009 is re-runnable
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0009_phase3_anchors.sql
       - name: Seed is re-runnable
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/seed/seed.sql
       - name: Stop
         if: always()
         run: supabase stop --no-backup
+
+  generated:
+    name: Generated files match the committed ones
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Regenerate contracts, migrations and shared models (build/spec.py)
+        run: python build/generate_contracts.py
+      - name: Regenerate reference test vectors
+        run: python tools/phase3_reference.py
+      - name: Fail if a generated file differs from the committed one
+        run: |
+          # --ignore-cr-at-eol: ملفات المشروع قد تُحفَظ بنهايات CRLF بينما المولّدات تكتب LF؛ المحتوى هو الحَكَم لا نهايات الأسطر.
+          paths="contracts/ supabase/migrations web/src/shared mobile/lib/shared"
+          if ! git diff --exit-code --ignore-cr-at-eol -- $paths; then
+            echo "::error::ملف مولَّد يختلف عن المحفوظ. لا تعدّل الملفات المولَّدة يدوياً: التعديل في build/spec.py (المدير) ثم أعد التوليد وارفع الناتج."
+            exit 1
+          fi
+          untracked="$(git ls-files --others --exclude-standard -- $paths)"
+          if [ -n "$untracked" ]; then
+            echo "::error::المولّدات أنتجت ملفات جديدة غير مرفوعة:"
+            echo "$untracked"
+            exit 1
+          fi
 
   functions:
     name: Edge Functions (deno check + test)

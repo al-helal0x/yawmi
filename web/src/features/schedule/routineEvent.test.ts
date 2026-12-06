@@ -9,7 +9,7 @@ const base = { user_id: 'u', created_at: '2026-01-01', updated_at: '', deleted_a
 const R = (o: Partial<Routine> & { id: string }): Routine => ({
   ...base, title: o.id, kind: 'other', day_of_week: 7, sort_order: 1, start_mode: 'fixed', start_time: '08:00', start_prayer: null, start_offset_min: 0,
   end_mode: 'fixed', end_time: '09:00', end_prayer: null, end_offset_min: 0, duration_min: null, place_id: null, companion_goal_id: null, color: null, active: true,
-  days_mask: null, day_overrides: {}, from_place_id: null, to_place_id: null, margin_min: null, learn: true, ...o,
+  days_mask: null, day_overrides: {}, from_place_id: null, to_place_id: null, margin_min: null, learn: true, anchor_routine_id: null, anchor_side: null, ...o,
 });
 
 describe('routine draft', () => {

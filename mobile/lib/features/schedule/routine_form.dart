@@ -10,6 +10,7 @@ import '../../shared/models/models.dart';
 import '../../shared/repo.dart';
 import '../settings/settings_logic.dart';
 import 'routine_logic.dart';
+import 'trip_legs_logic.dart';
 import 'schedule_providers.dart';
 import 'schedule_strings.dart';
 
@@ -24,6 +25,20 @@ TimeOfDay? _parse(String? s) {
   final h = int.tryParse(p[0]);
   final m = int.tryParse(p[1]);
   return h == null || m == null ? null : TimeOfDay(hour: h, minute: m);
+}
+
+/// Form state of one trip leg (rule T): `before` ends where the routine starts, `after` starts where it ends.
+class _Leg {
+  _Leg(this.side);
+  final String side;
+  bool enabled = false;
+  String? other; // the place at the other end (from for `before`, to for `after`)
+  final TextEditingController duration = TextEditingController();
+  bool touched = false; // the user typed a duration: never overwrite it with a prefill
+  bool prefilled = false;
+  Routine? existing;
+  Set<int> off = {}; // weekdays with no trip
+  Map<int, int> durByDay = {}; // weekday -> different duration
 }
 
 class RoutineForm extends ConsumerStatefulWidget {
@@ -41,6 +56,9 @@ class _RoutineFormState extends ConsumerState<RoutineForm> {
   late final TextEditingController _duration;
   late final TextEditingController _order;
   late final TextEditingController _margin;
+  String? _place; // the routine's own place (trip legs start/end here)
+  final _Leg _before = _Leg(kLegBefore);
+  final _Leg _after = _Leg(kLegAfter);
   late BlockKind _kind;
   late Set<int> _days;
   late StartMode _startMode;
@@ -72,6 +90,22 @@ class _RoutineFormState extends ConsumerState<RoutineForm> {
     _days = r != null ? daysOfRoutine(r) : {DateTime.now().weekday};
     _order = TextEditingController(text: '${r?.sortOrder ?? 0}');
     _margin = TextEditingController(text: r?.marginMin?.toString() ?? '');
+    _place = r?.placeId;
+    if (r != null) {
+      final all = ref.read(routinesProvider).valueOrNull ?? const <Routine>[];
+      for (final leg in [_before, _after]) {
+        final e = legOf(all, r.id, leg.side);
+        if (e == null) continue;
+        leg.existing = e;
+        leg.enabled = true;
+        leg.other = leg.side == kLegBefore ? e.fromPlaceId : e.toPlaceId;
+        leg.duration.text = '${e.durationMin ?? ''}';
+        leg.touched = true; // a saved duration is the user's
+        final ov = readLegOverrides(e.dayOverrides);
+        leg.off = ov.off;
+        leg.durByDay = ov.duration;
+      }
+    }
     _companion = r?.companionGoalId;
     _fromPlace = r?.fromPlaceId;
     _toPlace = r?.toPlaceId;
@@ -91,7 +125,7 @@ class _RoutineFormState extends ConsumerState<RoutineForm> {
 
   @override
   void dispose() {
-    for (final c in [_title, _startOffset, _endOffset, _duration, _order, _margin]) {
+    for (final c in [_title, _startOffset, _endOffset, _duration, _order, _margin, _before.duration, _after.duration]) {
       c.dispose();
     }
     super.dispose();
@@ -189,14 +223,186 @@ class _RoutineFormState extends ConsumerState<RoutineForm> {
       'learn': _learn,
       'active': _active,
     };
+    patch['place_id'] = _place;
+    final legErr = _validateLegs();
+    if (legErr != null) {
+      setState(() => _error = legErr);
+      return;
+    }
     final repo = repoOf<Routine>();
     final existing = _r;
+    final Routine saved;
     if (existing != null) {
-      await repo.upsert(existing.copyWithJson(patch));
+      saved = await repo.upsert(existing.copyWithJson(patch));
     } else {
-      await repo.upsert(Routine.create(title: base['title'] as String, dayOfWeek: lowestDay(_days)).copyWithJson(patch));
+      saved = await repo.upsert(Routine.create(title: base['title'] as String, dayOfWeek: lowestDay(_days)).copyWithJson(patch));
     }
+    await _saveLegs(saved);
     if (mounted) Navigator.of(context).pop();
+  }
+
+  // ------------------------------------------------------------------ trip legs (rule T)
+
+  bool get _legsAllowed => _kind != BlockKind.commute;
+
+  String _placeName(List<Place> places, String? id) => places.where((p) => p.id == id).map((p) => p.name).firstOrNull ?? '؟';
+
+  String? _legFrom(_Leg l) => l.side == kLegBefore ? l.other : _place;
+  String? _legTo(_Leg l) => l.side == kLegBefore ? _place : l.other;
+
+  /// Rule P: fill the duration from the matching commute routine / the last 8 trips of this pair (never over a typed value).
+  void _prefill(_Leg l) {
+    if (l.touched && l.duration.text.trim().isNotEmpty) return;
+    final routines = ref.read(routinesProvider).valueOrNull ?? const <Routine>[];
+    final trips = ref.read(scheduleTripsProvider).valueOrNull ?? const <Trip>[];
+    final v = prefillForPair(routines: routines.where((r) => r.anchorRoutineId == null), trips: trips, fromId: _legFrom(l), toId: _legTo(l));
+    if (v != null) {
+      l.duration.text = '$v';
+      l.prefilled = true;
+    }
+  }
+
+  String? _validateLegs() {
+    if (!_legsAllowed) return null;
+    for (final l in [_before, _after]) {
+      if (!l.enabled) continue;
+      if (_place == null || l.other == null) return ScheduleStrings.tripNeeds;
+      if (parseIntBounded(l.duration.text, min: 1, max: 1440) == null) return ScheduleStrings.tripBadDuration;
+    }
+    return null;
+  }
+
+  /// Saves (or removes) the two legs together with the routine; each leg is a normal commute routine glued to it.
+  Future<void> _saveLegs(Routine main) async {
+    final repo = repoOf<Routine>();
+    final places = ref.read(schedulePlacesProvider).valueOrNull ?? const <Place>[];
+    for (final l in [_before, _after]) {
+      final keep = _legsAllowed && l.enabled;
+      if (!keep) {
+        if (l.existing != null) await repo.softDelete(l.existing!.id);
+        continue;
+      }
+      final from = _legFrom(l)!;
+      final to = _legTo(l)!;
+      final patch = <String, dynamic>{
+        'title': legTitle(_placeName(places, from), _placeName(places, to)),
+        'kind': BlockKind.commute.wire,
+        'day_of_week': lowestDay(_days),
+        'days_mask': null, // a leg runs exactly on its anchor's days
+        'day_overrides': pruneOverrides(legOverrides(offDays: l.off, durationByDay: l.durByDay), _days),
+        'start_mode': StartMode.afterPrevious.wire,
+        'start_time': '00:00', // ignored by the engine
+        'start_prayer': null,
+        'start_offset_min': 0,
+        'end_mode': EndMode.duration.wire,
+        'end_time': null,
+        'end_prayer': null,
+        'end_offset_min': 0,
+        'duration_min': parseIntBounded(l.duration.text, min: 1, max: 1440),
+        'from_place_id': from,
+        'to_place_id': to,
+        'anchor_routine_id': main.id,
+        'anchor_side': l.side,
+        'learn': false,
+        'active': main.active,
+        'sort_order': main.sortOrder + 1,
+      };
+      final e = l.existing;
+      if (e != null) {
+        await repo.upsert(e.copyWithJson(patch));
+      } else {
+        await repo.upsert(Routine.create(title: patch['title'] as String, dayOfWeek: lowestDay(_days)).copyWithJson(patch));
+      }
+    }
+  }
+
+  Widget _legCard(_Leg l, List<Place> places, bool dayScope) {
+    final theme = Theme.of(context);
+    final before = l.side == kLegBefore;
+    final dayOff = dayScope && l.off.contains(_scope);
+    return Card(
+      margin: const EdgeInsets.only(top: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(before ? ScheduleStrings.tripBefore : ScheduleStrings.tripAfter),
+            value: l.enabled,
+            onChanged: (v) => setState(() {
+              l.enabled = v;
+              if (v) _prefill(l);
+            }),
+          ),
+          if (l.enabled) ...[
+            if (before)
+              PickerField<String?>(
+                label: ScheduleStrings.tripFrom,
+                value: l.other,
+                options: [null, ...places.map((p) => p.id)],
+                labelOf: (id) => id == null ? ScheduleStrings.none : _placeName(places, id),
+                onChanged: (id) => setState(() {
+                  l.other = id;
+                  _prefill(l);
+                }),
+              )
+            else
+              Text('${ScheduleStrings.tripFrom}: ${_place == null ? ScheduleStrings.routinePlace : _placeName(places, _place)}', style: theme.textTheme.bodyMedium),
+            const SizedBox(height: 10),
+            if (before)
+              Text('${ScheduleStrings.tripTo}: ${_place == null ? ScheduleStrings.routinePlace : _placeName(places, _place)}', style: theme.textTheme.bodyMedium)
+            else
+              PickerField<String?>(
+                label: ScheduleStrings.tripTo,
+                value: l.other,
+                options: [null, ...places.map((p) => p.id)],
+                labelOf: (id) => id == null ? ScheduleStrings.none : _placeName(places, id),
+                onChanged: (id) => setState(() {
+                  l.other = id;
+                  _prefill(l);
+                }),
+              ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: l.duration,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: ScheduleStrings.tripMin,
+                helperText: l.prefilled && !l.touched ? ScheduleStrings.tripPrefilled : null,
+                border: const OutlineInputBorder(),
+              ),
+              onChanged: (_) => setState(() {
+                l.touched = true;
+                l.prefilled = false;
+              }),
+            ),
+            if (dayScope) ...[
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(before ? ScheduleStrings.noTripBeforeToday : ScheduleStrings.noTripAfterToday),
+                value: dayOff,
+                onChanged: (v) => setState(() => v ? l.off.add(_scope!) : l.off.remove(_scope)),
+              ),
+              if (!dayOff)
+                TextFormField(
+                  key: ValueKey('${l.side}-$_scope'),
+                  initialValue: l.durByDay[_scope]?.toString() ?? '',
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: ScheduleStrings.tripDiffToday, border: OutlineInputBorder()),
+                  onChanged: (v) {
+                    final n = parseIntBounded(v, min: 1, max: 1440);
+                    if (n == null) {
+                      l.durByDay.remove(_scope);
+                    } else {
+                      l.durByDay[_scope!] = n;
+                    }
+                  },
+                ),
+            ],
+          ],
+        ]),
+      ),
+    );
   }
 
   Future<void> _delete() async {
@@ -211,6 +417,11 @@ class _RoutineFormState extends ConsumerState<RoutineForm> {
       ),
     );
     if (ok == true) {
+      // deleting the routine deletes its trip legs too (they make no sense alone)
+      final all = ref.read(routinesProvider).valueOrNull ?? const <Routine>[];
+      for (final leg in legsOf(all, widget.initial!.id)) {
+        await repoOf<Routine>().softDelete(leg.id);
+      }
       await repoOf<Routine>().softDelete(widget.initial!.id);
       if (mounted) Navigator.of(context).pop();
     }
@@ -378,6 +589,28 @@ class _RoutineFormState extends ConsumerState<RoutineForm> {
               labelOf: (id) => id == null ? ScheduleStrings.none : goals.firstWhere((g) => g.id == id).title,
               onChanged: (id) => setState(() => _companion = id),
             ),
+          ],
+          gap,
+          PickerField<String?>(
+            label: ScheduleStrings.routinePlace,
+            value: _place,
+            options: [null, ...places.map((p) => p.id)],
+            labelOf: placeName,
+            onChanged: (id) => setState(() {
+              _place = id;
+              for (final l in [_before, _after]) {
+                if (l.enabled) _prefill(l);
+              }
+            }),
+            icon: Icons.place_outlined,
+          ),
+          if (_legsAllowed) ...[
+            gap,
+            Text(ScheduleStrings.tripsSection, style: theme.textTheme.labelLarge),
+            const SizedBox(height: 4),
+            Text(ScheduleStrings.tripsHint, style: theme.textTheme.bodySmall),
+            _legCard(_before, places, dayScope),
+            _legCard(_after, places, dayScope),
           ],
           SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text(ScheduleStrings.learnToggle), subtitle: const Text(ScheduleStrings.learnHint), value: _learn, onChanged: (v) => setState(() => _learn = v)),
           SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text(ScheduleStrings.active), value: _active, onChanged: (v) => setState(() => _active = v)),

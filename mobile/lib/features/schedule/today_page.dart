@@ -21,6 +21,7 @@ import 'event_form.dart';
 import 'routine_logic.dart';
 import 'schedule_providers.dart';
 import 'schedule_strings.dart';
+import 'tasks_panel_logic.dart';
 
 String _hhmm(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
@@ -104,6 +105,7 @@ class _Body extends ConsumerWidget {
         ]),
         const SizedBox(height: 10),
         _LedgerCard(ledger: plan.ledger),
+        if (isToday) ...[const SizedBox(height: 10), _TasksPanel(day: plan.date)],
         const SizedBox(height: 14),
         if (plan.blocks.isEmpty)
           Card(
@@ -200,11 +202,14 @@ class _BlockTile extends StatelessWidget {
                   PopupMenuButton<String>(
                     onSelected: (v) => _onMenu(context, v),
                     itemBuilder: (_) => [
-                      if (block.routineId != null && block.eventId == null) ...const [
-                        PopupMenuItem(value: 'doneNow', child: Text(ScheduleStrings.finishedNow)),
-                        PopupMenuItem(value: 'doneAt', child: Text(ScheduleStrings.finishedAt)),
-                        PopupMenuItem(value: 'edit', child: Text(ScheduleStrings.editToday)),
-                        PopupMenuItem(value: 'skip', child: Text(ScheduleStrings.skipToday)),
+                      if (block.routineId != null && block.eventId == null) ...[
+                        // a trip leg follows its routine: no "finished" of its own (nothing to learn from it)
+                        if (routine?.anchorRoutineId == null) ...const [
+                          PopupMenuItem(value: 'doneNow', child: Text(ScheduleStrings.finishedNow)),
+                          PopupMenuItem(value: 'doneAt', child: Text(ScheduleStrings.finishedAt)),
+                        ],
+                        const PopupMenuItem(value: 'edit', child: Text(ScheduleStrings.editToday)),
+                        const PopupMenuItem(value: 'skip', child: Text(ScheduleStrings.skipToday)),
                       ],
                       if (block.eventId != null) ...const [
                         PopupMenuItem(value: 'editEvent', child: Text(ScheduleStrings.editEvent)),
@@ -404,6 +409,90 @@ class _LedgerCard extends StatelessWidget {
           for (final r in rows)
             ListTile(dense: true, title: Text(r.$1), trailing: Text(ScheduleStrings.duration2(r.$2), style: const TextStyle(fontWeight: FontWeight.w600))),
         ],
+      ),
+    );
+  }
+}
+
+/// Phase 3 §8: today's tasks = `ideas` with kind='task'. Open ones: urgent (priority 3) first, then due today /
+/// overdue, then the rest; ticking flips done/active; quick add by title.
+class _TasksPanel extends ConsumerStatefulWidget {
+  const _TasksPanel({required this.day});
+  final DateTime day;
+  @override
+  ConsumerState<_TasksPanel> createState() => _TasksPanelState();
+}
+
+class _TasksPanelState extends ConsumerState<_TasksPanel> {
+  static const _maxShown = 6;
+  final _ctrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _add() async {
+    final t = quickTask(_ctrl.text);
+    if (t == null) return;
+    _ctrl.clear();
+    await repoOf<Idea>().upsert(t);
+  }
+
+  Future<void> _toggle(Idea i) => repoOf<Idea>().upsert(i.copyWithJson(toggledStatusPatch(i)));
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ideas = ref.watch(scheduleIdeasProvider).valueOrNull ?? const <Idea>[];
+    final open = orderOpenTasks(ideas, widget.day);
+    final done = doneToday(ideas, widget.day);
+    final todayIso = toIsoDate(widget.day);
+    final shown = open.take(_maxShown).toList();
+
+    Widget tile(Idea i, {required bool checked}) => CheckboxListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          value: checked,
+          onChanged: (_) => _toggle(i),
+          title: Text(i.title, style: TextStyle(decoration: checked ? TextDecoration.lineThrough : null)),
+          subtitle: !checked && (isUrgent(i) || isDueByToday(i, todayIso))
+              ? Text(
+                  [if (isUrgent(i)) ScheduleStrings.taskUrgent, if (isDueByToday(i, todayIso)) ScheduleStrings.taskDue].join(' · '),
+                  style: TextStyle(color: isUrgent(i) ? theme.colorScheme.error : kBrand, fontSize: 12, fontWeight: FontWeight.w600),
+                )
+              : null,
+        );
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(child: Text(ScheduleStrings.tasksTitle, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700))),
+            TextButton(onPressed: () => context.go('/tasks'), child: const Text(ScheduleStrings.tasksAll)),
+          ]),
+          Row(children: [
+            Expanded(
+              child: TextField(
+                controller: _ctrl,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _add(),
+                decoration: const InputDecoration(hintText: ScheduleStrings.taskHint, isDense: true, border: OutlineInputBorder()),
+              ),
+            ),
+            const SizedBox(width: 8),
+            IconButton.filledTonal(tooltip: ScheduleStrings.taskAdd, onPressed: _add, icon: const Icon(Icons.add)),
+          ]),
+          const SizedBox(height: 4),
+          if (shown.isEmpty && done.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text(ScheduleStrings.tasksEmpty)),
+          for (final i in shown) tile(i, checked: false),
+          if (open.length > _maxShown) Padding(padding: const EdgeInsets.only(top: 2), child: Text(ScheduleStrings.tasksMore(open.length - _maxShown), style: theme.textTheme.bodySmall)),
+          for (final i in done) tile(i, checked: true),
+        ]),
       ),
     );
   }

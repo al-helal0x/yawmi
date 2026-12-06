@@ -18,8 +18,14 @@ class IdeasPage extends ConsumerWidget {
     final ideas = ref.watch(visibleIdeasProvider);
     final status = ref.watch(ideaStatusFilterProvider);
     final query = ref.watch(ideaQueryProvider);
+    final showTasks = ref.watch(ideaShowTasksProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text(IdeasStrings.title)),
+      appBar: AppBar(
+        title: const Text(IdeasStrings.title),
+        actions: [
+          IconButton(tooltip: IdeasStrings.openTasksScreen, icon: const Icon(Icons.task_alt), onPressed: () => context.push('/tasks')),
+        ],
+      ),
       body: Column(
         children: [
           Padding(
@@ -57,6 +63,12 @@ class IdeasPage extends ConsumerWidget {
                       onSelected: (_) => ref.read(ideaStatusFilterProvider.notifier).state = s,
                     ),
                   ),
+                // tasks live on /tasks; this chip lets them show in the list too
+                FilterChip(
+                  label: const Text(IdeasStrings.showTasks),
+                  selected: showTasks,
+                  onSelected: (v) => ref.read(ideaShowTasksProvider.notifier).state = v,
+                ),
               ],
             ),
           ),

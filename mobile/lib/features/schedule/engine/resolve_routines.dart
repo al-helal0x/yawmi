@@ -169,6 +169,7 @@ int learnedShiftFor(Routine r, int dow, Iterable<CalEvent> events) => r.learn ? 
 /// event stores in `starts_at`/`ends_at`. null if the routine does not run that day or its data is unreadable.
 ({DateTime start, DateTime end})? baselineWindow(Routine r, DateTime date, PrayerDay prayer, {DateTime? previousEnd}) {
   final dow = isoDow(date);
+  if (r.anchorRoutineId != null) return null; // a trip leg follows its anchor (rule T): no baseline of its own
   if (!routineApplies(r, dow)) return null;
   return _routineWindow(effectiveRoutine(r, dow), toIsoDate(date), prayer, previousEnd);
 }
@@ -200,9 +201,11 @@ List<ResolvedBlock> resolveDay(
       if (e.isException && e.routineId != null) e.routineId!,
   };
 
-  final todays = routines.where((r) => routineApplies(r, dow)).toList()..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+  // Trip legs (rule T) are resolved after their anchors; they never take part in the after_previous chain.
+  final todays = routines.where((r) => r.anchorRoutineId == null && routineApplies(r, dow)).toList()..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
 
   final blocks = <ResolvedBlock>[];
+  final shown = <String, ResolvedBlock>{}; // displayed routine blocks by routine id (anchors for rule T)
   DateTime? previousEnd;
 
   for (final r in todays) {
@@ -218,7 +221,7 @@ List<ResolvedBlock> resolveDay(
     }
     previousEnd = end;
     if (hiddenRoutineIds.contains(r.id)) continue;
-    blocks.add(ResolvedBlock(
+    final block = ResolvedBlock(
       routineId: r.id,
       title: x.title,
       kind: r.kind,
@@ -226,6 +229,32 @@ List<ResolvedBlock> resolveDay(
       end: end,
       placeId: r.placeId,
       companionGoalId: r.companionGoalId,
+    );
+    shown[r.id] = block;
+    blocks.add(block);
+  }
+
+  // Rule T: a leg glued to its anchor. before: ends where the anchor starts; after: starts where it ends. It runs on
+  // the anchor's days with the anchor's EFFECTIVE (overridden / learned) times; only `active` and `duration_min` of
+  // its own day override count. Hidden when the anchor is hidden/skipped/missing, or its own exception hides it.
+  final legs = routines.where((r) => r.anchorRoutineId != null && r.active && r.deletedAt == null).toList()..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+  for (final leg in legs) {
+    final anchor = shown[leg.anchorRoutineId];
+    if (anchor == null || hiddenRoutineIds.contains(leg.id)) continue;
+    final raw = leg.dayOverrides['$dow'];
+    final ov = raw is Map ? raw : const <dynamic, dynamic>{};
+    if (ov['active'] == false) continue;
+    final dur = (ov['duration_min'] as num?)?.toInt() ?? leg.durationMin;
+    if (dur == null || dur <= 0) continue;
+    final before = leg.anchorSide == 'before';
+    blocks.add(ResolvedBlock(
+      routineId: leg.id,
+      title: leg.title,
+      kind: leg.kind,
+      start: before ? anchor.start.subtract(Duration(minutes: dur)) : anchor.end,
+      end: before ? anchor.start : anchor.end.add(Duration(minutes: dur)),
+      placeId: leg.placeId,
+      companionGoalId: leg.companionGoalId,
     ));
   }
 

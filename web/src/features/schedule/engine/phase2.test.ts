@@ -27,7 +27,7 @@ const at = (t: string, date = DATE) => new Date(`${date}T${t}:00`).toISOString()
 describe('free_gaps_fixed_bedtime.json shared vector', () => {
   const v = vector as any;
   const routines: Routine[] = v.routines.map((r: any) => ({
-    ...base, place_id: null, companion_goal_id: null, color: null, active: true, days_mask: null, day_overrides: {}, from_place_id: null, to_place_id: null, margin_min: null, learn: true, start_time: null, start_prayer: null, start_offset_min: 0,
+    ...base, place_id: null, companion_goal_id: null, color: null, active: true, days_mask: null, day_overrides: {}, from_place_id: null, to_place_id: null, margin_min: null, learn: true, anchor_routine_id: null, anchor_side: null, start_time: null, start_prayer: null, start_offset_min: 0,
     end_time: null, end_prayer: null, end_offset_min: 0, duration_min: null, ...r,
   }));
   const events: CalEvent[] = v.events.map((e: any) => event({ ...e, starts_at: new Date(e.starts_at).toISOString(), ends_at: new Date(e.ends_at).toISOString() }));
@@ -79,16 +79,15 @@ describe('prayer-anchored events', () => {
     expect([hm(b.start), hm(b.end)]).toEqual(['09:00', '09:45']);
   });
   it('skipped anchored event: a skipped exception hides its routine and adds nothing', () => {
-    const r: Routine = { ...base, id: 'r', title: 'r', kind: 'other', day_of_week: 7, sort_order: 1, start_mode: 'fixed', start_time: '16:00', start_prayer: null, start_offset_min: 0, end_mode: 'fixed', end_time: '17:00', end_prayer: null, end_offset_min: 0, duration_min: null, place_id: null, companion_goal_id: null, color: null, active: true, days_mask: null, day_overrides: {}, from_place_id: null, to_place_id: null, margin_min: null, learn: true };
+    const r: Routine = { ...base, id: 'r', title: 'r', kind: 'other', day_of_week: 7, sort_order: 1, start_mode: 'fixed', start_time: '16:00', start_prayer: null, start_offset_min: 0, end_mode: 'fixed', end_time: '17:00', end_prayer: null, end_offset_min: 0, duration_min: null, place_id: null, companion_goal_id: null, color: null, active: true, days_mask: null, day_overrides: {}, from_place_id: null, to_place_id: null, margin_min: null, learn: true, anchor_routine_id: null, anchor_side: null };
     const ex = anchored({ routine_id: 'r', is_exception: true, status: 'skipped' });
     expect(resolveDay(DATE, [r], [ex], PRAYER, settings())).toEqual([]);
   });
-  it('skipped (non-exception) anchored event is still listed, at its recomputed time (contract: events are added as-is)', () => {
-    const [b] = resolveDay(DATE, [], [anchored({ status: 'skipped' })], PRAYER, settings());
-    expect(hm(b.start)).toBe('16:25');
+  it('skipped (non-exception) anchored event occupies no time (rule W, contract §4b: ANY skipped event is not a block)', () => {
+    expect(resolveDay(DATE, [], [anchored({ status: 'skipped' })], PRAYER, settings())).toEqual([]);
   });
   it('an anchored exception replaces its routine block at the recomputed time', () => {
-    const r: Routine = { ...base, id: 'r', title: 'r', kind: 'other', day_of_week: 7, sort_order: 1, start_mode: 'fixed', start_time: '08:00', start_prayer: null, start_offset_min: 0, end_mode: 'fixed', end_time: '09:00', end_prayer: null, end_offset_min: 0, duration_min: null, place_id: null, companion_goal_id: null, color: null, active: true, days_mask: null, day_overrides: {}, from_place_id: null, to_place_id: null, margin_min: null, learn: true };
+    const r: Routine = { ...base, id: 'r', title: 'r', kind: 'other', day_of_week: 7, sort_order: 1, start_mode: 'fixed', start_time: '08:00', start_prayer: null, start_offset_min: 0, end_mode: 'fixed', end_time: '09:00', end_prayer: null, end_offset_min: 0, duration_min: null, place_id: null, companion_goal_id: null, color: null, active: true, days_mask: null, day_overrides: {}, from_place_id: null, to_place_id: null, margin_min: null, learn: true, anchor_routine_id: null, anchor_side: null };
     const out = resolveDay(DATE, [r], [anchored({ routine_id: 'r', is_exception: true })], PRAYER, settings());
     expect(out.map((b) => [b.eventId, hm(b.start)])).toEqual([['e', '16:25']]);
   });

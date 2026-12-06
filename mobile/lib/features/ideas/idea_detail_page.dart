@@ -95,11 +95,11 @@ class _IdeaDetailPageState extends ConsumerState<IdeaDetailPage> {
         _remindPrayer = PrayerName.fajr;
         _remindOffset = 0;
         final t = DateTime.now().add(const Duration(days: 1));
-        _remindDate = '${t.year.toString().padLeft(4, '0')}-${_two(t.month)}-${_two(t.day)}';
+        _remindDate ??= '${t.year.toString().padLeft(4, '0')}-${_two(t.month)}-${_two(t.day)}'; // keep an existing due date
       } else {
         _remindPrayer = null;
         _remindOffset = 0;
-        _remindDate = null;
+        if (_kind != IdeaKind.task) _remindDate = null; // a task's due date outlives its prayer anchor
         _prayerPreview = null;
       }
     });
@@ -163,7 +163,8 @@ class _IdeaDetailPageState extends ConsumerState<IdeaDetailPage> {
       'remind_at': _remindAt?.toUtc().toIso8601String(),
       'remind_prayer': _remindPrayer?.wire,
       'remind_offset_min': _remindPrayer == null ? 0 : _remindOffset,
-      'remind_date': _remindPrayer == null ? null : _remindDate,
+      // a task keeps its due date even without a prayer reminder; other kinds only use a date with a prayer
+      'remind_date': (_remindPrayer == null && _kind != IdeaKind.task) ? null : _remindDate,
     });
     final saved = await repoOf<Idea>().upsert(updated);
     await _syncReminder(saved);
@@ -348,6 +349,32 @@ class _IdeaDetailPageState extends ConsumerState<IdeaDetailPage> {
                     ),
             ),
           ),
+          if (_kind == IdeaKind.task) ...[
+            const SizedBox(height: 12),
+            Card(
+              margin: EdgeInsets.zero,
+              child: ListTile(
+                leading: Icon(Icons.event_available, color: cs.primary),
+                title: Text(_remindDate ?? IdeasStrings.taskNoDue, textDirection: TextDirection.ltr),
+                subtitle: const Text(IdeasStrings.taskDue),
+                onTap: _pickPrayerDate,
+                trailing: _remindDate == null
+                    ? const Icon(Icons.add)
+                    : IconButton(
+                        tooltip: IdeasStrings.taskClearDue,
+                        icon: const Icon(Icons.close),
+                        onPressed: () {
+                          setState(() {
+                            _remindDate = null;
+                            _remindPrayer = null;
+                            _remindOffset = 0;
+                            _prayerPreview = null;
+                          });
+                        },
+                      ),
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           Card(
             margin: EdgeInsets.zero,
