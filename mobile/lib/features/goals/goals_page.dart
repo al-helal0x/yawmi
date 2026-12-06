@@ -1,6 +1,7 @@
 // OWNER: Member 5. Goals with weekly progress and one-tap logging.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../shared/models/models.dart';
 import 'activity_log_sheet.dart';
 import 'goal_form.dart';
 import 'goal_progress.dart';

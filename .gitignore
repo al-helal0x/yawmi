@@ -17,3 +17,5 @@ mobile/windows/
 mobile/macos/
 mobile/linux/
 mobile/analyze.txt
+
+__pycache__/
