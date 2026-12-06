@@ -1,0 +1,109 @@
+{
+  "description": "Rule K. Open task = ideas row with kind 'task' and status inbox or active (done/archived and other kinds are excluded). Urgent = priority >= 3. Order: urgent, then due/overdue (remind_date <= today), then the rest; inside each group the newest created_at first.",
+  "today": "2026-12-06",
+  "tasks": [
+    {
+      "id": "t1",
+      "title": "t1",
+      "kind": "task",
+      "status": "active",
+      "priority": 3,
+      "remind_date": null,
+      "created_at": "2026-12-01"
+    },
+    {
+      "id": "t2",
+      "title": "t2",
+      "kind": "task",
+      "status": "active",
+      "priority": 0,
+      "remind_date": "2026-12-05",
+      "created_at": "2026-12-02"
+    },
+    {
+      "id": "t3",
+      "title": "t3",
+      "kind": "task",
+      "status": "inbox",
+      "priority": 1,
+      "remind_date": "2026-12-06",
+      "created_at": "2026-12-04"
+    },
+    {
+      "id": "t4",
+      "title": "t4",
+      "kind": "task",
+      "status": "active",
+      "priority": 0,
+      "remind_date": null,
+      "created_at": "2026-12-05"
+    },
+    {
+      "id": "t5",
+      "title": "t5",
+      "kind": "task",
+      "status": "active",
+      "priority": 0,
+      "remind_date": null,
+      "created_at": "2026-12-03"
+    },
+    {
+      "id": "t6",
+      "title": "t6",
+      "kind": "task",
+      "status": "done",
+      "priority": 3,
+      "remind_date": null,
+      "created_at": "2026-12-02"
+    },
+    {
+      "id": "t7",
+      "title": "t7",
+      "kind": "task",
+      "status": "archived",
+      "priority": 0,
+      "remind_date": null,
+      "created_at": "2026-12-02"
+    },
+    {
+      "id": "t8",
+      "title": "t8",
+      "kind": "idea",
+      "status": "active",
+      "priority": 3,
+      "remind_date": null,
+      "created_at": "2026-12-05"
+    },
+    {
+      "id": "t9",
+      "title": "t9",
+      "kind": "task",
+      "status": "active",
+      "priority": 3,
+      "remind_date": null,
+      "created_at": "2026-12-05"
+    },
+    {
+      "id": "t10",
+      "title": "t10",
+      "kind": "task",
+      "status": "active",
+      "priority": 2,
+      "remind_date": "2026-12-10",
+      "created_at": "2026-12-06"
+    }
+  ],
+  "expected_open_order": [
+    "t9",
+    "t1",
+    "t3",
+    "t2",
+    "t10",
+    "t4",
+    "t5"
+  ],
+  "expected_urgent": [
+    "t9",
+    "t1"
+  ]
+}

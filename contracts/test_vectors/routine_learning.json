@@ -169,6 +169,24 @@
         "expected_end": "20:07"
       },
       {
+        "name": "an occurrence dated AFTER the day being resolved is ignored",
+        "events": [
+          {
+            "id": "o2026-11-23",
+            "routine_id": "h1",
+            "is_exception": true,
+            "status": "done",
+            "title": "العودة إلى البيت",
+            "kind": "commute",
+            "starts_at": "2026-11-23T19:30",
+            "ends_at": "2026-11-23T20:10",
+            "actual_end_at": "2026-11-23T19:00"
+          }
+        ],
+        "date": "2026-11-16",
+        "expected_end": "20:10"
+      },
+      {
         "name": "other weekday is not affected",
         "events": [
           {

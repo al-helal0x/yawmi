@@ -509,3 +509,10 @@ def gen_migration_p3b():
           "  and ((anchor_routine_id is null) = (anchor_side is null))",
           "  and anchor_routine_id is distinct from id);", ""]
     return "\n".join(o)
+
+
+def gen_migration_p4():
+    """0010: same-owner triggers (reviewed SQL kept verbatim in build/static/0010_same_owner.sql)."""
+    import os
+    src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "0010_same_owner.sql"), encoding="utf-8").read()
+    return "-- GENERATED from build/spec.py + build/static/0010_same_owner.sql. DO NOT EDIT. Owner: Manager.\n" + src.rstrip("\n") + "\n"

@@ -32,12 +32,12 @@ def learned_shift(deviations):
     return (2 * s + n) // (2 * n)  # floor(mean + 0.5), integer-exact
 
 
-def occ_deviations(routine_id, dow, events):
+def occ_deviations(routine_id, dow, events, before):
     obs = []
     for e in events:
         if (e.get("routine_id") == routine_id and e.get("is_exception") and e.get("status") == "done"
                 and e.get("actual_end_at") and not e.get("deleted_at")
-                and iso_dow(e["starts_at"][:10]) == dow):
+                and e["starts_at"][:10] < before and iso_dow(e["starts_at"][:10]) == dow):
             obs.append((e["starts_at"], hm(e["actual_end_at"][11:16]) - hm(e["ends_at"][11:16])))
     return [d for _, d in sorted(obs)]
 
@@ -63,8 +63,9 @@ def prayer_min(prayer, d, name):
 
 def resolve_day(d, routines, events, prayer, learn_events=None):
     dow = iso_dow(d)
-    skipped = {e["routine_id"] for e in events if e.get("is_exception") and e.get("routine_id")
-               and e["starts_at"][:10] == d and not e.get("deleted_at")}
+    exc = {e["routine_id"]: e for e in events if e.get("is_exception") and e.get("routine_id")
+           and e["starts_at"][:10] == d and not e.get("deleted_at")}
+    skipped = set(exc)
     blocks = []
     anchored = [r for r in routines if r.get("anchor_routine_id")]
     for r in sorted([r for r in routines if not r.get("anchor_routine_id")], key=lambda r: r.get("sort_order", 0)):
@@ -79,7 +80,7 @@ def resolve_day(d, routines, events, prayer, learn_events=None):
         else:
             en = st + x["duration_min"]
         if x.get("learn", True):
-            sh = learned_shift(occ_deviations(r["id"], dow, learn_events if learn_events is not None else events))
+            sh = learned_shift(occ_deviations(r["id"], dow, learn_events if learn_events is not None else events, d))
             if sh and en + sh >= st + 5:
                 en += sh
         blocks.append({"id": r["id"], "title": x["title"], "kind": x["kind"], "start": st, "end": en,
@@ -87,6 +88,12 @@ def resolve_day(d, routines, events, prayer, learn_events=None):
     by_id = {b["id"]: b for b in blocks}
     for r in sorted(anchored, key=lambda r: r.get("sort_order", 0)):   # rule T: a trip leg glued to its anchor routine
         a = by_id.get(r["anchor_routine_id"])
+        if a is None and r["anchor_routine_id"] in exc and exc[r["anchor_routine_id"]].get("status") != "skipped":
+            ae = exc[r["anchor_routine_id"]]   # the anchor was replaced by a done/planned exception: glue to its effective times
+            base = next((x for x in routines if x["id"] == ae["routine_id"]), None)
+            if base is not None and applies(base, dow):
+                a = {"start": hm((ae.get("actual_start_at") or ae["starts_at"])[11:16]),
+                     "end": hm((ae.get("actual_end_at") or ae["ends_at"])[11:16])}
         ov = (r.get("day_overrides") or {}).get(str(dow), {})
         if a is None or r["id"] in skipped or not r.get("active", True) or ov.get("active", True) is False:
             continue
@@ -193,8 +200,12 @@ def write_trips():
     rts = [uni, to, back, orphan]
     ex = lambda id, rid, d, st, en: {"id": id, "routine_id": rid, "is_exception": True, "status": "skipped", "title": "x",
                                      "kind": "other", "starts_at": d + "T" + st, "ends_at": d + "T" + en}
-    evs = [ex("e1", "t-back", "2026-11-22", "13:30", "16:00"), ex("e2", "r-uni", "2026-11-23", "08:35", "14:45")]
-    P = {"2026-11-%02d" % d: {"fajr": "05:10"} for d in (15, 16, 17, 22, 23)}
+    ev3 = {"id": "e3", "routine_id": "r-uni", "is_exception": True, "status": "done", "title": "الدوام (أُنجز)", "kind": "university",
+           "starts_at": "2026-11-29T08:35", "ends_at": "2026-11-29T13:30", "actual_start_at": "2026-11-29T08:35", "actual_end_at": "2026-11-29T13:10"}
+    ev4 = {"id": "e4", "routine_id": "r-uni", "is_exception": True, "status": "planned", "title": "الدوام (معدَّل)", "kind": "university",
+           "starts_at": "2026-11-30T09:00", "ends_at": "2026-11-30T12:00"}
+    evs = [ex("e1", "t-back", "2026-11-22", "13:30", "16:00"), ex("e2", "r-uni", "2026-11-23", "08:35", "14:45"), ev3, ev4]
+    P = {"2026-11-%02d" % d: {"fajr": "05:10"} for d in (15, 16, 17, 22, 23, 29, 30)}
     cs = [{"date": d, "expected_blocks": blocks_out(resolve_day(d, rts, evs, P))} for d in sorted(P)]
     m = {c["date"]: c["expected_blocks"] for c in cs}
     T, U, B = "رحلة: البيت ← الجامعة", "الدوام الجامعي", "رحلة: الجامعة ← البيت"
@@ -203,8 +214,35 @@ def write_trips():
     assert m["2026-11-17"] == []                                                                       # Tuesday: nothing
     assert m["2026-11-22"] == [[T, "06:35", "08:35"], [U, "08:35", "13:30"]]                          # this Sunday's return leg skipped
     assert m["2026-11-23"] == []                                                                       # anchor cancelled: both legs vanish
+    assert m["2026-11-29"] == [[T, "06:35", "08:35"], ["الدوام (أُنجز)", "08:35", "13:10"], [B, "13:10", "15:40"]]  # done early: return leg follows the real end (+150 Sunday)
+    assert m["2026-11-30"] == [[T, "07:00", "09:00"], ["الدوام (معدَّل)", "09:00", "12:00"], [B, "12:00", "14:00"]]  # moved day: legs follow
+    led, gaps = ledger(resolve_day("2026-11-16", rts, evs, P), hm("05:10"), hm("22:30"), 15, 10)
+    assert led["accounts"] == {"commute": 240, "margin": 30, "university": 370} and led["free_min"] == 400 and led["crumbs_min"] == 0 and led["balanced"], led
     write("routine_trips.json", {"description": "Rule T. A routine with anchor_routine_id + anchor_side ('before'|'after') is a TRIP LEG glued to its anchor routine: before = ends exactly where the anchor starts (start = anchor.start - duration), after = starts exactly where the anchor ends. It runs on exactly the days the anchor runs (its own days_mask is ignored), follows the anchor's effective times (day overrides, learned shift), honours only active/duration_min in its own day_overrides, and is hidden when the anchor is hidden, skipped or missing (orphan), or when its own skipped exception exists. Legs are not anchors themselves (one level).",
-                                 "routines": rts, "events": evs, "prayer_times": P, "cases": cs})
+                                 "routines": rts, "events": evs, "prayer_times": P, "cases": cs,
+                                 "ledger_case": {"date": "2026-11-16", "window": ["05:10", "22:30"], "trip_margin_min": 15, "safety_margin_pct": 10,
+                                                 "note": "Derived trip legs are real blocks: reports and /stats must count them exactly like the day screen.",
+                                                 "expected_ledger": led, "expected_gaps": gaps}})
+
+def task_order(tasks, today):
+    """Rule K (quick tasks): open = kind 'task' and status in (inbox, active). Urgent = priority >= 3.
+    Groups: urgent, then due (remind_date <= today), then the rest; inside each group newest created first."""
+    op = [t for t in tasks if t["kind"] == "task" and t["status"] in ("inbox", "active")]
+    grp = lambda t: 0 if t["priority"] >= 3 else (1 if t.get("remind_date") and t["remind_date"] <= today else 2)
+    return [t["id"] for t in sorted(op, key=lambda t: (grp(t), [-ord(c) for c in t["created_at"]]))]
+
+
+def write_tasks():
+    T = lambda id, st, pr, rd, cr, kind="task": {"id": id, "title": id, "kind": kind, "status": st, "priority": pr, "remind_date": rd, "created_at": cr}
+    ts = [T("t1", "active", 3, None, "2026-12-01"), T("t2", "active", 0, "2026-12-05", "2026-12-02"), T("t3", "inbox", 1, "2026-12-06", "2026-12-04"),
+          T("t4", "active", 0, None, "2026-12-05"), T("t5", "active", 0, None, "2026-12-03"), T("t6", "done", 3, None, "2026-12-02"),
+          T("t7", "archived", 0, None, "2026-12-02"), T("t8", "active", 3, None, "2026-12-05", kind="idea"), T("t9", "active", 3, None, "2026-12-05"),
+          T("t10", "active", 2, "2026-12-10", "2026-12-06")]
+    exp = task_order(ts, "2026-12-06")
+    assert exp == ["t9", "t1", "t3", "t2", "t10", "t4", "t5"], exp
+    write("tasks.json", {"description": "Rule K. Open task = ideas row with kind 'task' and status inbox or active (done/archived and other kinds are excluded). Urgent = priority >= 3. Order: urgent, then due/overdue (remind_date <= today), then the rest; inside each group the newest created_at first.",
+                         "today": "2026-12-06", "tasks": ts, "expected_open_order": exp, "expected_urgent": ["t9", "t1"]})
+
 
 def write_day_rules():
     D = "2026-11-16"; PW = {D: {"fajr": "05:10", "isha": "18:20"}}
@@ -319,6 +357,7 @@ def main():
                         "cases": [{"name": "no occurrences", "events": [], "date": "2026-11-16", "expected_end": "20:10"},
                                   {"name": "one early arrival (20:00 vs plan 20:10)", "events": [ev1], "date": "2026-11-16", "expected_end": "20:05"},
                                   {"name": "then arrival on plan", "events": [ev1, ev2], "date": "2026-11-16", "expected_end": "20:07"},
+                                  {"name": "an occurrence dated AFTER the day being resolved is ignored", "events": [mk("2026-11-23", "19:00")], "date": "2026-11-16", "expected_end": "20:10"},
                                   {"name": "other weekday is not affected", "events": [ev1, ev2], "date": "2026-11-17", "expected_end": None}]}})
 
     # 4) prayer-anchored sleep
@@ -337,6 +376,7 @@ def main():
                                 "expected_anchored": exp, "expected_fixed": [night_check(l, fixed, PS) for l in logs]})
     write_day_rules()
     write_trips()
+    write_tasks()
     print("ok: reference asserts passed; vectors written")
 
 
