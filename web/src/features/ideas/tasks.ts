@@ -1,5 +1,5 @@
 // Member 3 (phase 3b §8) — quick tasks = `ideas` rows with kind='task'. Pure helpers, unit-tested in tasks.test.ts.
-// open = status 'active', ticked = 'done', urgent = priority 3, optional due date = remind_date ('YYYY-MM-DD').
+// Rule K (contracts/test_vectors/tasks.json): open = status 'inbox' or 'active', ticked = 'done', urgent = priority >= 3, optional due date = remind_date ('YYYY-MM-DD').
 import type { Idea } from '@/shared/types/entities';
 import { newIdea, type IdeaPayload } from './hooks';
 
@@ -22,22 +22,15 @@ export function newTaskPayload(title: string): Omit<IdeaPayload, 'id'> | null {
   return { ...newIdea({ title: t, kind: 'task' }), status: 'active' };
 }
 
-/** Open tasks: urgent first, then due today / overdue (earliest date first), then the newest. */
+/** Rule K order: urgent, then due today / overdue (remind_date <= today), then the rest; inside every group the newest created_at first. */
 export function sortOpenTasks(tasks: Idea[], todayISO: string): Idea[] {
-  const rank = (i: Idea) => {
-    const st = dueState(i, todayISO);
-    return [isUrgent(i) ? 0 : 1, st === 'overdue' || st === 'today' ? 0 : 1] as const;
-  };
-  return [...tasks].sort((a, b) => {
-    const [ua, da] = rank(a), [ub, db] = rank(b);
-    return ua - ub || da - db
-      || (da === 0 ? (a.remind_date ?? '').localeCompare(b.remind_date ?? '') : 0)
-      || b.created_at.localeCompare(a.created_at);
-  });
+  const group = (i: Idea) => (isUrgent(i) ? 0 : (i.remind_date ?? '9999') <= todayISO && i.remind_date ? 1 : 2);
+  return [...tasks].sort((a, b) => group(a) - group(b) || b.created_at.localeCompare(a.created_at));
 }
 
+export const isOpenTask = (i: Pick<Idea, 'kind' | 'deleted_at' | 'status'>) => isTask(i) && (i.status === 'inbox' || i.status === 'active');
 export function openTasks(ideas: Idea[], todayISO: string): Idea[] {
-  return sortOpenTasks(ideas.filter((i) => isTask(i) && i.status === 'active'), todayISO);
+  return sortOpenTasks(ideas.filter(isOpenTask), todayISO);
 }
 /** Ticked tasks, most recently completed first. */
 export function doneTasks(ideas: Idea[]): Idea[] {

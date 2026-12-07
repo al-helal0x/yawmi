@@ -186,17 +186,22 @@ begin
     begin
       execute format('insert into %I (%s) select %s from jsonb_populate_record(null::%I, $1)', t, cols, cols, t)
         using doc || jsonb_build_object('id', gen_random_uuid(), 'user_id', A);
-    exception when insufficient_privilege or foreign_key_violation then ok := true;   -- 42501 من RLS (أو 23503 إن وُجد مشغّل المراجع بين المستخدمين)
+    exception when insufficient_privilege then ok := true;   -- 42501 من RLS فقط: مراجع الصف تخص A نفسه فيمرّ مشغّل 0010 ويرفضه RLS
     end;
-    perform rls_t.check(t || ': B لا يدرج صفاً بـ user_id = A', ok);
+    perform rls_t.check(t || ': B لا يدرج صفاً بـ user_id = A (42501)', ok);
 
     -- نقل ملكية صفه إلى A
     ok := false;
     begin
       execute format('update %I set user_id = $1 where id = $2', t) using A, b_id;
-    exception when insufficient_privilege or foreign_key_violation then ok := true;   -- 42501 من RLS (أو 23503 إن وُجد مشغّل المراجع بين المستخدمين)
+    -- الجداول الأربعة ذات المراجع (صف B يشير إلى صفوف B) يرفضها مشغّل 0010 بـ 23503 قبل RLS؛ والباقي يرفضها RLS بـ 42501.
+    exception when foreign_key_violation then
+      ok := t in ('routines', 'events', 'trips', 'activities');
+    when insufficient_privilege then
+      ok := t not in ('routines', 'events', 'trips', 'activities');
     end;
-    perform rls_t.check(t || ': B لا ينقل ملكية صفه إلى A', ok);
+    perform rls_t.check(t || ': B لا ينقل ملكية صفه إلى A (' ||
+      case when t in ('routines', 'events', 'trips', 'activities') then '23503' else '42501' end || ' بالضبط)', ok);
 
     -- ضوابط إيجابية: B يعدّل صفه ويدرج صفاً جديداً لنفسه
     execute format('update %I set deleted_at = null where id = $1', t) using b_id;

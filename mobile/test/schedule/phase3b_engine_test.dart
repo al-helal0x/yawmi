@@ -54,7 +54,7 @@ void main() {
       });
     }
 
-    test('five cases are covered: normal day, Monday override, no day, own skipped leg, skipped anchor', () => expect((v['cases'] as List).length, 5));
+    test('seven cases: normal, Monday override, no day, own skipped leg, skipped anchor, done anchor, planned anchor', () => expect((v['cases'] as List).length, 7));
 
     Routine leg(String id) => routines.firstWhere((r) => r.id == id);
     final d = DateTime(2026, 11, 15);

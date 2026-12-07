@@ -78,7 +78,8 @@ export function resolveDay(
     let plannedEnd: Date | undefined;
     let shift = 0;
     if (learnOn && r.learn !== false) {
-      const sh = shiftFor(r.id, dow, events.filter((e) => !e.deleted_at));
+      // Only occurrences dated BEFORE the day being resolved count (contract §4): a later finish never rewrites an earlier day.
+      const sh = shiftFor(r.id, dow, events.filter((e) => !e.deleted_at && toISODate(new Date(e.starts_at)) < dateISO));
       if (shiftApplies(true, sh, start.getTime(), end.getTime())) { plannedEnd = end; shift = sh; end = addMinutes(end, sh); }
     }
 
@@ -110,8 +111,16 @@ export function resolveDay(
     });
   }
   // Rule T: legs follow the anchor's EFFECTIVE times (weekday override + learned shift). Hidden when the anchor is hidden/skipped/missing
-  // (an orphan, or an anchor that is itself a leg), when the leg is inactive or paused for this weekday, or when its own exception exists.
-  const anchorsToday = new Map(visible.map((c) => [c.routine.id, c]));
+  // (an orphan, an anchor that is itself a leg, or one replaced by a `skipped` exception), when the leg is inactive or paused for this weekday, or when its own exception exists.
+  const anchorsToday = new Map<string, { start: Date; end: Date }>(visible.map((c) => [c.routine.id, { start: c.start, end: c.end }]));
+  // Rule T (§3b): when the anchor is replaced today by a `done` / `planned` exception, the legs glue to that event's effective times
+  // (actual ?? planned). Only `skipped` (or no anchor at all) hides them.
+  const baseIds = new Set(todays.map((r) => r.id));
+  for (const e of dayEvents) {
+    if (!e.is_exception || !e.routine_id || e.status === 'skipped' || !baseIds.has(e.routine_id)) continue;
+    const s = new Date(e.actual_start_at ?? e.starts_at), en = new Date(e.actual_end_at ?? e.ends_at);
+    if (Number.isFinite(s.getTime()) && Number.isFinite(en.getTime())) anchorsToday.set(e.routine_id, { start: s, end: en });
+  }
   for (const leg of routines) {
     if (!isLeg(leg) || leg.deleted_at || !leg.active || hiddenRoutineIds.has(leg.id)) continue;
     const anchor = anchorsToday.get(leg.anchor_routine_id as string);

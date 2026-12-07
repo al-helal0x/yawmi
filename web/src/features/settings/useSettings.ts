@@ -1,6 +1,7 @@
 // OWNER: Member 2 — user_settings access (single row per user; `unique (user_id)` in the schema).
 import { useCallback } from 'react';
 import { useRows, useUpsertRow } from '@/shared/lib/useTable';
+import { useUpdateRow } from '@/features/schedule/useUpdateRow';
 import type { UserSettings } from '@/shared/types/entities';
 import { DEFAULT_BEDTIME_TOLERANCE_MIN, DEFAULT_WAKE_TOLERANCE_MIN } from '@/shared/constants/phase2';
 import { DEFAULT_TRIP_MARGIN_MIN } from '@/shared/constants/phase3';
@@ -36,14 +37,15 @@ export function useUserSettings() {
 export function useSaveSettings() {
   const { row } = useUserSettings();
   const upsert = useUpsertRow('user_settings');
+  const update = useUpdateRow('user_settings');
   const save = useCallback(
     (patch: SettingsPatch) => {
-      if (row) return upsert.mutateAsync({ id: row.id, ...patch });
+      if (row) return update.mutateAsync({ id: row.id, patch });
       // First save: start from the defaults, but never send server-owned columns.
       const { id: _id, user_id: _u, created_at: _c, updated_at: _up, deleted_at: _d, ...defaults } = defaultSettings();
       return upsert.mutateAsync({ ...defaults, ...patch });
     },
-    [row, upsert],
+    [row, upsert, update],
   );
-  return { save, isPending: upsert.isPending, error: upsert.error };
+  return { save, isPending: upsert.isPending || update.isPending, error: upsert.error ?? update.error };
 }

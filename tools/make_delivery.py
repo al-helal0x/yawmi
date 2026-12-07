@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Member helper: package ONLY the files you own into yawmi-member-N-phase2-delivery.zip.
+"""Member helper: package ONLY the files you own into yawmi-member-N-phase3-delivery.zip.
 usage (from the project root):   python tools/make_delivery.py N
 Includes: every file under your writable prefixes (OWNERSHIP.json) + DELIVERY_NOTES.md / DEPS_REQUEST.md / CONTRACT_REQUEST.md if present in the root.
 Skips: read-only files, node_modules, .dart_tool, build outputs, caches."""
@@ -18,7 +18,7 @@ for p in sorted(root.rglob("*")):
     if any(s in "/" + rel for s in SKIP) or rel in ro: continue
     if any(rel.startswith(x) for x in prefixes): files.append(rel)
 notes = [x for x in ("DELIVERY_NOTES.md", "DEPS_REQUEST.md", "CONTRACT_REQUEST.md") if (root / x).exists()]
-out = root.parent / f"yawmi-member-{n}-phase2-delivery.zip"
+out = root.parent / f"yawmi-member-{n}-phase3-delivery.zip"
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     for rel in files + notes: z.write(root / rel, rel)
 print(f"member {n}: {len(files)} files + {len(notes)} notes -> {out}")

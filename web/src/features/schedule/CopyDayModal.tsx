@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Button } from '@/shared/ui';
 import { useRows, useSoftDelete, useUpsertRow } from '@/shared/lib/useTable';
+import { useUpdateRow } from './useUpdateRow';
 import type { Routine } from '@/shared/types/entities';
 import Modal from './Modal';
 import { Toggle } from './formControls';
@@ -20,6 +21,7 @@ export default function CopyDayModal({ fromDay, source, order, onClose }: { from
   const [msg, setMsg] = useState<string | null>(null);
   const all = useRows('routines');
   const upsert = useUpsertRow('routines');
+  const update = useUpdateRow('routines');
   const del = useSoftDelete('routines');
 
   const toggle = (n: number) => setTargets((t) => (t.includes(n) ? t.filter((x) => x !== n) : [...t, n]));
@@ -38,7 +40,7 @@ export default function CopyDayModal({ fromDay, source, order, onClose }: { from
           await Promise.all(rows.filter((r) => routineDays(r).includes(day)).map(async (r) => {
             const rest = routineDays(r).filter((n) => n !== day);
             const change = rest.length ? setRoutineDays(r, rest) : null;
-            if (change) return upsert.mutateAsync({ id: r.id, ...change });
+            if (change) return update.mutateAsync({ id: r.id, patch: change });
             await del.mutateAsync(r.id);
             for (const id of legIdsOf(everyRow, r.id)) await del.mutateAsync(id);
           }));

@@ -82,30 +82,23 @@ void main() {
   group('today\'s tasks panel (§8)', () {
     final today = DateTime(2026, 11, 16);
 
-    test('only kind=task and status=active are open; deleted/done/ideas are not', () {
-      final l = orderOpenTasks([_idea('a'), _idea('b', kind: 'book'), _idea('c', status: 'done'), _idea('d', status: 'inbox')], today);
-      expect(l.map((e) => e.id).toList(), ['a']);
+    test('open = inbox or active tasks; done/archived/other kinds/deleted are not', () {
+      final l = orderOpenTasks([_idea('a'), _idea('b', kind: 'book'), _idea('c', status: 'done'), _idea('d', status: 'inbox'), _idea('e', status: 'archived')], today);
+      expect(l.map((e) => e.id).toSet(), {'a', 'd'});
     });
 
-    test('urgent (priority 3) first, then due today or overdue, then the rest (a future due date before undated)', () {
+    test('groups urgent / due / rest, newest created first inside a group, ties keep input order', () {
       final l = orderOpenTasks([
-        _idea('rest'),
-        _idea('due-today', due: '2026-11-16'),
-        _idea('urgent', priority: 3),
-        _idea('overdue', due: '2026-11-10'),
-        _idea('future', due: '2026-11-20'),
-        _idea('urgent-due', priority: 3, due: '2026-11-12'),
+        _idea('rest-old', created: '2026-11-01T00:00:00Z'),
+        _idea('due-today', due: '2026-11-16', created: '2026-11-02T00:00:00Z'),
+        _idea('urgent-old', priority: 3, created: '2026-11-03T00:00:00Z'),
+        _idea('overdue-new', due: '2026-11-10', created: '2026-11-09T00:00:00Z'),
+        _idea('rest-new', created: '2026-11-08T00:00:00Z'),
+        _idea('urgent-new', priority: 3, created: '2026-11-07T00:00:00Z'),
+        _idea('tie-1', created: '2026-11-04T00:00:00Z'),
+        _idea('tie-2', created: '2026-11-04T00:00:00Z'),
       ], today);
-      expect(l.map((e) => e.id).toList(), ['urgent-due', 'urgent', 'overdue', 'due-today', 'future', 'rest']);
-    });
-
-    test('inside a group: priority, then earlier due date, then oldest', () {
-      final l = orderOpenTasks([
-        _idea('p1-new', priority: 1, created: '2026-11-05T00:00:00Z'),
-        _idea('p2', priority: 2),
-        _idea('p1-old', priority: 1, created: '2026-11-02T00:00:00Z'),
-      ], today);
-      expect(l.map((e) => e.id).toList(), ['p2', 'p1-old', 'p1-new']);
+      expect(l.map((e) => e.id).toList(), ['urgent-new', 'urgent-old', 'overdue-new', 'due-today', 'rest-new', 'tie-1', 'tie-2', 'rest-old']);
     });
 
     test('quick add: kind=task, status=active, blank title ignored', () {

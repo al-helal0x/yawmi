@@ -23,14 +23,14 @@ bool isOverdue(Idea i, String todayIso) => i.remindDate != null && i.remindDate!
 String todayIsoOf(DateTime now) =>
     '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
 
-/// Open tasks: urgent first, then due-today-or-overdue, then newest (by creation; id keeps it deterministic).
+/// Rule K (contracts/test_vectors/tasks.json): three groups — urgent (`priority >= 3`), then due/overdue
+/// (`remind_date <= today`), then the rest — and inside each group the newest `created_at` first (id keeps ties deterministic).
 List<Idea> openTasks(List<Idea> all, String todayIso) {
+  int group(Idea i) => isUrgent(i) ? 0 : (isDueOrOverdue(i, todayIso) ? 1 : 2);
   final out = all.where(isOpenTask).toList();
   out.sort((a, b) {
-    final ua = isUrgent(a) ? 0 : 1, ub = isUrgent(b) ? 0 : 1;
-    if (ua != ub) return ua.compareTo(ub);
-    final da = isDueOrOverdue(a, todayIso) ? 0 : 1, db = isDueOrOverdue(b, todayIso) ? 0 : 1;
-    if (da != db) return da.compareTo(db);
+    final g = group(a).compareTo(group(b));
+    if (g != 0) return g;
     final c = b.createdAt.compareTo(a.createdAt);
     return c != 0 ? c : a.id.compareTo(b.id);
   });

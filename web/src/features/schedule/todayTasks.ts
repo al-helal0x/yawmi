@@ -7,8 +7,10 @@ export const URGENT_PRIORITY = 3;
 /** 0 = urgent (priority 3), 1 = due today or overdue, 2 = any other open task. */
 export type TaskTier = 0 | 1 | 2;
 
-export const isOpenTask = (i: Pick<Idea, 'kind' | 'status' | 'deleted_at'>): boolean => i.kind === 'task' && i.status === 'active' && !i.deleted_at;
-export const isUrgent = (i: Pick<Idea, 'priority'>): boolean => i.priority === URGENT_PRIORITY;
+/** Rule K: open = kind 'task' and status 'inbox' or 'active' (done/archived and other kinds are excluded). */
+export const isOpenTask = (i: Pick<Idea, 'kind' | 'status' | 'deleted_at'>): boolean => i.kind === 'task' && (i.status === 'inbox' || i.status === 'active') && !i.deleted_at;
+/** Rule K: urgent = priority >= 3. */
+export const isUrgent = (i: Pick<Idea, 'priority'>): boolean => i.priority >= URGENT_PRIORITY;
 /** `remind_date` is the optional due date ('YYYY-MM-DD'; ISO dates compare lexicographically). */
 export const isDueByToday = (i: Pick<Idea, 'remind_date'>, todayISO: string): boolean => !!i.remind_date && i.remind_date <= todayISO;
 export const isOverdue = (i: Pick<Idea, 'remind_date'>, todayISO: string): boolean => !!i.remind_date && i.remind_date < todayISO;
@@ -19,15 +21,14 @@ export function taskTier(i: Pick<Idea, 'priority' | 'remind_date'>, todayISO: st
 
 /**
  * Open tasks for the day view: urgent first, then due today / overdue, then the other open tasks (so a task just added with a title only is visible at once).
- * Inside a tier: earliest due date first (no date last), then oldest first.
+ * Inside a group: newest `created_at` first (rule K, tasks.json).
  */
 export function todayTasks(ideas: Idea[], todayISO: string, keepIds: ReadonlySet<string> = new Set()): Idea[] {
-  const key = (i: Idea) => i.remind_date ?? '9999-99-99';
   // `keepIds` = tasks ticked in this session: they stay in the list (struck through) so the tick can be undone; they vanish on the next visit.
   return ideas
     .filter((i) => isOpenTask(i) || (keepIds.has(i.id) && i.kind === 'task' && !i.deleted_at))
     .map((i) => ({ i, tier: taskTier(i, todayISO) }))
-    .sort((a, b) => a.tier - b.tier || key(a.i).localeCompare(key(b.i)) || a.i.created_at.localeCompare(b.i.created_at) || a.i.id.localeCompare(b.i.id))
+    .sort((a, b) => a.tier - b.tier || b.i.created_at.localeCompare(a.i.created_at) || a.i.id.localeCompare(b.i.id))
     .map((x) => x.i);
 }
 

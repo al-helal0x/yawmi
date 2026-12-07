@@ -7,7 +7,8 @@ import '../../shared/time_utils.dart';
 const int kUrgentPriority = 3;
 
 bool isTask(Idea i) => i.deletedAt == null && i.kind == IdeaKind.task;
-bool isOpenTask(Idea i) => isTask(i) && i.status == IdeaStatus.active;
+/// Open = `inbox` or `active` (a task made from the generic idea form starts as `inbox`); done/archived are not open.
+bool isOpenTask(Idea i) => isTask(i) && (i.status == IdeaStatus.inbox || i.status == IdeaStatus.active);
 bool isUrgent(Idea i) => i.priority >= kUrgentPriority;
 
 /// Due today or overdue: `remind_date` ('YYYY-MM-DD') on or before [todayIso].
@@ -16,25 +17,24 @@ bool isDueByToday(Idea i, String todayIso) {
   return d != null && d.isNotEmpty && d.compareTo(todayIso) <= 0;
 }
 
-/// Open tasks: urgent first, then due today/overdue, then the rest. Inside each group: higher priority, earlier
-/// due date, then oldest first (stable and deterministic).
+/// Rule K (contracts/test_vectors/tasks.json): open tasks in three groups — urgent (`priority >= 3`), then due today /
+/// overdue (`remind_date <= today`), then the rest; inside each group the NEWEST `created_at` first (ties keep the
+/// input order: Dart's sort is not stable, so the original index breaks them).
 List<Idea> orderOpenTasks(Iterable<Idea> ideas, DateTime today) {
   final todayIso = toIsoDate(today);
   int group(Idea i) => isUrgent(i) ? 0 : (isDueByToday(i, todayIso) ? 1 : 2);
-  final open = ideas.where(isOpenTask).toList();
-  open.sort((a, b) {
-    final g = group(a).compareTo(group(b));
+  final indexed = [for (final e in ideas.where(isOpenTask).indexed) e];
+  indexed.sort((a, b) {
+    final g = group(a.$2).compareTo(group(b.$2));
     if (g != 0) return g;
-    final p = b.priority.compareTo(a.priority);
-    if (p != 0) return p;
-    final da = a.remindDate ?? '9999-12-31';
-    final db = b.remindDate ?? '9999-12-31';
-    final d = da.compareTo(db);
-    if (d != 0) return d;
-    return a.createdAt.compareTo(b.createdAt);
+    final c = b.$2.createdAt.compareTo(a.$2.createdAt);
+    return c != 0 ? c : a.$1.compareTo(b.$1);
   });
-  return open;
+  return [for (final e in indexed) e.$2];
 }
+
+/// The urgent open tasks, in the same order.
+List<Idea> urgentOpenTasks(Iterable<Idea> ideas, DateTime today) => orderOpenTasks(ideas, today).where(isUrgent).toList();
 
 /// Tasks ticked today (so an accidental tick can be undone from the same panel).
 List<Idea> doneToday(Iterable<Idea> ideas, DateTime today) {

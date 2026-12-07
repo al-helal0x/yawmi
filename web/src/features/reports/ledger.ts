@@ -68,14 +68,14 @@ export function ledgerWindow(dateISO: string, prayer: PrayerDay | undefined, set
   return { start, end };
 }
 
-/** Ledger of one engine day. `marginOf(routineId)` supplies routine.margin_min (ResolvedBlock does not carry it). */
+/** Ledger of one engine day. A block's own `marginMin` (EngineBlock from buildDay) wins; else `marginOf(routineId)` supplies routine.margin_min. */
 export function dayLedger(
   blocks: ResolvedBlock[], dateISO: string, win: { start: number; end: number },
   o: { tripMarginMin: number; safetyPct: number; marginOf?: (routineId: string | null) => number | null | undefined },
 ): Ledger {
   const mid = hhmmOn(dateISO, '00:00').getTime();
   const rel = (iso: string) => Math.round((new Date(iso).getTime() - mid) / 60000);
-  const lb: LedgerBlock[] = blocks.map((b) => ({ kind: b.kind, start: rel(b.start), end: rel(b.end), margin_min: b.kind === 'commute' ? o.marginOf?.(b.routineId) ?? null : null }))
+  const lb: LedgerBlock[] = blocks.map((b) => ({ kind: b.kind, start: rel(b.start), end: rel(b.end), margin_min: b.kind === 'commute' ? (b as { marginMin?: number | null }).marginMin ?? o.marginOf?.(b.routineId) ?? null : null }))
     .filter((b) => Number.isFinite(b.start) && Number.isFinite(b.end) && b.end > b.start);
   return ledger(lb, win.start, win.end, o.tripMarginMin, o.safetyPct);
 }

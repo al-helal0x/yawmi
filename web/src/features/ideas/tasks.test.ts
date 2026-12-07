@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Idea } from '@/shared/types/entities';
-import { doneTasks, dueState, newTaskPayload, openTasks, toggledPriority, toggledStatus } from './tasks';
+import { doneTasks, dueState, isUrgent, newTaskPayload, openTasks, toggledPriority, toggledStatus } from './tasks';
 import { filterIdeas, countByStatus } from './filter';
+import vector from '../../../../contracts/test_vectors/tasks.json';
 
 const T = '2026-12-05';
 const mk = (o: Partial<Idea>): Idea => ({
@@ -32,13 +33,13 @@ describe('open task order', () => {
     ];
     expect(ids(openTasks(list, T))).toEqual(['urgent', 'late', 'due', 'new', 'future', 'old']);
   });
-  it('urgent ones are ordered due-first, then newest', () => {
+  it('inside every group the newest created_at comes first (urgent ones too, due date does not reorder)', () => {
     const list = [mk({ id: 'u1', priority: 3, created_at: '2026-12-04T00:00:00Z' }), mk({ id: 'u2', priority: 3, remind_date: T }), mk({ id: 'n', priority: 2 })];
-    expect(ids(openTasks(list, T))).toEqual(['u2', 'u1', 'n']);
+    expect(ids(openTasks(list, T))).toEqual(['u1', 'u2', 'n']);
   });
-  it('only open tasks: ideas, done, inbox and deleted are excluded', () => {
-    const list = [mk({ id: 'a' }), mk({ id: 'idea', kind: 'project' }), mk({ id: 'd', status: 'done' }), mk({ id: 'i', status: 'inbox' }), mk({ id: 'del', deleted_at: '2026-12-02T00:00:00Z' })];
-    expect(ids(openTasks(list, T))).toEqual(['a']);
+  it('open = inbox or active; ideas, done, archived and deleted are excluded', () => {
+    const list = [mk({ id: 'a' }), mk({ id: 'idea', kind: 'project' }), mk({ id: 'd', status: 'done' }), mk({ id: 'i', status: 'inbox', created_at: '2026-12-03T00:00:00Z' }), mk({ id: 'ar', status: 'archived' }), mk({ id: 'del', deleted_at: '2026-12-02T00:00:00Z' })];
+    expect(ids(openTasks(list, T))).toEqual(['i', 'a']);
   });
 });
 
@@ -64,4 +65,15 @@ describe('the ideas list hides tasks by default', () => {
     expect(ids(filterIdeas(all, f('task')))).toEqual(['t']);
   });
   it('status counts of the default view exclude tasks', () => { expect(countByStatus(all).inbox).toBe(1); });
+});
+
+describe('contracts/test_vectors/tasks.json (rule K)', () => {
+  const v = vector as unknown as { today: string; tasks: Partial<Idea>[]; expected_open_order: string[]; expected_urgent: string[] };
+  const rows = v.tasks.map((t) => mk({ ...t, created_at: `${t.created_at}T08:00:00Z` }));
+  it('open order = urgent, due/overdue, rest; newest first inside each group', () => {
+    expect(ids(openTasks(rows, v.today))).toEqual(v.expected_open_order);
+  });
+  it('urgent = priority >= 3 among open tasks', () => {
+    expect(ids(openTasks(rows, v.today).filter(isUrgent))).toEqual(v.expected_urgent);
+  });
 });

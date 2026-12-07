@@ -4,6 +4,7 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { Button, Input } from '@/shared/ui';
 import { useRows, useSoftDelete, useUpsertRow } from '@/shared/lib/useTable';
+import { useUpdateRow } from './useUpdateRow';
 import type { Routine } from '@/shared/types/entities';
 import { BlockKindLabelAr, BlockKindValues, PrayerNameLabelAr, PrayerNameValues } from '@/shared/types/enums';
 import { BLOCK_KIND_COLORS } from '@/shared/types/enums';
@@ -81,6 +82,7 @@ export default function RoutineForm({ routine, defaultDay, onClose, mode = 'all'
   const tripsQ = useRows('trips'); // rule P reads the recorded trips through the data layer only (no import from another feature)
   const upsert = useUpsertRow('routines');
   const softDelete = useSoftDelete('routines');
+  const patchRow = useUpdateRow('routines'); // existing row, some columns: UPDATE ... WHERE id (a partial upsert can fail on NOT NULL)
   // Rule T: the routine and its two legs are saved together. Ids are fixed up front, so a retry after a partial failure upserts the same rows.
   const [mainId] = useState(() => routine?.id ?? crypto.randomUUID());
   const [newLegIds] = useState<Record<LegSide, string>>(() => ({ before: crypto.randomUUID(), after: crypto.randomUUID() }));
@@ -144,14 +146,14 @@ export default function RoutineForm({ routine, defaultDay, onClose, mode = 'all'
     let mainSaved = false;
     try {
       if (dayOnly && routine) {
-        await upsert.mutateAsync({ id: routine.id, day_overrides: draftToDayOverrides(d, routine, dow) });
+        await patchRow.mutateAsync({ id: routine.id, patch: { day_overrides: draftToDayOverrides(d, routine, dow) } });
         mainSaved = true;
         // «لا رحلة عودة اليوم» / «مدة مختلفة اليوم»: written on the legs themselves (only `active` + `duration_min` are honoured there).
         for (const s of LEG_SIDES) {
           const leg = existingLegs[s];
           if (!leg) continue;
           const next = legDayOverrides(leg, dow, legsDay[s]);
-          if (JSON.stringify(next) !== JSON.stringify(leg.day_overrides ?? {})) await upsert.mutateAsync(routineRow(leg, { day_overrides: next }));
+          if (JSON.stringify(next) !== JSON.stringify(leg.day_overrides ?? {})) await patchRow.mutateAsync({ id: leg.id, patch: { day_overrides: next } });
         }
       } else {
         const lowest = Math.min(...d.days);
@@ -187,7 +189,7 @@ export default function RoutineForm({ routine, defaultDay, onClose, mode = 'all'
     if (!routine) return;
     setFailed(false);
     try {
-      await upsert.mutateAsync({ id: routine.id, day_overrides: clearDayOverride(routine.day_overrides, dow) });
+      await patchRow.mutateAsync({ id: routine.id, patch: { day_overrides: clearDayOverride(routine.day_overrides, dow) } });
       onSaved?.();
       onClose();
     } catch { setFailed(true); }
@@ -430,10 +432,10 @@ export default function RoutineForm({ routine, defaultDay, onClose, mode = 'all'
         {tripsFailed && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{TR.saveTripsFailed}</p>}
         <div className="flex items-center justify-end gap-2 pt-1">
           {dayOnly && routine && hasDayOverride(routine, dow) && (
-            <Button type="button" variant="ghost" className="me-auto" onClick={resetDay} disabled={upsert.isPending}>{T.dayOnlyReset}</Button>
+            <Button type="button" variant="ghost" className="me-auto" onClick={resetDay} disabled={upsert.isPending || patchRow.isPending}>{T.dayOnlyReset}</Button>
           )}
           <Button type="button" variant="ghost" onClick={onClose}>{S.cancel}</Button>
-          <Button type="submit" disabled={upsert.isPending || softDelete.isPending}>{upsert.isPending || softDelete.isPending ? S.saving : S.save}</Button>
+          <Button type="submit" disabled={upsert.isPending || patchRow.isPending || softDelete.isPending}>{upsert.isPending || patchRow.isPending || softDelete.isPending ? S.saving : S.save}</Button>
         </div>
       </form>
     </Modal>

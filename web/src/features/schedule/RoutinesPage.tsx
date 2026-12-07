@@ -3,7 +3,8 @@
 import { useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, CalendarDays, Copy, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Button, Card, EmptyState, PageHeader, Spinner } from '@/shared/ui';
-import { useRows, useSoftDelete, useUpsertRow } from '@/shared/lib/useTable';
+import { useRows, useSoftDelete } from '@/shared/lib/useTable';
+import { useUpdateRow } from './useUpdateRow';
 import type { Routine } from '@/shared/types/entities';
 import { BLOCK_KIND_COLORS, BlockKindLabelAr } from '@/shared/types/enums';
 import { isoDow, toISODate } from '@/shared/lib/time';
@@ -28,7 +29,7 @@ export default function RoutinesPage() {
   const routines = useRows('routines');
   const events = useRows('events');
   const places = useRows('places');
-  const upsert = useUpsertRow('routines');
+  const upsert = useUpdateRow('routines'); // partial changes of an existing row: UPDATE ... WHERE id, never a partial upsert
   const del = useSoftDelete('routines');
 
   const order = useMemo(() => Array.from({ length: 7 }, (_, i) => ((settings.week_start_day - 1 + i) % 7) + 1), [settings.week_start_day]);
@@ -65,7 +66,7 @@ export default function RoutinesPage() {
   const copySource = useMemo(() => list.map((r) => ({ ...effectiveRoutine(r, day), active: routineAppliesOn(r, day) })), [list, day]);
 
   const applyOrder = async (next: Routine[]) => {
-    await Promise.all(reorderUpdates(next).map((u) => upsert.mutateAsync(u)));
+    await Promise.all(reorderUpdates(next).map((u) => upsert.mutateAsync({ id: u.id, patch: { sort_order: u.sort_order } })));
   };
   const move = (from: number, to: number) => void applyOrder(moveItem(list, from, to));
   const dropOn = (targetId: string) => {
@@ -169,19 +170,19 @@ export default function RoutinesPage() {
                   {r.learn === false ? (
                     <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
                       <span>{P.learningOff}</span>
-                      <button type="button" className="text-brand underline" onClick={() => upsert.mutate({ id: r.id, learn: true })}>{P.resumeLearning}</button>
+                      <button type="button" className="text-brand underline" onClick={() => upsert.mutate({ id: r.id, patch: { learn: true } })}>{P.resumeLearning}</button>
                     </div>
                   ) : pva && pva.observations > 0 && (
                     <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs">
                       <span dir="auto">{P.averageLine(formatClock(pva.plannedEnd), formatClock(pva.averageEnd))}</span>
                       <span className="text-muted">{pva.applied ? P.averageNote(pva.observations) : P.notApplied}</span>
-                      <button type="button" className="text-brand underline" onClick={() => upsert.mutate({ id: r.id, learn: false })}>{P.resetLearning}</button>
+                      <button type="button" className="text-brand underline" onClick={() => upsert.mutate({ id: r.id, patch: { learn: false } })}>{P.resetLearning}</button>
                     </div>
                   )}
                 </div>
                 <label className="flex cursor-pointer items-center" title={S.toggle}>
                   <input type="checkbox" className="h-4 w-4 accent-brand" checked={r.active} aria-label={`${S.toggle}: ${r.title}`}
-                    onChange={(e) => upsert.mutate({ id: r.id, active: e.target.checked })} />
+                    onChange={(e) => upsert.mutate({ id: r.id, patch: { active: e.target.checked } })} />
                 </label>
                 <div className="flex items-center">
                   <button aria-label={S.moveUp} disabled={i === 0} onClick={() => move(i, i - 1)} className="rounded-lg p-1.5 text-muted hover:bg-slate-100 disabled:opacity-30"><ArrowUp size={16} /></button>

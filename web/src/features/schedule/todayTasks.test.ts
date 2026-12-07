@@ -1,7 +1,8 @@
 // OWNER: Member 2 — tests for the «مهام اليوم» panel logic (contract §8).
 import { describe, expect, it } from 'vitest';
 import type { Idea } from '@/shared/types/entities';
-import { dueState, isOpenTask, newTaskRow, pressingCount, taskTier, TASK_FIELDS, todayTasks, toggleTaskRow } from './todayTasks';
+import tasksVector from '../../../../contracts/test_vectors/tasks.json';
+import { dueState, isOpenTask, isUrgent, newTaskRow, pressingCount, taskTier, TASK_FIELDS, todayTasks, toggleTaskRow } from './todayTasks';
 
 const TODAY = '2026-12-05';
 const I = (o: Partial<Idea> & { id: string }): Idea => ({
@@ -10,9 +11,13 @@ const I = (o: Partial<Idea> & { id: string }): Idea => ({
 });
 
 describe('which ideas are tasks of the panel', () => {
-  it('only kind=task AND status=active AND not deleted', () => {
+  it('rule K: kind=task AND status inbox or active AND not deleted', () => {
     expect(isOpenTask(I({ id: 'a' }))).toBe(true);
-    for (const o of [{ kind: 'plan' }, { status: 'done' }, { status: 'inbox' }, { status: 'archived' }, { deleted_at: '2026-12-02' }] as Partial<Idea>[]) expect(isOpenTask(I({ id: 'x', ...o }))).toBe(false);
+    expect(isOpenTask(I({ id: 'b', status: 'inbox' }))).toBe(true);
+    for (const o of [{ kind: 'plan' }, { status: 'done' }, { status: 'archived' }, { deleted_at: '2026-12-02' }] as Partial<Idea>[]) expect(isOpenTask(I({ id: 'x', ...o }))).toBe(false);
+  });
+  it('rule K: urgent = priority >= 3', () => {
+    expect([0, 2, 3, 4].map((priority) => isUrgent({ priority }))).toEqual([false, false, true, true]);
   });
 });
 
@@ -29,11 +34,11 @@ describe('order: urgent first, then due today/overdue, then the rest', () => {
     I({ id: 'done', status: 'done', priority: 3 }),
     I({ id: 'idea', kind: 'other', priority: 3 }),
   ];
-  it('tiers and tie-breaks', () => {
+  it('groups and tie-breaks (newest first inside a group)', () => {
     expect(todayTasks(ideas, TODAY).map((i) => i.id)).toEqual([
-      'urgent-overdue', 'urgent-nodate',                                      // priority 3 (earliest due first, no date last)
-      'overdue', 'due-today',                                                 // due today or overdue, earliest first
-      'later', 'high-not-urgent', 'plain-old', 'plain-new',                   // other open tasks: dated first, then oldest first
+      'urgent-nodate', 'urgent-overdue',                                      // priority >= 3 (same created_at → id order)
+      'due-today', 'overdue',                                                 // due today or overdue (same created_at → id order)
+      'plain-new', 'plain-old', 'high-not-urgent', 'later',                   // the rest: newest created_at first
     ]);
   });
   it('a task ticked in this session stays listed (so it can be un-ticked) until it is no longer kept', () => {
@@ -71,5 +76,19 @@ describe('quick add and tick', () => {
     expect(done).not.toHaveProperty('search');
     expect(done).not.toHaveProperty('user_id');
     expect(toggleTaskRow({ ...t, status: 'done' }, false).status).toBe('active');
+  });
+});
+
+describe('tasks.json (rule K — the judge)', () => {
+  const v = tasksVector as any;
+  const tasks: Idea[] = v.tasks.map((t: Partial<Idea> & { id: string }) => I(t));
+  it('open order: urgent, then due/overdue, then the rest; newest created_at first inside each', () => {
+    expect(todayTasks(tasks, v.today).map((i) => i.id)).toEqual(v.expected_open_order);
+  });
+  it('urgent set', () => {
+    expect(todayTasks(tasks, v.today).filter(isUrgent).map((i) => i.id)).toEqual(v.expected_urgent);
+  });
+  it('the badge counts urgent + due/overdue open tasks', () => {
+    expect(pressingCount(tasks, v.today)).toBe(4); // t9, t1 (urgent) + t3, t2 (due)
   });
 });

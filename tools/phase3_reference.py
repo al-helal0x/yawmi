@@ -236,7 +236,7 @@ def write_tasks():
     T = lambda id, st, pr, rd, cr, kind="task": {"id": id, "title": id, "kind": kind, "status": st, "priority": pr, "remind_date": rd, "created_at": cr}
     ts = [T("t1", "active", 3, None, "2026-12-01"), T("t2", "active", 0, "2026-12-05", "2026-12-02"), T("t3", "inbox", 1, "2026-12-06", "2026-12-04"),
           T("t4", "active", 0, None, "2026-12-05"), T("t5", "active", 0, None, "2026-12-03"), T("t6", "done", 3, None, "2026-12-02"),
-          T("t7", "archived", 0, None, "2026-12-02"), T("t8", "active", 3, None, "2026-12-05", kind="idea"), T("t9", "active", 3, None, "2026-12-05"),
+          T("t7", "archived", 0, None, "2026-12-02"), T("t8", "active", 3, None, "2026-12-05", kind="other"), T("t9", "active", 3, None, "2026-12-05"),
           T("t10", "active", 2, "2026-12-10", "2026-12-06")]
     exp = task_order(ts, "2026-12-06")
     assert exp == ["t9", "t1", "t3", "t2", "t10", "t4", "t5"], exp

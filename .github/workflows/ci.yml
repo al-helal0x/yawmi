@@ -43,6 +43,10 @@ jobs:
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase3b_test.sql
       - name: Migration 0009 is re-runnable
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0009_phase3_anchors.sql
+      - name: Migration 0010 (same-owner references) applied after 0009 is re-runnable
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0010_same_owner.sql
+      - name: Same-owner tests (0010)
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/same_owner_test.sql
       - name: Seed is re-runnable
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/seed/seed.sql
       - name: Stop
@@ -76,6 +80,19 @@ jobs:
             echo "$untracked"
             exit 1
           fi
+
+  filenames:
+    name: No file/folder names differing only by letter case
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # لينكس يعدّ QuickLog.tsx و quickLog.ts اسمين مختلفين فلا يكشف الخطأ، أما ويندوز/macOS فيخلط بينهما وينكسر tsc.
+      - name: Fail on case-insensitive name collisions
+        run: python .github/scripts/check_filename_case.py .
 
   functions:
     name: Edge Functions (deno check + test)

@@ -106,21 +106,27 @@ int learnedShift(List<int> deviations) {
 
 /// Deviations (actual_end - planned ends_at, minutes) of the `done` occurrence events of routine [routineId] that fell
 /// on ISO weekday [dow], oldest first. Learning key = (routine, weekday).
-List<int> occurrenceDeviations(String routineId, int dow, Iterable<CalEvent> events) {
+///
+/// [before]: only occurrences dated STRICTLY BEFORE this calendar day count (a later or same-day occurrence never
+/// changes an earlier day: what happened on a day is not a prediction for that day). `null` = no limit.
+List<int> occurrenceDeviations(String routineId, int dow, Iterable<CalEvent> events, {DateTime? before}) {
+  final limit = before == null ? null : toIsoDate(before);
   final obs = <(DateTime, int)>[];
   for (final e in events) {
     final actual = e.actualEndAt;
     if (e.routineId != routineId || !e.isException || e.status != EventStatus.done || actual == null || e.deletedAt != null) continue;
     final planned = e.startsAt.toLocal();
     if (isoDow(planned) != dow) continue;
+    if (limit != null && toIsoDate(planned).compareTo(limit) >= 0) continue;
     obs.add((e.startsAt, actual.difference(e.endsAt).inMinutes));
   }
   obs.sort((a, b) => a.$1.compareTo(b.$1));
   return [for (final o in obs) o.$2];
 }
 
-/// Learned shift of [r] for weekday [dow] (0 when learning is off or there is nothing to learn).
-int learnedShiftFor(Routine r, int dow, Iterable<CalEvent> events) => r.learn ? learnedShift(occurrenceDeviations(r.id, dow, events)) : 0;
+/// Learned shift of [r] for weekday [dow] (0 when learning is off or there is nothing to learn); see [before].
+int learnedShiftFor(Routine r, int dow, Iterable<CalEvent> events, {DateTime? before}) =>
+    r.learn ? learnedShift(occurrenceDeviations(r.id, dow, events, before: before)) : 0;
 
 // ---------------------------------------------------------------- resolveDay
 
@@ -174,6 +180,27 @@ int learnedShiftFor(Routine r, int dow, Iterable<CalEvent> events) => r.learn ? 
   return _routineWindow(effectiveRoutine(r, dow), toIsoDate(date), prayer, previousEnd);
 }
 
+/// Rule T: when the anchor's own block is replaced by an exception event of that day, a `done` or `planned` one does
+/// NOT hide the legs: they glue to that event's effective times (`actual_* ?? planned`). A `skipped` one (or a missing
+/// anchor routine) hides them. Returns the effective window as a block, or null.
+ResolvedBlock? _replacedAnchor(String anchorId, List<Routine> routines, List<CalEvent> dayEvents, int dow) {
+  CalEvent? ev;
+  for (final e in dayEvents) {
+    if (e.isException && e.routineId == anchorId) ev = e; // the last one wins (as the reference)
+  }
+  if (ev == null || ev.status == EventStatus.skipped) return null;
+  final base = routines.where((r) => r.id == anchorId && r.anchorRoutineId == null).firstOrNull;
+  if (base == null || !routineApplies(base, dow)) return null;
+  return ResolvedBlock(
+    eventId: ev.id,
+    routineId: anchorId,
+    title: ev.title,
+    kind: ev.kind,
+    start: (ev.actualStartAt ?? ev.startsAt).toLocal(),
+    end: (ev.actualEndAt ?? ev.endsAt).toLocal(),
+  );
+}
+
 /// Resolves the routines + one-off events of [date] into concrete blocks, sorted by start.
 ///
 ///  * rule R: a routine runs when `days_mask` has the weekday (or legacy `day_of_week`) and its override is not
@@ -214,7 +241,7 @@ List<ResolvedBlock> resolveDay(
     if (w == null) continue; // validation error: ignore the block
     var end = w.end;
     if (applyLearning && r.learn) {
-      final shift = learnedShift(occurrenceDeviations(r.id, dow, events));
+      final shift = learnedShift(occurrenceDeviations(r.id, dow, events, before: date)); // strictly earlier days only
       if (shift != 0 && !end.add(Duration(minutes: shift)).isBefore(w.start.add(const Duration(minutes: kLearnMinEndAfterStartMin)))) {
         end = end.add(Duration(minutes: shift));
       }
@@ -239,7 +266,7 @@ List<ResolvedBlock> resolveDay(
   // its own day override count. Hidden when the anchor is hidden/skipped/missing, or its own exception hides it.
   final legs = routines.where((r) => r.anchorRoutineId != null && r.active && r.deletedAt == null).toList()..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
   for (final leg in legs) {
-    final anchor = shown[leg.anchorRoutineId];
+    final anchor = shown[leg.anchorRoutineId] ?? _replacedAnchor(leg.anchorRoutineId!, routines, dayEvents, dow);
     if (anchor == null || hiddenRoutineIds.contains(leg.id)) continue;
     final raw = leg.dayOverrides['$dow'];
     final ov = raw is Map ? raw : const <dynamic, dynamic>{};
