@@ -143,6 +143,14 @@ P3B = {
 for _t, _f in P3B.items():
     E[_t] = E[_t] + _f
 
+# Phase 4: prayer settings / measurement log live in user_settings (jsonb objects, no new table); a place can be a prayer venue.
+P_PRAYER = {
+    "user_settings": [("prayer_settings", "jsonb", "'{}'"), ("prayer_observations", "jsonb", "'{}'")],
+    "places": [("prayer_venue", "text?", None)],
+}
+for _t, _f in P_PRAYER.items():
+    E[_t] = E[_t] + _f
+
 COMMON = [("id", "uuid"), ("user_id", "uuid"), ("created_at", "timestamptz"),
           ("updated_at", "timestamptz"), ("deleted_at", "timestamptz?")]
 
@@ -516,3 +524,23 @@ def gen_migration_p4():
     import os
     src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "0010_same_owner.sql"), encoding="utf-8").read()
     return "-- GENERATED from build/spec.py + build/static/0010_same_owner.sql. DO NOT EDIT. Owner: Manager.\n" + src.rstrip("\n") + "\n"
+
+
+def gen_migration_prayer():
+    o = ["-- GENERATED from build/spec.py (phase 4, prayer). DO NOT EDIT. Owner: Manager.",
+         "-- Additive only. prayer_settings / prayer_observations are jsonb OBJECTS (see contracts/phase4_prayer.md).", ""]
+    for tb, fs in P_PRAYER.items():
+        for (n, t, d) in fs:
+            bt, nl = split_type(t)
+            line = "alter table %s add column if not exists %s %s%s" % (tb, n, sql_type(bt), "" if nl else " not null")
+            if d is not None:
+                line += " default %s" % d
+            o.append(line + ";")
+    o += ["",
+          "alter table user_settings drop constraint if exists user_settings_prayer_check;",
+          "alter table user_settings add constraint user_settings_prayer_check check (",
+          "  jsonb_typeof(prayer_settings) = 'object' and jsonb_typeof(prayer_observations) = 'object');",
+          "alter table places drop constraint if exists places_prayer_venue_check;",
+          "alter table places add constraint places_prayer_venue_check check (",
+          "  prayer_venue is null or prayer_venue in ('mosque_home', 'mosque_campus', 'mosque_travel'));", ""]
+    return "\n".join(o)

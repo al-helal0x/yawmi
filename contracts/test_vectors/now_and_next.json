@@ -1,0 +1,274 @@
+{
+  "description": "Rule N. current.type is one of event, prayer, gap, commute, margin, sleep, before_window, after_window; a block that STARTS at 'now' is the current one; window end is exclusive. next = first non-margin segment starting strictly after now; minutes_left = ceil((start - now) / 60 s). suggestion: null while in a commute; else the remaining part of the current gap if it has >= 15 whole minutes left, otherwise the next gap of >= 15 minutes after now; usable_min = floor(minutes*(100-safety_margin_pct)/100). 'now' is HH:MM or HH:MM:SS.",
+  "date": "2026-11-17",
+  "prayer_times": {
+    "fajr": "05:10",
+    "sunrise": "06:30",
+    "dhuhr": "11:40",
+    "asr": "14:30",
+    "maghrib": "16:55",
+    "isha": "18:20"
+  },
+  "settings": {
+    "trip_margin_min": 15,
+    "safety_margin_pct": 10,
+    "target_bedtime": "22:30",
+    "wake_prayer": "fajr",
+    "wake_offset_min": 0
+  },
+  "routines": [
+    {
+      "id": "n1",
+      "title": "محاضرة",
+      "kind": "university",
+      "sort_order": 1,
+      "day_of_week": 1,
+      "days_mask": 2,
+      "day_overrides": {},
+      "start_mode": "fixed",
+      "start_time": "09:00",
+      "end_mode": "fixed",
+      "end_time": "10:30",
+      "duration_min": null,
+      "active": true,
+      "learn": true
+    },
+    {
+      "id": "n2",
+      "title": "الباص",
+      "kind": "commute",
+      "sort_order": 2,
+      "day_of_week": 1,
+      "days_mask": 2,
+      "day_overrides": {},
+      "start_mode": "fixed",
+      "start_time": "10:45",
+      "end_mode": "duration",
+      "end_time": null,
+      "duration_min": 30,
+      "active": true,
+      "learn": true
+    },
+    {
+      "id": "n3",
+      "title": "نوم",
+      "kind": "sleep",
+      "sort_order": 3,
+      "day_of_week": 1,
+      "days_mask": 2,
+      "day_overrides": {},
+      "start_mode": "fixed",
+      "start_time": "22:00",
+      "end_mode": "fixed",
+      "end_time": "22:30",
+      "duration_min": null,
+      "active": true,
+      "learn": true
+    }
+  ],
+  "window": [
+    "05:10",
+    "22:30"
+  ],
+  "cases": [
+    {
+      "now": "04:50",
+      "current": {
+        "type": "before_window"
+      },
+      "next": {
+        "title": "صلاة الفجر",
+        "start": "05:17",
+        "minutes_left": 27
+      },
+      "suggestion": {
+        "from": "05:50",
+        "to": "09:00",
+        "minutes": 190,
+        "usable_min": 171
+      }
+    },
+    {
+      "now": "05:10",
+      "current": {
+        "type": "gap"
+      },
+      "next": {
+        "title": "صلاة الفجر",
+        "start": "05:17",
+        "minutes_left": 7
+      },
+      "suggestion": {
+        "from": "05:50",
+        "to": "09:00",
+        "minutes": 190,
+        "usable_min": 171
+      }
+    },
+    {
+      "now": "05:20",
+      "current": {
+        "type": "prayer",
+        "title": "صلاة الفجر",
+        "start": "05:17",
+        "end": "05:50"
+      },
+      "next": {
+        "title": "محاضرة",
+        "start": "09:00",
+        "minutes_left": 220
+      },
+      "suggestion": {
+        "from": "05:50",
+        "to": "09:00",
+        "minutes": 190,
+        "usable_min": 171
+      }
+    },
+    {
+      "now": "07:30:30",
+      "current": {
+        "type": "gap"
+      },
+      "next": {
+        "title": "محاضرة",
+        "start": "09:00",
+        "minutes_left": 90
+      },
+      "suggestion": {
+        "from": "07:30",
+        "to": "09:00",
+        "minutes": 89,
+        "usable_min": 80
+      }
+    },
+    {
+      "now": "09:00",
+      "current": {
+        "type": "event",
+        "title": "محاضرة",
+        "start": "09:00",
+        "end": "10:30"
+      },
+      "next": {
+        "title": "الباص",
+        "start": "10:45",
+        "minutes_left": 105
+      },
+      "suggestion": {
+        "from": "12:15",
+        "to": "14:32",
+        "minutes": 137,
+        "usable_min": 123
+      }
+    },
+    {
+      "now": "10:35",
+      "current": {
+        "type": "margin",
+        "title": "هامش",
+        "start": "10:30",
+        "end": "10:45"
+      },
+      "next": {
+        "title": "الباص",
+        "start": "10:45",
+        "minutes_left": 10
+      },
+      "suggestion": {
+        "from": "12:15",
+        "to": "14:32",
+        "minutes": 137,
+        "usable_min": 123
+      }
+    },
+    {
+      "now": "11:00",
+      "current": {
+        "type": "commute",
+        "title": "الباص",
+        "start": "10:45",
+        "end": "11:15"
+      },
+      "next": {
+        "title": "صلاة الظهر",
+        "start": "11:42",
+        "minutes_left": 42
+      },
+      "suggestion": null
+    },
+    {
+      "now": "11:45",
+      "current": {
+        "type": "prayer",
+        "title": "صلاة الظهر",
+        "start": "11:42",
+        "end": "12:15"
+      },
+      "next": {
+        "title": "صلاة العصر",
+        "start": "14:32",
+        "minutes_left": 167
+      },
+      "suggestion": {
+        "from": "12:15",
+        "to": "14:32",
+        "minutes": 137,
+        "usable_min": 123
+      }
+    },
+    {
+      "now": "13:00",
+      "current": {
+        "type": "gap"
+      },
+      "next": {
+        "title": "صلاة العصر",
+        "start": "14:32",
+        "minutes_left": 92
+      },
+      "suggestion": {
+        "from": "13:00",
+        "to": "14:32",
+        "minutes": 92,
+        "usable_min": 82
+      }
+    },
+    {
+      "now": "17:25:01",
+      "current": {
+        "type": "gap"
+      },
+      "next": {
+        "title": "صلاة العشاء",
+        "start": "18:22",
+        "minutes_left": 57
+      },
+      "suggestion": {
+        "from": "17:25",
+        "to": "18:22",
+        "minutes": 56,
+        "usable_min": 50
+      }
+    },
+    {
+      "now": "22:10",
+      "current": {
+        "type": "sleep",
+        "title": "نوم",
+        "start": "22:00",
+        "end": "22:30"
+      },
+      "next": null,
+      "suggestion": null
+    },
+    {
+      "now": "22:30",
+      "current": {
+        "type": "after_window"
+      },
+      "next": null,
+      "suggestion": null
+    }
+  ]
+}

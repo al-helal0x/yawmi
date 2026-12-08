@@ -1,0 +1,223 @@
+{
+  "description": "Rule C. Observations: walk/return/prayer carry a venue, iqama carries a prayer (minutes between adhan and the congregation). Out-of-range values are dropped first (walk/return > 60, prayer > 90, iqama outside 0..60, negative). A group needs >= 5 remaining observations; median rounds half UP with integers ((a+b+1)//2 for an even count). A suggestion appears only if the median differs from the current value. Output groups sorted by key.",
+  "defaults": {
+    "venues": {
+      "mosque_home": {
+        "prep_min": 5,
+        "walk_min": 8,
+        "prayer_min": 12,
+        "return_min": 8
+      },
+      "mosque_campus": {
+        "prep_min": 4,
+        "walk_min": 6,
+        "prayer_min": 10,
+        "return_min": 6
+      },
+      "mosque_travel": {
+        "prep_min": 3,
+        "walk_min": 5,
+        "prayer_min": 10,
+        "return_min": 2
+      },
+      "home": {
+        "prep_min": 4,
+        "walk_min": 0,
+        "prayer_min": 10,
+        "return_min": 0
+      }
+    },
+    "iqama_offset_min": {
+      "fajr": 20,
+      "dhuhr": 15,
+      "asr": 15,
+      "maghrib": 5,
+      "isha": 15
+    },
+    "jumuah": {
+      "prep_min": 10,
+      "walk_min": 8,
+      "prayer_min": 30,
+      "return_min": 8,
+      "iqama_offset_min": 15
+    },
+    "enabled": {
+      "fajr": true,
+      "dhuhr": true,
+      "asr": true,
+      "maghrib": true,
+      "isha": true
+    },
+    "venue_overrides": []
+  },
+  "observations": [
+    {
+      "kind": "walk",
+      "venue": "mosque_home",
+      "minutes": 7
+    },
+    {
+      "kind": "walk",
+      "venue": "mosque_home",
+      "minutes": 8
+    },
+    {
+      "kind": "walk",
+      "venue": "mosque_home",
+      "minutes": 9
+    },
+    {
+      "kind": "walk",
+      "venue": "mosque_home",
+      "minutes": 10
+    },
+    {
+      "kind": "walk",
+      "venue": "mosque_home",
+      "minutes": 12
+    },
+    {
+      "kind": "walk",
+      "venue": "mosque_home",
+      "minutes": 8
+    },
+    {
+      "kind": "walk",
+      "venue": "mosque_home",
+      "minutes": 70
+    },
+    {
+      "kind": "return",
+      "venue": "mosque_home",
+      "minutes": 8
+    },
+    {
+      "kind": "return",
+      "venue": "mosque_home",
+      "minutes": 9
+    },
+    {
+      "kind": "return",
+      "venue": "mosque_home",
+      "minutes": 10
+    },
+    {
+      "kind": "return",
+      "venue": "mosque_home",
+      "minutes": 8
+    },
+    {
+      "kind": "iqama",
+      "prayer": "dhuhr",
+      "minutes": 12
+    },
+    {
+      "kind": "iqama",
+      "prayer": "dhuhr",
+      "minutes": 14
+    },
+    {
+      "kind": "iqama",
+      "prayer": "dhuhr",
+      "minutes": 15
+    },
+    {
+      "kind": "iqama",
+      "prayer": "dhuhr",
+      "minutes": 15
+    },
+    {
+      "kind": "iqama",
+      "prayer": "dhuhr",
+      "minutes": 16
+    },
+    {
+      "kind": "iqama",
+      "prayer": "dhuhr",
+      "minutes": 13
+    },
+    {
+      "kind": "prayer",
+      "venue": "mosque_campus",
+      "minutes": 9
+    },
+    {
+      "kind": "prayer",
+      "venue": "mosque_campus",
+      "minutes": 10
+    },
+    {
+      "kind": "prayer",
+      "venue": "mosque_campus",
+      "minutes": 10
+    },
+    {
+      "kind": "prayer",
+      "venue": "mosque_campus",
+      "minutes": 11
+    },
+    {
+      "kind": "prayer",
+      "venue": "mosque_campus",
+      "minutes": 12
+    },
+    {
+      "kind": "iqama",
+      "prayer": "fajr",
+      "minutes": 18
+    },
+    {
+      "kind": "iqama",
+      "prayer": "fajr",
+      "minutes": 19
+    },
+    {
+      "kind": "iqama",
+      "prayer": "fajr",
+      "minutes": 20
+    },
+    {
+      "kind": "iqama",
+      "prayer": "fajr",
+      "minutes": 25
+    },
+    {
+      "kind": "iqama",
+      "prayer": "fajr",
+      "minutes": 200
+    }
+  ],
+  "min_observations": 5,
+  "expected": {
+    "suggestions": [
+      {
+        "group": "mosque_home.walk_min",
+        "n": 6,
+        "median": 9,
+        "current": 8
+      }
+    ],
+    "unchanged": [
+      {
+        "group": "iqama.dhuhr",
+        "n": 6,
+        "median": 15
+      },
+      {
+        "group": "mosque_campus.prayer_min",
+        "n": 5,
+        "median": 10
+      }
+    ],
+    "insufficient": [
+      {
+        "group": "iqama.fajr",
+        "n": 4
+      },
+      {
+        "group": "mosque_home.return_min",
+        "n": 4
+      }
+    ]
+  }
+}

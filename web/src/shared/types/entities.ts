@@ -26,6 +26,8 @@ export interface UserSettings extends BaseRow {
   wake_prayer: PrayerName | null;
   wake_offset_min: number;
   trip_margin_min: number;
+  prayer_settings: Record<string, unknown>;
+  prayer_observations: Record<string, unknown>;
 }
 
 export interface Place extends BaseRow {
@@ -35,6 +37,7 @@ export interface Place extends BaseRow {
   longitude: number;
   radius_m: number;
   note: string | null;
+  prayer_venue: string | null;
 }
 
 export interface Goal extends BaseRow {

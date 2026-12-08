@@ -1,0 +1,154 @@
+{
+  "description": "Same day with and without the generated prayer blocks: generated blocks are deducted BEFORE gaps are computed; gaps keep the 15-minute minimum and usable_min = floor(minutes*(100-safety_margin_pct)/100).",
+  "settings": {
+    "trip_margin_min": 15,
+    "safety_margin_pct": 10,
+    "target_bedtime": "22:30",
+    "wake_prayer": "fajr",
+    "wake_offset_min": 0
+  },
+  "cases": [
+    {
+      "scenario": "university_day_explicit_prayers",
+      "without_prayer": {
+        "gaps": [
+          {
+            "start": "05:10",
+            "end": "07:35",
+            "minutes": 145,
+            "usable_min": 130
+          },
+          {
+            "start": "13:45",
+            "end": "14:30",
+            "minutes": 45,
+            "usable_min": 40
+          },
+          {
+            "start": "16:45",
+            "end": "17:00",
+            "minutes": 15,
+            "usable_min": 13
+          },
+          {
+            "start": "20:25",
+            "end": "22:30",
+            "minutes": 125,
+            "usable_min": 112
+          }
+        ],
+        "ledger": {
+          "accounts": {
+            "commute": 295,
+            "course": 120,
+            "margin": 70,
+            "prayer": 45,
+            "university": 170
+          },
+          "free_min": 330,
+          "crumbs_min": 10,
+          "window_min": 1040,
+          "balanced": true
+        }
+      },
+      "with_prayer": {
+        "gaps": [
+          {
+            "start": "05:50",
+            "end": "07:35",
+            "minutes": 105,
+            "usable_min": 94
+          },
+          {
+            "start": "13:45",
+            "end": "14:30",
+            "minutes": 45,
+            "usable_min": 40
+          },
+          {
+            "start": "20:25",
+            "end": "22:30",
+            "minutes": 125,
+            "usable_min": 112
+          }
+        ],
+        "ledger": {
+          "accounts": {
+            "commute": 295,
+            "course": 120,
+            "margin": 60,
+            "prayer": 96,
+            "university": 170
+          },
+          "free_min": 275,
+          "crumbs_min": 24,
+          "window_min": 1040,
+          "balanced": true
+        }
+      }
+    },
+    {
+      "scenario": "home_day",
+      "without_prayer": {
+        "gaps": [
+          {
+            "start": "05:10",
+            "end": "22:30",
+            "minutes": 1040,
+            "usable_min": 936
+          }
+        ],
+        "ledger": {
+          "accounts": {},
+          "free_min": 1040,
+          "crumbs_min": 0,
+          "window_min": 1040,
+          "balanced": true
+        }
+      },
+      "with_prayer": {
+        "gaps": [
+          {
+            "start": "05:50",
+            "end": "11:42",
+            "minutes": 352,
+            "usable_min": 316
+          },
+          {
+            "start": "12:15",
+            "end": "14:32",
+            "minutes": 137,
+            "usable_min": 123
+          },
+          {
+            "start": "15:05",
+            "end": "16:47",
+            "minutes": 102,
+            "usable_min": 91
+          },
+          {
+            "start": "17:20",
+            "end": "18:22",
+            "minutes": 62,
+            "usable_min": 55
+          },
+          {
+            "start": "18:55",
+            "end": "22:30",
+            "minutes": 215,
+            "usable_min": 193
+          }
+        ],
+        "ledger": {
+          "accounts": {
+            "prayer": 165
+          },
+          "free_min": 868,
+          "crumbs_min": 7,
+          "window_min": 1040,
+          "balanced": true
+        }
+      }
+    }
+  ]
+}

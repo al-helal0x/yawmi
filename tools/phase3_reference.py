@@ -380,4 +380,8 @@ def main():
     print("ok: reference asserts passed; vectors written")
 
 
-main()
+
+if __name__ == "__main__":
+    main()
+    import phase4_reference
+    phase4_reference.main()

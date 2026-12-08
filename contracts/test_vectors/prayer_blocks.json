@@ -1,0 +1,888 @@
+{
+  "description": "Rule P. Generated prayer blocks (kind 'prayer', source generated, not stored). Per enabled prayer: jama = adhan + iqama_offset_min (Friday dhuhr uses prayer_settings.jumuah); start = jama - (prep+walk); end = jama + prayer + return. Venue per (ISO weekday, prayer) from venue_overrides (later entries win), default mosque_home. SUPPRESSED when any explicit kind=prayer block STARTS inside the prayer's legal time [adhan, next boundary): fajr->sunrise, dhuhr->asr, asr->maghrib, maghrib->isha, isha->window end. Ownership of minutes: explicit blocks first (earliest start wins), then generated (never overwrite explicit; overlap=true if any generated minute was lost to an explicit block), then trip margins. 'visible' = the minutes the prayer really owns.",
+  "defaults": {
+    "venues": {
+      "mosque_home": {
+        "prep_min": 5,
+        "walk_min": 8,
+        "prayer_min": 12,
+        "return_min": 8
+      },
+      "mosque_campus": {
+        "prep_min": 4,
+        "walk_min": 6,
+        "prayer_min": 10,
+        "return_min": 6
+      },
+      "mosque_travel": {
+        "prep_min": 3,
+        "walk_min": 5,
+        "prayer_min": 10,
+        "return_min": 2
+      },
+      "home": {
+        "prep_min": 4,
+        "walk_min": 0,
+        "prayer_min": 10,
+        "return_min": 0
+      }
+    },
+    "iqama_offset_min": {
+      "fajr": 20,
+      "dhuhr": 15,
+      "asr": 15,
+      "maghrib": 5,
+      "isha": 15
+    },
+    "jumuah": {
+      "prep_min": 10,
+      "walk_min": 8,
+      "prayer_min": 30,
+      "return_min": 8,
+      "iqama_offset_min": 15
+    },
+    "enabled": {
+      "fajr": true,
+      "dhuhr": true,
+      "asr": true,
+      "maghrib": true,
+      "isha": true
+    },
+    "venue_overrides": []
+  },
+  "prayer_times": {
+    "fajr": "05:10",
+    "sunrise": "06:30",
+    "dhuhr": "11:40",
+    "asr": "14:30",
+    "maghrib": "16:55",
+    "isha": "18:20"
+  },
+  "settings": {
+    "trip_margin_min": 15,
+    "safety_margin_pct": 10,
+    "target_bedtime": "22:30",
+    "wake_prayer": "fajr",
+    "wake_offset_min": 0
+  },
+  "scenarios": [
+    {
+      "name": "university_day_explicit_prayers",
+      "date": "2026-11-16",
+      "routines": [
+        {
+          "id": "m1",
+          "title": "المشي إلى محطة العاصمة",
+          "kind": "commute",
+          "sort_order": 1,
+          "day_of_week": 1,
+          "days_mask": 1,
+          "day_overrides": {},
+          "start_mode": "fixed",
+          "start_time": "07:50",
+          "end_mode": "duration",
+          "end_time": null,
+          "duration_min": 30,
+          "active": true,
+          "learn": true
+        },
+        {
+          "id": "m2",
+          "title": "الباص إلى الجامعة",
+          "kind": "commute",
+          "sort_order": 2,
+          "day_of_week": 1,
+          "days_mask": 1,
+          "day_overrides": {},
+          "start_mode": "fixed",
+          "start_time": "08:30",
+          "end_mode": "duration",
+          "end_time": null,
+          "duration_min": 120,
+          "active": true,
+          "learn": true
+        },
+        {
+          "id": "m3",
+          "title": "محاضرة 1",
+          "kind": "university",
+          "sort_order": 3,
+          "day_of_week": 1,
+          "days_mask": 1,
+          "day_overrides": {},
+          "start_mode": "fixed",
+          "start_time": "10:30",
+          "end_mode": "fixed",
+          "end_time": "12:20",
+          "duration_min": null,
+          "active": true,
+          "learn": true
+        },
+        {
+          "id": "m4",
+          "title": "محاضرة 2",
+          "kind": "university",
+          "sort_order": 4,
+          "day_of_week": 1,
+          "days_mask": 1,
+          "day_overrides": {},
+          "start_mode": "fixed",
+          "start_time": "12:30",
+          "end_mode": "fixed",
+          "end_time": "13:30",
+          "duration_min": null,
+          "active": true,
+          "learn": true
+        },
+        {
+          "id": "m5",
+          "title": "صلاة الظهر",
+          "kind": "prayer",
+          "sort_order": 5,
+          "day_of_week": 1,
+          "days_mask": 1,
+          "day_overrides": {},
+          "start_mode": "fixed",
+          "start_time": "13:30",
+          "end_mode": "duration",
+          "end_time": null,
+          "duration_min": 15,
+          "active": true,
+          "learn": true
+        },
+        {
+          "id": "m6",
+          "title": "الباص إلى المعهد",
+          "kind": "commute",
+          "sort_order": 6,
+          "day_of_week": 1,
+          "days_mask": 1,
+          "day_overrides": {},
+          "start_mode": "fixed",
+          "start_time": "14:45",
+          "end_mode": "duration",
+          "end_time": null,
+          "duration_min": 105,
+          "active": true,
+          "learn": true
+        },
+        {
+          "id": "m7",
+          "title": "المعهد",
+          "kind": "course",
+          "sort_order": 7,
+          "day_of_week": 1,
+          "days_mask": 1,
+          "day_overrides": {},
+          "start_mode": "fixed",
+          "start_time": "17:00",
+          "end_mode": "fixed",
+          "end_time": "19:00",
+          "duration_min": null,
+          "active": true,
+          "learn": true
+        },
+        {
+          "id": "m8",
+          "title": "صلاة العشاء",
+          "kind": "prayer",
+          "sort_order": 8,
+          "day_of_week": 1,
+          "days_mask": 1,
+          "day_overrides": {},
+          "start_mode": "fixed",
+          "start_time": "19:00",
+          "end_mode": "duration",
+          "end_time": null,
+          "duration_min": 30,
+          "active": true,
+          "learn": true
+        },
+        {
+          "id": "m9",
+          "title": "العودة إلى البيت",
+          "kind": "commute",
+          "sort_order": 9,
+          "day_of_week": 1,
+          "days_mask": 1,
+          "day_overrides": {},
+          "start_mode": "fixed",
+          "start_time": "19:30",
+          "end_mode": "duration",
+          "end_time": null,
+          "duration_min": 40,
+          "active": true,
+          "learn": true
+        }
+      ],
+      "events": [],
+      "prayer_settings": {
+        "venue_overrides": [
+          {
+            "days": [
+              1
+            ],
+            "prayers": [
+              "dhuhr",
+              "asr"
+            ],
+            "venue": "mosque_campus"
+          },
+          {
+            "days": [
+              1
+            ],
+            "prayers": [
+              "maghrib"
+            ],
+            "venue": "mosque_travel"
+          }
+        ]
+      },
+      "window": [
+        "05:10",
+        "22:30"
+      ],
+      "explicit": [
+        [
+          "المشي إلى محطة العاصمة",
+          "07:50",
+          "08:20"
+        ],
+        [
+          "الباص إلى الجامعة",
+          "08:30",
+          "10:30"
+        ],
+        [
+          "محاضرة 1",
+          "10:30",
+          "12:20"
+        ],
+        [
+          "محاضرة 2",
+          "12:30",
+          "13:30"
+        ],
+        [
+          "صلاة الظهر",
+          "13:30",
+          "13:45"
+        ],
+        [
+          "الباص إلى المعهد",
+          "14:45",
+          "16:30"
+        ],
+        [
+          "المعهد",
+          "17:00",
+          "19:00"
+        ],
+        [
+          "صلاة العشاء",
+          "19:00",
+          "19:30"
+        ],
+        [
+          "العودة إلى البيت",
+          "19:30",
+          "20:10"
+        ]
+      ],
+      "generated": [
+        {
+          "prayer": "fajr",
+          "jama": "05:30",
+          "start": "05:17",
+          "end": "05:50",
+          "overlap": false,
+          "visible": [
+            [
+              "05:17",
+              "05:50"
+            ]
+          ]
+        },
+        {
+          "prayer": "asr",
+          "jama": "14:45",
+          "start": "14:35",
+          "end": "15:01",
+          "overlap": true,
+          "visible": [
+            [
+              "14:35",
+              "14:45"
+            ]
+          ]
+        },
+        {
+          "prayer": "maghrib",
+          "jama": "17:00",
+          "start": "16:52",
+          "end": "17:12",
+          "overlap": true,
+          "visible": [
+            [
+              "16:52",
+              "17:00"
+            ]
+          ]
+        }
+      ],
+      "suppressed": [
+        "dhuhr",
+        "isha"
+      ],
+      "ledger": {
+        "accounts": {
+          "commute": 295,
+          "course": 120,
+          "margin": 60,
+          "prayer": 96,
+          "university": 170
+        },
+        "free_min": 275,
+        "crumbs_min": 24,
+        "window_min": 1040,
+        "balanced": true
+      },
+      "gaps": [
+        {
+          "start": "05:50",
+          "end": "07:35",
+          "minutes": 105,
+          "usable_min": 94
+        },
+        {
+          "start": "13:45",
+          "end": "14:30",
+          "minutes": 45,
+          "usable_min": 40
+        },
+        {
+          "start": "20:25",
+          "end": "22:30",
+          "minutes": 125,
+          "usable_min": 112
+        }
+      ]
+    },
+    {
+      "name": "home_day",
+      "date": "2026-11-17",
+      "routines": [],
+      "events": [],
+      "prayer_settings": {},
+      "window": [
+        "05:10",
+        "22:30"
+      ],
+      "explicit": [],
+      "generated": [
+        {
+          "prayer": "fajr",
+          "jama": "05:30",
+          "start": "05:17",
+          "end": "05:50",
+          "overlap": false,
+          "visible": [
+            [
+              "05:17",
+              "05:50"
+            ]
+          ]
+        },
+        {
+          "prayer": "dhuhr",
+          "jama": "11:55",
+          "start": "11:42",
+          "end": "12:15",
+          "overlap": false,
+          "visible": [
+            [
+              "11:42",
+              "12:15"
+            ]
+          ]
+        },
+        {
+          "prayer": "asr",
+          "jama": "14:45",
+          "start": "14:32",
+          "end": "15:05",
+          "overlap": false,
+          "visible": [
+            [
+              "14:32",
+              "15:05"
+            ]
+          ]
+        },
+        {
+          "prayer": "maghrib",
+          "jama": "17:00",
+          "start": "16:47",
+          "end": "17:20",
+          "overlap": false,
+          "visible": [
+            [
+              "16:47",
+              "17:20"
+            ]
+          ]
+        },
+        {
+          "prayer": "isha",
+          "jama": "18:35",
+          "start": "18:22",
+          "end": "18:55",
+          "overlap": false,
+          "visible": [
+            [
+              "18:22",
+              "18:55"
+            ]
+          ]
+        }
+      ],
+      "suppressed": [],
+      "ledger": {
+        "accounts": {
+          "prayer": 165
+        },
+        "free_min": 868,
+        "crumbs_min": 7,
+        "window_min": 1040,
+        "balanced": true
+      },
+      "gaps": [
+        {
+          "start": "05:50",
+          "end": "11:42",
+          "minutes": 352,
+          "usable_min": 316
+        },
+        {
+          "start": "12:15",
+          "end": "14:32",
+          "minutes": 137,
+          "usable_min": 123
+        },
+        {
+          "start": "15:05",
+          "end": "16:47",
+          "minutes": 102,
+          "usable_min": 91
+        },
+        {
+          "start": "17:20",
+          "end": "18:22",
+          "minutes": 62,
+          "usable_min": 55
+        },
+        {
+          "start": "18:55",
+          "end": "22:30",
+          "minutes": 215,
+          "usable_min": 193
+        }
+      ]
+    },
+    {
+      "name": "friday",
+      "date": "2026-11-20",
+      "routines": [],
+      "events": [],
+      "prayer_settings": {},
+      "window": [
+        "05:10",
+        "22:30"
+      ],
+      "explicit": [],
+      "generated": [
+        {
+          "prayer": "fajr",
+          "jama": "05:30",
+          "start": "05:17",
+          "end": "05:50",
+          "overlap": false,
+          "visible": [
+            [
+              "05:17",
+              "05:50"
+            ]
+          ]
+        },
+        {
+          "prayer": "dhuhr",
+          "jama": "11:55",
+          "start": "11:37",
+          "end": "12:33",
+          "overlap": false,
+          "visible": [
+            [
+              "11:37",
+              "12:33"
+            ]
+          ]
+        },
+        {
+          "prayer": "asr",
+          "jama": "14:45",
+          "start": "14:32",
+          "end": "15:05",
+          "overlap": false,
+          "visible": [
+            [
+              "14:32",
+              "15:05"
+            ]
+          ]
+        },
+        {
+          "prayer": "maghrib",
+          "jama": "17:00",
+          "start": "16:47",
+          "end": "17:20",
+          "overlap": false,
+          "visible": [
+            [
+              "16:47",
+              "17:20"
+            ]
+          ]
+        },
+        {
+          "prayer": "isha",
+          "jama": "18:35",
+          "start": "18:22",
+          "end": "18:55",
+          "overlap": false,
+          "visible": [
+            [
+              "18:22",
+              "18:55"
+            ]
+          ]
+        }
+      ],
+      "suppressed": [],
+      "ledger": {
+        "accounts": {
+          "prayer": 188
+        },
+        "free_min": 845,
+        "crumbs_min": 7,
+        "window_min": 1040,
+        "balanced": true
+      },
+      "gaps": [
+        {
+          "start": "05:50",
+          "end": "11:37",
+          "minutes": 347,
+          "usable_min": 312
+        },
+        {
+          "start": "12:33",
+          "end": "14:32",
+          "minutes": 119,
+          "usable_min": 107
+        },
+        {
+          "start": "15:05",
+          "end": "16:47",
+          "minutes": 102,
+          "usable_min": 91
+        },
+        {
+          "start": "17:20",
+          "end": "18:22",
+          "minutes": 62,
+          "usable_min": 55
+        },
+        {
+          "start": "18:55",
+          "end": "22:30",
+          "minutes": 215,
+          "usable_min": 193
+        }
+      ]
+    },
+    {
+      "name": "late_explicit_prayer",
+      "date": "2026-11-17",
+      "routines": [
+        {
+          "id": "x1",
+          "title": "صلاة الظهر",
+          "kind": "prayer",
+          "sort_order": 1,
+          "day_of_week": 1,
+          "days_mask": 2,
+          "day_overrides": {},
+          "start_mode": "fixed",
+          "start_time": "13:30",
+          "end_mode": "duration",
+          "end_time": null,
+          "duration_min": 15,
+          "active": true,
+          "learn": true
+        }
+      ],
+      "events": [],
+      "prayer_settings": {},
+      "window": [
+        "05:10",
+        "22:30"
+      ],
+      "explicit": [
+        [
+          "صلاة الظهر",
+          "13:30",
+          "13:45"
+        ]
+      ],
+      "generated": [
+        {
+          "prayer": "fajr",
+          "jama": "05:30",
+          "start": "05:17",
+          "end": "05:50",
+          "overlap": false,
+          "visible": [
+            [
+              "05:17",
+              "05:50"
+            ]
+          ]
+        },
+        {
+          "prayer": "asr",
+          "jama": "14:45",
+          "start": "14:32",
+          "end": "15:05",
+          "overlap": false,
+          "visible": [
+            [
+              "14:32",
+              "15:05"
+            ]
+          ]
+        },
+        {
+          "prayer": "maghrib",
+          "jama": "17:00",
+          "start": "16:47",
+          "end": "17:20",
+          "overlap": false,
+          "visible": [
+            [
+              "16:47",
+              "17:20"
+            ]
+          ]
+        },
+        {
+          "prayer": "isha",
+          "jama": "18:35",
+          "start": "18:22",
+          "end": "18:55",
+          "overlap": false,
+          "visible": [
+            [
+              "18:22",
+              "18:55"
+            ]
+          ]
+        }
+      ],
+      "suppressed": [
+        "dhuhr"
+      ],
+      "ledger": {
+        "accounts": {
+          "prayer": 147
+        },
+        "free_min": 886,
+        "crumbs_min": 7,
+        "window_min": 1040,
+        "balanced": true
+      },
+      "gaps": [
+        {
+          "start": "05:50",
+          "end": "13:30",
+          "minutes": 460,
+          "usable_min": 414
+        },
+        {
+          "start": "13:45",
+          "end": "14:32",
+          "minutes": 47,
+          "usable_min": 42
+        },
+        {
+          "start": "15:05",
+          "end": "16:47",
+          "minutes": 102,
+          "usable_min": 91
+        },
+        {
+          "start": "17:20",
+          "end": "18:22",
+          "minutes": 62,
+          "usable_min": 55
+        },
+        {
+          "start": "18:55",
+          "end": "22:30",
+          "minutes": 215,
+          "usable_min": 193
+        }
+      ]
+    },
+    {
+      "name": "fully_cut_by_fixed_appointment",
+      "date": "2026-11-17",
+      "routines": [
+        {
+          "id": "x2",
+          "title": "كورس",
+          "kind": "university",
+          "sort_order": 1,
+          "day_of_week": 1,
+          "days_mask": 2,
+          "day_overrides": {},
+          "start_mode": "fixed",
+          "start_time": "11:30",
+          "end_mode": "fixed",
+          "end_time": "12:30",
+          "duration_min": null,
+          "active": true,
+          "learn": true
+        }
+      ],
+      "events": [],
+      "prayer_settings": {},
+      "window": [
+        "05:10",
+        "22:30"
+      ],
+      "explicit": [
+        [
+          "كورس",
+          "11:30",
+          "12:30"
+        ]
+      ],
+      "generated": [
+        {
+          "prayer": "fajr",
+          "jama": "05:30",
+          "start": "05:17",
+          "end": "05:50",
+          "overlap": false,
+          "visible": [
+            [
+              "05:17",
+              "05:50"
+            ]
+          ]
+        },
+        {
+          "prayer": "dhuhr",
+          "jama": "11:55",
+          "start": "11:42",
+          "end": "12:15",
+          "overlap": true,
+          "visible": []
+        },
+        {
+          "prayer": "asr",
+          "jama": "14:45",
+          "start": "14:32",
+          "end": "15:05",
+          "overlap": false,
+          "visible": [
+            [
+              "14:32",
+              "15:05"
+            ]
+          ]
+        },
+        {
+          "prayer": "maghrib",
+          "jama": "17:00",
+          "start": "16:47",
+          "end": "17:20",
+          "overlap": false,
+          "visible": [
+            [
+              "16:47",
+              "17:20"
+            ]
+          ]
+        },
+        {
+          "prayer": "isha",
+          "jama": "18:35",
+          "start": "18:22",
+          "end": "18:55",
+          "overlap": false,
+          "visible": [
+            [
+              "18:22",
+              "18:55"
+            ]
+          ]
+        }
+      ],
+      "suppressed": [],
+      "ledger": {
+        "accounts": {
+          "prayer": 132,
+          "university": 60
+        },
+        "free_min": 841,
+        "crumbs_min": 7,
+        "window_min": 1040,
+        "balanced": true
+      },
+      "gaps": [
+        {
+          "start": "05:50",
+          "end": "11:30",
+          "minutes": 340,
+          "usable_min": 306
+        },
+        {
+          "start": "12:30",
+          "end": "14:32",
+          "minutes": 122,
+          "usable_min": 109
+        },
+        {
+          "start": "15:05",
+          "end": "16:47",
+          "minutes": 102,
+          "usable_min": 91
+        },
+        {
+          "start": "17:20",
+          "end": "18:22",
+          "minutes": 62,
+          "usable_min": 55
+        },
+        {
+          "start": "18:55",
+          "end": "22:30",
+          "minutes": 215,
+          "usable_min": 193
+        }
+      ]
+    }
+  ]
+}
