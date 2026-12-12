@@ -18,6 +18,10 @@ ROLES = {
     "5": "الهاتف: الأماكن والأهداف والإحصاءات",
 }
 ROUND_TITLES = {"B": "المحركات", "C": "الواجهات"}
+ROUND_NOTES = {
+    "B": "**ابدأ من الصفر.** هذه الرسالة جديدة كلياً وتُلغي كل ما وصلك سابقاً عن المرحلة 4 (رسائل أو حزماً أو عقوداً أو مهاماً أو رقعاً). لا تُسلِّم ولا تبنِ على أي شيء من ذلك. الحزمة المرفقة هي **المشروع كاملاً** بعد دمج المراحل السابقة كلها (فيها عملك السابق)، وكل عمل المرحلة 4 يبدأ منها.",
+    "C": "**جولة جديدة مستقلة.** جولتك السابقة (المحركات) **قُبلت ودُمجت** وهي داخل الحزمة المرفقة، وهذه الرسالة تُلغي رسالتها وحزمتها فلا تعد إليهما. الحزمة هي **المشروع كاملاً** بعد دمج عمل الأعضاء الخمسة، وكل عمل هذه الجولة يبدأ منها. ابنِ فقط ما في مهمتك أدناه.",
+}
 # stale or manager-only material that must not confuse members (the tag keeps it; the pack does not)
 EXCLUDE_PREFIXES = ("docs/phase2/", "docs/deliveries/", "docs/members/", "docs/phase4/COMMON.md")
 EXCLUDE_FILES = {"START_HERE_PHASE2.md", "PHASE2_OVERLAY_README.txt", "MASTER_README.md", "docs/MANAGER_GUIDE.md",
@@ -45,7 +49,7 @@ def excluded(rel, n, round_lc):
     # other members' task files are not shown to this member
     parts = rel.split("/")
     if len(parts) == 4 and parts[:2] == ["docs", "phase4"] and parts[2].startswith("round-") and parts[3].startswith("member-"):
-        return parts[3] != f"member-{n}.md"
+        return not (parts[2] == f"round-{round_lc}" and parts[3] == f"member-{n}.md")
     return False
 
 
@@ -58,7 +62,7 @@ def main():
     ap.add_argument("--allow-dirty", action="store_true", help="skip the clean working tree check (not recommended)")
     a = ap.parse_args()
     rnd, rnd_lc = a.round.upper(), a.round.lower()
-    if not a.allow_dirty and git("status", "--porcelain"):
+    if not a.allow_dirty and git("status", "--porcelain", "--untracked-files=no"):
         sys.exit("The working tree has uncommitted changes. Commit and tag first (packs come from the TAG, not from the folder).")
     commit = git("rev-parse", "--short=12", f"{a.tag}^{{commit}}")
     tree = git("rev-parse", "--short=12", f"{a.tag}^{{tree}}")
@@ -82,7 +86,7 @@ def main():
                 sys.exit(f"missing {task_path} in tag {a.tag}")
             msg = common
             for k, v in {"{{N}}": n, "{{ROLE}}": ROLES[n], "{{ROUND}}": rnd, "{{ROUND_LC}}": rnd_lc,
-                         "{{ROUND_TITLE}}": ROUND_TITLES.get(rnd, ""), "{{TAG}}": a.tag, "{{COMMIT}}": commit,
+                         "{{ROUND_TITLE}}": ROUND_TITLES.get(rnd, ""), "{{ROUND_NOTE}}": ROUND_NOTES.get(rnd, ROUND_NOTES["B"]), "{{TAG}}": a.tag, "{{COMMIT}}": commit,
                          "{{TREE}}": tree, "{{DEADLINE}}": a.deadline, "{{OWNED}}": owned_block(own, n), "{{TASK}}": task}.items():
                 msg = msg.replace(k, v)
             if "{{" in msg:
