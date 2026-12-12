@@ -2,8 +2,8 @@
 import '../../shared/engine_types.dart';
 import '../../shared/enums.dart';
 import '../../shared/models/models.dart';
+import '../../shared/phase4.dart' show kMinGapMin;
 
-const int _kMinGapMin = 15;
 const int _kMaxSuggestionMin = 120;
 const int _kMaxResults = 3;
 const double _kPreferredBoost = 1.5;
@@ -49,7 +49,7 @@ List<Suggestion> suggestForGap({
   required List<Activity> activities,
   required DateTime weekStart,
 }) {
-  if (gapMin < _kMinGapMin) return const [];
+  if (gapMin < kMinGapMin) return const [];
 
   final weekEnd = DateTime(weekStart.year, weekStart.month, weekStart.day + 7);
   final done = activities.where((a) => a.deletedAt == null && a.status == ActivityStatus.done);

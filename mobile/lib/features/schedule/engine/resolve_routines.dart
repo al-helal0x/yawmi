@@ -4,6 +4,8 @@ import '../../../shared/engine_types.dart';
 import '../../../shared/enums.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/time_utils.dart';
+import 'compute_gaps.dart' show dayBounds;
+import 'prayer_blocks.dart';
 
 /// Prayer time (HH:MM string) for [p] on [prayer].
 String prayerTimeOf(PrayerDay prayer, PrayerName p) {
@@ -211,6 +213,8 @@ ResolvedBlock? _replacedAnchor(String anchorId, List<Routine> routines, List<Cal
 ///    previous block the routine is ignored. end <= start => the end moves to the next day.
 ///  * an exception event (`isException`) linked to a routine hides that routine's block for the day; `skipped`
 ///    adds nothing; otherwise the event is shown with `actual_* ?? planned` times.
+///  * rule P (phase 4): when `settings.prayerSettings` is not null, the visible segments of the generated prayer
+///    blocks ([GeneratedPrayerBlock]) join the result. They never take a minute from the blocks above.
 List<ResolvedBlock> resolveDay(
   DateTime date,
   List<Routine> routines,
@@ -312,6 +316,18 @@ List<ResolvedBlock> resolveDay(
       end: end,
       placeId: e.placeId,
     ));
+  }
+
+  if (settings.prayerSettings != null) {
+    final window = dayBounds(date, prayer, settings);
+    blocks.addAll(computePrayerBlocks(
+      date: date,
+      prayer: prayer,
+      explicit: blocks,
+      windowStart: window.start,
+      windowEnd: window.end,
+      prayerSettings: settings.prayerSettings,
+    ).blocks);
   }
 
   // Stable sort by start (ties keep insertion order: routines before events).

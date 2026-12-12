@@ -9,6 +9,7 @@ export const ENUMS: Record<string, readonly string[]> = {
   event_status: EventStatusValues, goal_domain: GoalDomainValues, activity_status: ActivityStatusValues, idea_kind: IdeaKindValues,
   idea_status: IdeaStatusValues, idea_source: IdeaSourceValues, trip_source: TripSourceValues, sleep_source: SleepSourceValues, theme_pref: ThemePrefValues,
   anchor_side: ['before', 'after'],
+  prayer_venue: ['mosque_home', 'mosque_campus', 'mosque_travel'],
 };
 
 /** Columns every table has. `user_id` is deliberately absent: it is always stripped (the owner is the current user). */
@@ -20,8 +21,10 @@ const T: Record<TableName, Record<string, string>> = {
     week_start_day: 'int', bedtime_after_isha_min: 'int', safety_margin_pct: 'int', target_bedtime: 'text?', bedtime_tolerance_min: 'int', target_wake_time: 'text?', wake_tolerance_min: 'int',
     // Phase 3 (optional: an old file without them imports as before; the DB defaults apply)
     bedtime_prayer: 'e:prayer_name?', bedtime_offset_min: 'int', wake_prayer: 'e:prayer_name?', wake_offset_min: 'int', trip_margin_min: 'int',
+    // Phase 4 (optional; null = generated prayer blocks are off)
+    prayer_settings: 'json?',
   },
-  places: { name: 'text!', kind: 'e:place_kind', latitude: 'float!', longitude: 'float!', radius_m: 'int', note: 'text?' },
+  places: { name: 'text!', kind: 'e:place_kind', latitude: 'float!', longitude: 'float!', radius_m: 'int', note: 'text?', prayer_venue: 'e:prayer_venue?' },
   goals: { title: 'text!', domain: 'e:goal_domain', weekly_target_min: 'int', color: 'text?', active: 'bool' },
   routines: {
     title: 'text!', kind: 'e:block_kind', day_of_week: 'int!', sort_order: 'int', start_mode: 'e:start_mode', start_time: 'text?', start_prayer: 'e:prayer_name?', start_offset_min: 'int',

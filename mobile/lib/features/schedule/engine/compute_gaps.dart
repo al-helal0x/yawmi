@@ -2,6 +2,7 @@
 import '../../../shared/engine_types.dart';
 import '../../../shared/enums.dart';
 import '../../../shared/models/models.dart';
+import '../../../shared/phase4.dart';
 import '../../../shared/time_utils.dart';
 import 'sleep_targets.dart';
 
@@ -12,7 +13,7 @@ import 'sleep_targets.dart';
 /// first. `usableMinutes = floor(minutes * (100 - safetyMarginPct) / 100)`; gaps shorter than
 /// [minGapMin] (raw minutes) are dropped.
 List<Gap> computeGaps(List<ResolvedBlock> blocks, DateTime dayStart, DateTime dayEnd, int safetyMarginPct,
-    {int minGapMin = 15}) {
+    {int minGapMin = kMinGapMin}) {
   if (!dayEnd.isAfter(dayStart)) return const [];
 
   // Clip to the window, drop empties, sort, merge.
@@ -77,7 +78,7 @@ DateTime? targetBedtimeOn(DateTime date, String? target) {
 }
 
 /// Commute blocks that can be invested (shown with a suggestion but not counted as free gaps).
-List<ResolvedBlock> investableCommutes(List<ResolvedBlock> blocks, {int minMin = 15}) => [
+List<ResolvedBlock> investableCommutes(List<ResolvedBlock> blocks, {int minMin = kMinGapMin}) => [
       for (final b in blocks)
         if (b.kind == BlockKind.commute && b.end.difference(b.start).inMinutes >= minMin) b,
     ];

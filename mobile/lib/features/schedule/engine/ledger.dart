@@ -1,12 +1,13 @@
 // OWNER: Member 4. Phase 3 time ledger (contracts/phase3_routines.md §3 rule M + §5 rule A). Pure Dart.
 //
 // Every minute of the day window belongs to exactly ONE account: a block kind (`university`, `commute`, `prayer`...),
-// `margin` (the buffer around trips), or the balancing account free time (gaps of 15+ minutes) / crumbs (shorter gaps).
+// `margin` (the buffer around trips), or the balancing account free time (gaps of kMinGapMin+ minutes) / crumbs (shorter gaps).
 //   sum(accounts) + free + crumbs == window length   (always).
 import '../../../shared/engine_types.dart';
 import '../../../shared/enums.dart';
+import '../../../shared/phase4.dart';
 
-const int kLedgerMinGapMin = 15;
+const int kLedgerMinGapMin = kMinGapMin;
 
 /// Name of the margin account.
 const String kMarginAccount = 'margin';
@@ -20,7 +21,7 @@ class LedgerResult {
   final int crumbsMin;
   final int windowMin;
 
-  /// Free gaps (>= 15 min) with the safety margin applied; margins are NOT free time.
+  /// Free gaps (>= kMinGapMin) with the safety margin applied; margins are NOT free time.
   final List<Gap> gaps;
 
   int get accountsMin => accounts.values.fold(0, (a, b) => a + b);

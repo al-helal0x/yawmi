@@ -7,6 +7,7 @@ import 'package:yawmi/features/stats/stats_compute.dart';
 import 'package:yawmi/shared/engine_types.dart';
 import 'package:yawmi/shared/enums.dart';
 import 'package:yawmi/shared/models/models.dart';
+import 'package:yawmi/shared/phase4.dart' show kMinGapMin;
 
 final ws = DateTime(2026, 11, 14); // Saturday
 final t = DateTime.utc(2026);
@@ -172,6 +173,28 @@ void main() {
       expect(l.free, 0);
       expect(l.gaps, isEmpty);
       expect(l.balanced, isTrue);
+    });
+
+    test('الحد الأدنى للفجوة من الثابت المشترك: فجوة kMinGapMin فراغ، وأقل منها بدقيقة فتات', () {
+      ({int free, int crumbs, int gaps}) run(int gap) {
+        final l = computeDayLedger(
+          blocks: [
+            LedgerBlock(kind: BlockKind.course, start: DateTime(2026, 11, 16, 8), end: DateTime(2026, 11, 16, 9)),
+            LedgerBlock(kind: BlockKind.course, start: DateTime(2026, 11, 16, 9).add(Duration(minutes: gap)), end: DateTime(2026, 11, 16, 11)),
+          ],
+          winStart: DateTime(2026, 11, 16, 8), winEnd: DateTime(2026, 11, 16, 11), tripMargin: 0, safetyPct: 10,
+        );
+        expect(l.balanced, isTrue);
+        return (free: l.free, crumbs: l.crumbs, gaps: l.gaps.length);
+      }
+      final at = run(kMinGapMin);
+      expect(at.free, 15);
+      expect(at.crumbs, 0);
+      expect(at.gaps, 1);
+      final below = run(kMinGapMin - 1);
+      expect(below.free, 0);
+      expect(below.crumbs, 14);
+      expect(below.gaps, 0);
     });
 
     test('نافذة فارغة أو معكوسة → ميزان صفري', () {

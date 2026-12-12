@@ -7,6 +7,7 @@ import { ErrorNote, Select, Textarea } from '../ideas/ui';
 import { placePayload, useDeletePlace, useSavePlace } from './hooks';
 import type { LatLng } from './PlacesMap';
 import { strings as s } from './strings';
+import { MOSQUE_OPTIONS, mosqueFromSelect, mosqueToSelect } from './mosqueMark';
 
 export default function PlaceForm({ place, coords, onCoords, onRadius, onClose }: {
   place?: Place; coords: LatLng | null; onCoords: (c: LatLng | null) => void; onRadius: (r: number) => void; onClose: () => void;
@@ -16,6 +17,7 @@ export default function PlaceForm({ place, coords, onCoords, onRadius, onClose }
   const [name, setName] = useState(place?.name ?? '');
   const [kind, setKind] = useState<PlaceKind>(place?.kind ?? 'other');
   const [radius, setRadius] = useState(String(place?.radius_m ?? 150));
+  const [mosque, setMosque] = useState(mosqueToSelect(place?.prayer_venue));
   const [note, setNote] = useState(place?.note ?? '');
   const [lat, setLat] = useState(coords ? String(coords.lat) : '');
   const [lng, setLng] = useState(coords ? String(coords.lng) : '');
@@ -35,7 +37,7 @@ export default function PlaceForm({ place, coords, onCoords, onRadius, onClose }
     if (!name.trim()) return setErr(s.nameRequired);
     if (!coords || !Number.isFinite(a) || !Number.isFinite(b) || Math.abs(a) > 90 || Math.abs(b) > 180) return setErr(coords ? s.coordsInvalid : s.pickOnMap);
     if (!Number.isInteger(r) || r < 20 || r > 5000) return setErr(s.radiusInvalid);
-    save.mutate({ ...(place ? placePayload(place) : {}), name: name.trim(), kind, latitude: a, longitude: b, radius_m: r, note: note.trim() || null },
+    save.mutate({ ...(place ? placePayload(place) : {}), name: name.trim(), kind, latitude: a, longitude: b, radius_m: r, note: note.trim() || null, prayer_venue: mosqueFromSelect(mosque) },
       { onSuccess: onClose, onError: (e) => setErr(e instanceof Error ? e.message : String(e)) });
   };
 
@@ -53,6 +55,9 @@ export default function PlaceForm({ place, coords, onCoords, onRadius, onClose }
           <Input label={s.fLat} dir="ltr" inputMode="decimal" value={lat} onChange={(e) => { setLat(e.target.value); typed(e.target.value, lng); }} />
           <Input label={s.fLng} dir="ltr" inputMode="decimal" value={lng} onChange={(e) => { setLng(e.target.value); typed(lat, e.target.value); }} />
         </div>
+        <Select label={s.fMosque} value={mosque} onChange={(e) => setMosque(e.target.value)}>
+          {MOSQUE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </Select>
         <Textarea label={s.fNote} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
         <ErrorNote error={err || null} />
         <div className="flex items-center gap-2">

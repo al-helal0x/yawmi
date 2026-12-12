@@ -13,7 +13,8 @@ import '../../shared/registry.dart';
 /// Version 1: first release (phases 1-2). Version 2: phase 3 columns (cursor reset).
 /// Version 3: `routines.anchor_routine_id` / `anchor_side` become real, indexed columns (rule T: a trip leg is a
 /// routine glued to its anchor; finding the legs of an anchor must not decode every row).
-const int kLocalDbVersion = 3;
+/// Version 4: phase 4 columns `user_settings.prayer_settings` / `places.prayer_venue` (inside `json`; cursor reset).
+const int kLocalDbVersion = 4;
 
 /// Extra real columns of the `routines` table (copied from the row's json on every write).
 const String kRoutinesAnchorColumn = 'anchor_routine_id';
@@ -56,8 +57,8 @@ List<String> upgradeStatements(int oldVersion, int newVersion) {
   out
     ..add(_anchorIndexDdl)
     ..add(kSyncMetaDdl);
-  if (oldVersion < 2 && newVersion >= 2) {
-    // phase 3: rows cached by an older build lack the new columns -> force a full re-pull on the next sync
+  if ((oldVersion < 2 && newVersion >= 2) || (oldVersion < 4 && newVersion >= 4)) {
+    // phase 3 (v2) / phase 4 (v4): rows cached by an older build lack the new columns -> full re-pull on the next sync
     out.add('DELETE FROM sync_meta');
   }
   return out;

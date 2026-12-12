@@ -7,6 +7,7 @@ import '../../shared/models/models.dart';
 import '../../shared/time_utils.dart';
 import '../prayer/prayer_providers.dart';
 import '../settings/settings_providers.dart';
+import 'engine/prayer_blocks.dart';
 import 'schedule_providers.dart';
 
 /// Re-runs whenever prayer times / routines / events change. Invalidate it after changing reminder preferences.
@@ -33,6 +34,13 @@ final reminderSyncProvider = FutureProvider<void>((ref) async {
       nights[iso] = await ref.watch(prayerDayProvider(iso).future);
     }
   }
-  await replaceReminders('bedtime', bedtimeOn ? planBedtimeReminders(settings, now, prayerFor: (d) => nights[toIsoDate(d)]) : const []);
-  await replaceReminders('prep', prepOn ? planBlockReminders([...today.blocks, ...tomorrow.blocks], now) : const []);
+  // Phase 4: a heads-up never fires inside a visible generated prayer segment (approximate times: nothing to avoid).
+  final quiet = [
+    for (final plan in [today, tomorrow])
+      if (!isFallbackPrayer(plan.prayer))
+        for (final b in plan.blocks)
+          if (b is GeneratedPrayerBlock) (start: b.start, end: b.end),
+  ];
+  await replaceReminders('bedtime', bedtimeOn ? planBedtimeReminders(settings, now, prayerFor: (d) => nights[toIsoDate(d)], quiet: quiet) : const []);
+  await replaceReminders('prep', prepOn ? planBlockReminders([...today.blocks, ...tomorrow.blocks], now, quiet: quiet) : const []);
 });

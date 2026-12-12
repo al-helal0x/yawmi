@@ -6,7 +6,8 @@ import { hhmmOn } from '@/shared/lib/time';
 
 export interface GapSuggestionInput { gapMin: number; goals: Goal[]; activities: Activity[]; weekStartISO: string; }
 
-export const MIN_GAP_MIN = 15;
+import { MIN_GAP_MIN } from '@/shared/constants/phase4';
+export { MIN_GAP_MIN } from '@/shared/constants/phase4';
 export const MAX_SUGGESTION_MIN = 120;
 export const MAX_RESULTS = 3;
 const SHORT_GAP_LT = 30;

@@ -5,7 +5,8 @@ import type { ResolvedBlock } from '@/shared/types/engine';
 import { hhmmOn } from '@/shared/lib/time';
 import { dayBounds } from '../schedule/engine/computeGaps';
 
-export const MIN_GAP_MIN = 15;
+import { MIN_GAP_MIN } from '@/shared/constants/phase4';
+export { MIN_GAP_MIN } from '@/shared/constants/phase4';
 /** Account names: every block kind + the computed `margin`. `free` and `crumbs` are reported next to them. */
 export const MARGIN_ACCOUNT = 'margin';
 

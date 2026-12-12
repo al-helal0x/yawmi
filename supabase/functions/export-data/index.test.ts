@@ -147,3 +147,56 @@ Deno.test('المرحلة 3ب: anchor_routine_id و anchor_side تُصدَّرا
   }
   assert.equal(j.version, 2, 'الإصدار لم يتغيّر: الحقلان اختياريان');
 });
+
+Deno.test('المرحلة 4: prayer_settings (كائن أو null) و prayer_venue تُصدَّران كما هما', async () => {
+  const cfg = {
+    venues: { mosque_home: { prep_min: 5, walk_min: 6, prayer_min: 12, return_min: 6 } },
+    iqama_offset_min: { dhuhr: 15 },
+    jumuah: { prep_min: 10, walk_min: 10, prayer_min: 45, return_min: 10, iqama_offset_min: 30 },
+    enabled: { fajr: true, dhuhr: true, asr: false },
+    venue_overrides: [{ days: [1, 3], prayers: ['dhuhr'], venue: 'mosque_campus' }],
+  };
+  const settingsOn = { id: 's1', user_id: USER, prayer_method: 3, prayer_settings: cfg };
+  const places = [
+    { id: 'p1', user_id: USER, name: 'مسجد الحي', kind: 'other', latitude: 1, longitude: 1, prayer_venue: 'mosque_home' },
+    { id: 'p2', user_id: USER, name: 'مسجد الجامعة', kind: 'other', latitude: 2, longitude: 2, prayer_venue: 'mosque_campus' },
+    { id: 'p3', user_id: USER, name: 'مسجد السفر', kind: 'other', latitude: 3, longitude: 3, prayer_venue: 'mosque_travel' },
+    { id: 'p4', user_id: USER, name: 'البيت', kind: 'home', latitude: 4, longitude: 4, prayer_venue: null },
+    { id: 'p5', user_id: USER, name: 'محذوف', kind: 'other', latitude: 5, longitude: 5, prayer_venue: 'mosque_home', deleted_at: '2026-12-01T00:00:00+00:00' },
+  ];
+  const { handler } = setup({ user_settings: [settingsOn], places });
+  const j = await (await handler(get())).json();
+  assert.deepEqual(j.tables.user_settings, [settingsOn]);
+  assert.deepEqual(j.tables.user_settings[0].prayer_settings, cfg, 'الكائن يصل بكل مفاتيحه المتداخلة دون تعديل');
+  assert.deepEqual(j.tables.places, places);
+  assert.deepEqual(j.tables.places.map((p: { prayer_venue: string | null }) => p.prayer_venue),
+    ['mosque_home', 'mosque_campus', 'mosque_travel', null, 'mosque_home'], 'القيم الثلاث وnull والمحذوف ناعماً كما هي');
+  assert.equal(j.tables.places[3].prayer_venue, null, 'null تبقى null (لا تتحول إلى نص أو تُحذف)');
+  assert.ok('prayer_venue' in j.tables.places[3], 'المفتاح موجود حتى حين قيمته null');
+  assert.equal(j.version, 2, 'الإصدار لم يتغيّر: العمودان اختياريان');
+});
+
+Deno.test('المرحلة 4: prayer_settings = null (كتل الصلاة معطَّلة) تُصدَّر null لا {} ولا تُحذف', async () => {
+  const off = { id: 's1', user_id: USER, prayer_method: 3, prayer_settings: null };
+  const empty = { id: 's2', user_id: OTHER, prayer_settings: {} };
+  const { handler } = setup({ user_settings: [off, empty] });
+  const j = await (await handler(get())).json();
+  assert.equal(j.tables.user_settings.length, 1, 'صف المستخدم الآخر لا يظهر');
+  assert.ok('prayer_settings' in j.tables.user_settings[0]);
+  assert.equal(j.tables.user_settings[0].prayer_settings, null);
+
+  // كائن فارغ يبقى كائناً فارغاً (يختلف عن null: null = معطَّلة، {} = الافتراضيات)
+  const { handler: h2 } = setup({ user_settings: [{ id: 's3', user_id: USER, prayer_settings: {} }] });
+  const j2 = await (await h2(get())).json();
+  assert.deepEqual(j2.tables.user_settings[0].prayer_settings, {});
+  assert.notEqual(j2.tables.user_settings[0].prayer_settings, null);
+});
+
+Deno.test('المرحلة 4: لا جدول ولا حقل للقياس (prayer_observations) في الصادرات', async () => {
+  assert.ok(!(EXPORT_TABLES as readonly string[]).some((t) => t.includes('observation')), 'سجل القياس محلي في الهاتف فقط');
+  assert.equal(EXPORT_TABLES.length, 11, 'ما زالت 11 جدولاً');
+  const { handler, seen } = setup({});
+  const j = await (await handler(get())).json();
+  assert.ok(!('prayer_observations' in j.tables));
+  assert.ok(seen.every((s) => !s.includes('observation')));
+});

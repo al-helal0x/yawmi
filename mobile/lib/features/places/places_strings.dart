@@ -10,6 +10,18 @@ class PlacesStrings {
   static const fieldKind = 'النوع';
   static const fieldRadius = 'نصف القطر';
   static const fieldNote = 'ملاحظة';
+  static const fieldVenue = 'علامة المسجد';
+  static const venueNone = 'بلا علامة';
+  static const venueMosqueHome = 'مسجد الحي أو البيت';
+  static const venueMosqueCampus = 'مسجد الجامعة أو العمل';
+  static const venueMosqueTravel = 'مسجد في السفر';
+  /// Arabic label of a stored `prayer_venue` value (null or unknown = no mark).
+  static String venueLabel(String? v) {
+    if (v == 'mosque_home') return venueMosqueHome;
+    if (v == 'mosque_campus') return venueMosqueCampus;
+    if (v == 'mosque_travel') return venueMosqueTravel;
+    return venueNone;
+  }
   static const fieldLat = 'خط العرض';
   static const fieldLng = 'خط الطول';
   static const useMyLocation = 'حدد موقعي الحالي';

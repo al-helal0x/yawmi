@@ -23,7 +23,7 @@ void main() {
       expect(s.contains('anchor_'), false);
     }
     expect(create.contains('CREATE INDEX IF NOT EXISTS routines_anchor_idx ON routines (anchor_routine_id)'), true);
-    expect(kLocalDbVersion, 3);
+    expect(kLocalDbVersion, 4); // raised in phase 4 (was 3)
   });
 
   test('v2 -> v3 adds the two columns BEFORE creating their index, then asks for a backfill', () {

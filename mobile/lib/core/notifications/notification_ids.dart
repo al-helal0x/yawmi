@@ -44,23 +44,44 @@ List<PlannedReminder> planPrayerReminders(List<PrayerDay> days, DateTime now, {i
   return out;
 }
 
+/// A time range in which no heads-up may fire (a visible generated prayer segment).
+typedef QuietSpan = ({DateTime start, DateTime end});
+
+/// [at], or one minute before the quiet range that contains it (ranges are start-inclusive, end-exclusive).
+DateTime outsideQuiet(DateTime at, List<QuietSpan> quiet) {
+  var t = at;
+  var moved = true;
+  while (moved) {
+    moved = false;
+    for (final q in quiet) {
+      if (!t.isBefore(q.start) && t.isBefore(q.end)) {
+        t = q.start.subtract(const Duration(minutes: 1));
+        moved = true;
+      }
+    }
+  }
+  return t;
+}
+
 /// Heads-up [leadMin] minutes before blocks of the given [kinds] (default: university, course, work).
 List<PlannedReminder> planBlockReminders(
   List<ResolvedBlock> blocks,
   DateTime now, {
   int leadMin = 30,
   Set<BlockKind> kinds = const {BlockKind.university, BlockKind.course, BlockKind.work},
+  List<QuietSpan> quiet = const [],
 }) {
   final out = <PlannedReminder>[];
   for (final b in blocks) {
     if (!kinds.contains(b.kind)) continue;
-    final at = b.start.subtract(Duration(minutes: leadMin));
+    final at = outsideQuiet(b.start.subtract(Duration(minutes: leadMin)), quiet);
     if (!at.isAfter(now)) continue;
+    final lead = b.start.difference(at).inMinutes;
     final key = b.eventId ?? b.routineId ?? b.title;
     out.add(PlannedReminder(
       id: 'prep:${toIsoDate(b.start)}:$key:${_hhmm(b.start)}',
       title: 'استعد: ${b.title}',
-      body: 'يبدأ ${b.title} الساعة ${_hhmm(b.start)} (بعد $leadMin دقيقة)',
+      body: 'يبدأ ${b.title} الساعة ${_hhmm(b.start)} (بعد $lead دقيقة)',
       at: at,
     ));
   }
@@ -78,6 +99,7 @@ List<PlannedReminder> planBedtimeReminders(
   int days = 7,
   int leadMin = 30,
   PrayerDay? Function(DateTime day)? prayerFor,
+  List<QuietSpan> quiet = const [],
 }) {
   final out = <PlannedReminder>[];
   for (var i = 0; i < days; i++) {
@@ -92,12 +114,13 @@ List<PlannedReminder> planBedtimeReminders(
       if (settings.bedtimePrayer == null) return const []; // no fixed target set
       continue;
     }
-    final at = bedtime.subtract(Duration(minutes: leadMin));
+    final at = outsideQuiet(bedtime.subtract(Duration(minutes: leadMin)), quiet);
     if (!at.isAfter(now)) continue;
+    final lead = bedtime.difference(at).inMinutes;
     out.add(PlannedReminder(
       id: 'bedtime:${toIsoDate(day)}',
       title: 'اقترب موعد النوم',
-      body: 'موعد نومك ${_hhmm(bedtime)} (بعد $leadMin دقيقة)',
+      body: 'موعد نومك ${_hhmm(bedtime)} (بعد $lead دقيقة)',
       at: at,
     ));
   }

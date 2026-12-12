@@ -3,6 +3,7 @@ import type { Gap, ResolvedBlock } from '@/shared/types/engine';
 import type { PrayerDay, UserSettings } from '@/shared/types/entities';
 import type { PrayerName } from '@/shared/types/enums';
 import { addMinutes, diffMinutes, hhmmOn } from '@/shared/lib/time';
+import { MIN_GAP_MIN } from '@/shared/constants/phase4';
 import type { Span } from './types';
 
 /**
@@ -16,7 +17,7 @@ export function computeGaps(
   dayStart: Date,
   dayEnd: Date,
   safetyMarginPct: number,
-  minGapMin = 15,
+  minGapMin = MIN_GAP_MIN,
   extraBusy: Span[] = [],
 ): Gap[] {
   const lo = dayStart.getTime();

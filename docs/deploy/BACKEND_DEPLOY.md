@@ -4,7 +4,7 @@
 ```
 cd supabase
 supabase start                      # يتطلب Docker
-supabase db reset                   # migrations 0001–0010 بالترتيب (انظر §2ب) ثم seed/seed.sql
+supabase db reset                   # migrations 0001–0011 بالترتيب (انظر §2ب) ثم seed/seed.sql
 supabase functions serve            # دوال Deno (تحتاج JWT مستخدم)
 ```
 - حساب تجريبي محلي (من `seed.sql`): `demo@yawmi.test` / `Demo-Yawmi-2026!` — للتطوير فقط.
@@ -18,6 +18,7 @@ psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase2_test.sql
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase3_test.sql
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase3b_test.sql
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/same_owner_test.sql
+psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase4_test.sql
 deno test supabase/functions/
 ```
 - بدون Docker: أنشئ مشروعاً مجانياً ونفّذ ملفات `migrations/` بالترتيب من محرّر SQL، واختبر الدوال بـ `deno test`.
@@ -36,7 +37,7 @@ supabase functions deploy
 5. تحقق: bucket `journal-audio` موجود وغير عام (Storage)، وRealtime مفعّل للجداول الـ11 (يضبطه `0001`).
 
 ## 2ب) ترتيب تطبيق الهجرات
-**الترتيب الإلزامي: `0001` ثم `0007` ثم `0008` ثم `0009` ثم `0010`** (وبين `0001` و`0007` الهجرات `0002`–`0006` للخلفية). الأرقام الأربعة خانات فيُطبَّق الترتيب تلقائياً بـ `supabase db reset` و`supabase db push`؛ التطبيق اليدوي من محرّر SQL يجب أن يحترمه حرفياً دون تخطّي ملف.
+**الترتيب الإلزامي: `0001` ثم `0007` ثم `0008` ثم `0009` ثم `0010` ثم `0011`** (وبين `0001` و`0007` الهجرات `0002`–`0006` للخلفية). الأرقام الأربعة خانات فيُطبَّق الترتيب تلقائياً بـ `supabase db reset` و`supabase db push`؛ التطبيق اليدوي من محرّر SQL يجب أن يحترمه حرفياً دون تخطّي ملف.
 
 | # | الملف | مصدره | ما يضيفه | يعتمد على |
 |---|---|---|---|---|
@@ -46,22 +47,26 @@ supabase functions deploy
 | 4 | `0008_phase3_routines.sql` | المدير (مولَّد) | روتين متعدد الأيام (`days_mask`، `day_overrides`)، مسارات `from/to_place_id`، `margin_min`، `learn`، الأوقات الفعلية `actual_*`، مراسي النوم، `trip_margin_min` | 0001 (`places`، `prayer_name`) |
 | 5 | `0009_phase3_anchors.sql` | المدير (مولَّد) | رحلات مرتبطة بروتين: `anchor_routine_id` و`anchor_side` + القيد `routines_p3b_check` | 0001 (`routines`) |
 | 6 | `0010_same_owner.sql` | المدير (مولَّد) | الدالة `enforce_same_owner` و4 مشغّلات (`routines`/`events`/`trips`/`activities`) تمنع أن يشير صف إلى صف يملكه مستخدم آخر (خطأ 23503) | 0001، و0008/0009 (أعمدة `from/to_place_id` و`anchor_routine_id` التي تراقبها) |
+| 7 | `0011_phase4_prayer.sql` | المدير (مولَّد) | `user_settings.prayer_settings` (jsonb، كائن أو `NULL`) و`places.prayer_venue` (علامة المسجد: `mosque_home` أو `mosque_campus` أو `mosque_travel` أو `NULL`) + القيدان `user_settings_prayer_check` و`places_prayer_venue_check` | 0001 (`user_settings`، `places`) |
 
-- **الإنتاج القائم**: `supabase db push` يطبّق ما لم يُطبَّق فقط (راجع `supabase migration list` أولاً)؛ قاعدة عند `0009` تتلقى `0010` وحده. خذ نسخة احتياطية قبل الدفع (§5).
-- `0007`–`0010` إضافية بالكامل (أعمدة بقيم افتراضية أو null) وقابلة لإعادة التشغيل؛ الصفوف القديمة تبقى صالحة.
+- **الإنتاج القائم**: `supabase db push` يطبّق ما لم يُطبَّق فقط (راجع `supabase migration list` أولاً)؛ قاعدة عند `0010` تتلقى `0011` وحده. خذ نسخة احتياطية قبل الدفع (§5).
+- `0007`–`0011` إضافية بالكامل (أعمدة بقيم افتراضية أو null) وقابلة لإعادة التشغيل؛ الصفوف القديمة تبقى صالحة.
 - **`anchor_routine_id` رابط ناعم بلا مفتاح أجنبي** (حسب العقد §3b): حذف الروتين الرئيسي لا يحذف رحلتيه ولا يفرّغ ارتباطهما، والمحرك يخفي اليتيم. التطبيق هو من يحذف الرحلتين مع الروتين. ومنذ `0010` يُرفض فقط أن يشير إلى روتين **موجود** يملكه مستخدم آخر (23503)؛ المعرّف غير الموجود يبقى مقبولاً.
 - **`0010` على الإنتاج القائم**: المشغّلات تفحص الصفوف الجديدة والمعدَّلة فقط ولا تتحقق من الصفوف القديمة. قبل الدفع تأكّد أنه لا مراجع قديمة عبر المستخدمين (يجب أن يعيد 0):
 ```
 select count(*) from routines r join places p on p.id in (r.place_id, r.from_place_id, r.to_place_id) where p.user_id <> r.user_id;
 ```
   (وانظر `same_owner_test.sql` للأعمدة الاثني عشر كاملة).
-- `0001` و`0007`–`0010` **مولَّدة من `build/spec.py` بيد المدير**: لا تُعدَّل يدوياً أبداً، وCI يفشل إن اختلف ملف مولَّد عن المحفوظ (§4). أي تغيير جديد = ملف هجرة جديد بالرقم التالي من المدير.
+- `0001` و`0007`–`0011` **مولَّدة من `build/spec.py` بيد المدير**: لا تُعدَّل يدوياً أبداً، وCI يفشل إن اختلف ملف مولَّد عن المحفوظ (§4). أي تغيير جديد = ملف هجرة جديد بالرقم التالي من المدير.
+- **المرحلة 4 (`0011`)**: لا جدول جديد. `prayer_settings` **فارغة (`NULL`) افتراضياً** وتعني أن كتل الصلاة المولَّدة معطَّلة؛ تصبح كائن JSON فقط عندما يحفظ المستخدم إعداداته (مصفوفة أو نص أو رقم يُرفض). **علامة المسجد على المكان** (`places.prayer_venue`) وليست في `places.kind` (يبقى 5 قيم). **سجل القياس (مدة المشي والصلاة) محلي في الهاتف فقط**: لا جدول ولا عمود له على الخادم، ولا يُزامَن ولا يُصدَّر عبر `export-data`.
 - **تحقق بعد التطبيق** (يجب أن يعيد 6، ثم 4 للمشغّلات):
 ```
 select count(*) from pg_constraint where conname in (
   'user_settings_p2_check','events_anchor_check','ideas_remind_check',
   'user_settings_p3_check','routines_p3_check','routines_p3b_check');
 select count(*) from pg_trigger where tgname like '%\_same\_owner' and not tgisinternal;   -- 4
+-- بعد 0011 (يجب أن يعيد 2):
+select count(*) from pg_constraint where conname in ('user_settings_prayer_check','places_prayer_venue_check');
 ```
 - لا تُشغَّل `seed.sql` على الإنتاج إطلاقاً (للتطوير المحلي فقط).
 

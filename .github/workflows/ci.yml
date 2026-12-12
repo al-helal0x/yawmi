@@ -47,6 +47,10 @@ jobs:
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0010_same_owner.sql
       - name: Same-owner tests (0010)
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/same_owner_test.sql
+      - name: Migration 0011 is re-runnable
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0011_phase4_prayer.sql
+      - name: Phase 4 tests
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase4_test.sql
       - name: Seed is re-runnable
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/seed/seed.sql
       - name: Stop

@@ -4,6 +4,7 @@ import '../../shared/enums.dart';
 import '../../shared/models/models.dart';
 import '../../shared/repo.dart';
 import 'geofence_service.dart';
+import 'place_venue.dart';
 import 'places_providers.dart';
 import 'places_strings.dart';
 
@@ -34,6 +35,7 @@ class _PlaceFormState extends State<_PlaceForm> {
   late final TextEditingController _lng =
       TextEditingController(text: (widget.place?.longitude ?? widget.lng)?.toString() ?? '');
   late PlaceKind _kind = widget.place?.kind ?? PlaceKind.other;
+  late String? _venue = normalizePrayerVenue(widget.place?.prayerVenue);
   late double _radius = (widget.place?.radiusM ?? 150).toDouble().clamp(50, 500);
   String? _status;
   String? _nameErr;
@@ -97,6 +99,7 @@ class _PlaceFormState extends State<_PlaceForm> {
         longitude: lng,
         radiusM: _radius.round(),
         note: note.isEmpty ? null : note,
+        prayerVenue: normalizePrayerVenue(_venue),
       ));
     } else {
       await repoOf<Place>().upsert(p.copyWithJson({
@@ -106,6 +109,7 @@ class _PlaceFormState extends State<_PlaceForm> {
         'longitude': lng,
         'radius_m': _radius.round(),
         'note': note.isEmpty ? null : note,
+        'prayer_venue': normalizePrayerVenue(_venue),
       }));
     }
     await clearPendingUnknownPlace();
@@ -150,6 +154,12 @@ class _PlaceFormState extends State<_PlaceForm> {
             Wrap(spacing: 6, children: [
               for (final k in PlaceKind.values)
                 ChoiceChip(label: Text(k.labelAr), selected: _kind == k, onSelected: (_) => setState(() => _kind = k)),
+            ]),
+            const SizedBox(height: 12),
+            const Text(PlacesStrings.fieldVenue),
+            Wrap(spacing: 6, children: [
+              for (final v in kPlaceVenueChoices)
+                ChoiceChip(label: Text(PlacesStrings.venueLabel(v)), selected: _venue == v, onSelected: (_) => setState(() => _venue = v)),
             ]),
             const SizedBox(height: 12),
             Text('${PlacesStrings.fieldRadius}: ${PlacesStrings.radius(_radius.round())}'),

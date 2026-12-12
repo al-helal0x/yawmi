@@ -14,6 +14,9 @@ export interface EngineBlock extends ResolvedBlock {
   learnedShiftMin?: number;
   /** True when the block comes from an event that carries actual_start_at / actual_end_at. */
   isActual?: boolean;
+  /** Rule P: set on generated prayer blocks only (never stored). */
+  source?: 'generated';
+  prayer?: import('@/shared/constants/phase4').PrayerKey;
 }
 
 export interface ResolveOptions {

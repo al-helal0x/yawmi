@@ -2,6 +2,7 @@
 import '../../shared/engine_types.dart';
 import '../../shared/enums.dart';
 import '../../shared/models/models.dart';
+import '../../shared/phase4.dart' show kMinGapMin;
 import '../goals/goal_progress.dart' show isInWeek, weekEndOf;
 import '../sleep/sleep_adherence.dart';
 import 'stats_strings.dart';
@@ -34,8 +35,6 @@ class DayEngine {
 }
 
 // ---------------------------------------------------------------- the time ledger (rule A)
-
-const int kMinFreeGapMin = 15;
 
 class LedgerBlock {
   const LedgerBlock({required this.kind, required this.start, required this.end, this.marginMin});
@@ -114,7 +113,7 @@ DayLedger computeDayLedger({
         j++;
       }
       final n = j - i;
-      if (n >= kMinFreeGapMin) {
+      if (n >= kMinGapMin) {
         gaps.add(Gap(
           start: winStart.add(Duration(minutes: i)),
           end: winStart.add(Duration(minutes: j)),

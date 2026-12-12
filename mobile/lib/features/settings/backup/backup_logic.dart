@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import '../../../shared/entity.dart';
 import '../../../shared/enums.dart';
+import '../../../shared/phase4.dart';
 import '../../../shared/registry.dart';
 import 'csv.dart';
 
@@ -184,6 +185,13 @@ ImportPlan planImport(
         ..remove('search')
         ..['id'] = id
         ..['created_at'] = row['created_at'] ?? row['updated_at'];
+
+      // phase 4 (optional): a venue the server would refuse makes the row invalid, like an unknown enum
+      final venue = candidate['prayer_venue'];
+      if (table == 'places' && venue != null && (venue == 'home' || !kPrayerVenues.contains(venue))) {
+        counts.invalid++;
+        continue;
+      }
 
       Entity entity;
       try {

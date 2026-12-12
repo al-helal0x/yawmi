@@ -9,6 +9,9 @@
 --   رحلتا الدوام مرتبطتان به (anchor_routine_id + anchor_side، 120 د): ذهاب before وعودة after (الاثنين لا عودة: تخصيص active=false)
 --   ومواصلات بمسار معروف (from_place_id/to_place_id) للاثنين: جامعة→معهد (105 د)، معهد→بيت (الاثنين والأربعاء).
 --   الثلاثاء والخميس: قراءة الصباح فقط ثم فراغ؛ الجمعة: فراغ كامل.
+-- المرحلة 4 (contracts/phase4_prayer.md §1): للمستخدم مكانان بعلامة مسجد (places.prayer_venue): «مسجد الحي» mosque_home و«مسجد الجامعة» mosque_campus.
+--   user_settings.prayer_settings تُترك NULL عمداً (= كتل الصلاة المولَّدة معطَّلة) فتبقى كل المتجهات والعروض القديمة صحيحة.
+--   المكانان kind = 'other' (المسجد ليس نوع مكان) وخارج نطاق (نصف قطر) البيت والجامعة فلا يتداخل معهما أي نطاق، ولا يرتبط بهما روتين.
 -- التواريخ نسبية لليوم (الأسبوع الحالي والسابق) فتبقى البيانات حديثة دائماً.
 -- قابل لإعادة التشغيل: يحذف المستخدم التجريبي (وكل بياناته بالتتالي) ثم يعيد إنشاءه.
 -- افتراض مدوَّن: موقع المستخدم الرياض (UTC+3)، تتوافق أوقات الصلاة مع contracts/test_vectors/free_gaps.json.
@@ -66,6 +69,9 @@ begin
   insert into places (user_id, name, kind, latitude, longitude, radius_m, note) values (uid, 'الجامعة', 'university', 24.7240, 46.6190, 300, 'البوابة الشرقية') returning id into p_uni;
   insert into places (user_id, name, kind, latitude, longitude, radius_m, note) values (uid, 'المعهد', 'institute', 24.6877, 46.7219, 200, null) returning id into p_inst;
   insert into places (user_id, name, kind, latitude, longitude, radius_m, note) values (uid, 'مقر الكورس', 'other', 24.7743, 46.7386, 150, 'الطابق الثالث') returning id into p_course;
+  -- علامة المسجد (المرحلة 4): prayer_venue على المكان؛ places.kind يبقى 'other'
+  insert into places (user_id, name, kind, latitude, longitude, radius_m, note, prayer_venue) values (uid, 'مسجد الحي', 'other', 24.7152, 46.6779, 60, 'قرب البيت', 'mosque_home');
+  insert into places (user_id, name, kind, latitude, longitude, radius_m, note, prayer_venue) values (uid, 'مسجد الجامعة', 'other', 24.7278, 46.6196, 60, 'شمال سكن الجامعة', 'mosque_campus');
 
   -- ── الأهداف الأسبوعية ──
   insert into goals (user_id, title, domain, weekly_target_min, color) values (uid, 'القراءة', 'reading', 300, '#3B82F6') returning id into g_read;

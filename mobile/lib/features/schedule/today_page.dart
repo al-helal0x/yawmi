@@ -16,6 +16,7 @@ import '../settings/settings_providers.dart';
 import 'engine/sleep_targets.dart' show hasBedtimeTarget;
 import 'engine/compute_gaps.dart';
 import 'engine/ledger.dart';
+import 'engine/prayer_blocks.dart';
 import 'engine/resolve_routines.dart' show baselineWindow, anchorLabel;
 import 'event_form.dart';
 import 'routine_logic.dart';
@@ -107,7 +108,7 @@ class _Body extends ConsumerWidget {
         _LedgerCard(ledger: plan.ledger),
         if (isToday) ...[const SizedBox(height: 10), _TasksPanel(day: plan.date)],
         const SizedBox(height: 14),
-        if (plan.blocks.isEmpty)
+        if (plan.blocks.every((b) => b is GeneratedPrayerBlock))
           Card(
             child: Padding(
               padding: const EdgeInsets.all(20),
@@ -199,7 +200,8 @@ class _BlockTile extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
                   Expanded(child: Text(block.title, style: const TextStyle(fontWeight: FontWeight.w700))),
-                  PopupMenuButton<String>(
+                  // a generated prayer block is computed, not stored: there is nothing to edit on it
+                  if (block is! GeneratedPrayerBlock) PopupMenuButton<String>(
                     onSelected: (v) => _onMenu(context, v),
                     itemBuilder: (_) => [
                       if (block.routineId != null && block.eventId == null) ...[

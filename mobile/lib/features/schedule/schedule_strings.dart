@@ -2,6 +2,13 @@
 class ScheduleStrings {
   ScheduleStrings._();
   static const today = 'اليوم';
+
+  /// Title of a margin segment in "now and next" (phase 4 rule N).
+  static const marginTitle = 'هامش';
+
+  /// Titles of the generated prayer blocks (phase 4 rule P).
+  static String generatedPrayerTitle(String prayer) =>
+      const {'fajr': 'صلاة الفجر', 'dhuhr': 'صلاة الظهر', 'asr': 'صلاة العصر', 'maghrib': 'صلاة المغرب', 'isha': 'صلاة العشاء'}[prayer] ?? 'صلاة';
   static const week = 'الأسبوع';
   static const routines = 'الروتين الأسبوعي';
   static const addRoutine = 'إضافة روتين';

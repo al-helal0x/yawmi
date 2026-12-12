@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:yawmi/features/goals/suggest_for_gap.dart';
 import 'package:yawmi/shared/enums.dart';
 import 'package:yawmi/shared/models/models.dart';
+import 'package:yawmi/shared/phase4.dart' show kMinGapMin;
 
 final weekStart = DateTime(2026, 11, 14); // Saturday
 
@@ -25,6 +26,14 @@ void main() {
 
   test('فراغ أقل من 15 دقيقة → لا اقتراح', () {
     expect(suggestForGap(gapMin: 14, goals: [reading], activities: [], weekStart: weekStart), isEmpty);
+  });
+
+  test('الحد الأدنى يأتي من الثابت المشترك: kMinGapMin-1 لا اقتراح، وkMinGapMin اقتراح بالنتيجة السابقة نفسها', () {
+    expect(kMinGapMin, 15);
+    expect(suggestForGap(gapMin: kMinGapMin - 1, goals: [reading], activities: [], weekStart: weekStart), isEmpty);
+    final r = suggestForGap(gapMin: kMinGapMin, goals: [reading], activities: [], weekStart: weekStart);
+    expect(r.single.goalId, 'r');
+    expect(r.single.minutes, 15);
   });
 
   test('فراغ 20: المدة 20 ويفضَّل القرآن/القراءة', () {

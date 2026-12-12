@@ -1,5 +1,6 @@
 // OWNER: Member 2 (half A) — rule A: the time ledger. Every minute of the window belongs to exactly one account. Contract §5. Pure.
 import type { UserSettings } from '@/shared/types/entities';
+import { MIN_GAP_MIN } from '@/shared/constants/phase4';
 import { computeGaps } from './computeGaps';
 import { marginSpans } from './margins';
 import type { EngineBlock, Ledger } from './types';
@@ -16,7 +17,7 @@ export function buildLedger(
   dayStart: Date,
   dayEnd: Date,
   settings: Pick<UserSettings, 'safety_margin_pct'> & Partial<Pick<UserSettings, 'trip_margin_min'>>,
-  minGapMin = 15,
+  minGapMin = MIN_GAP_MIN,
 ): Ledger {
   const lo = Math.round(dayStart.getTime() / MIN_MS), hi = Math.round(dayEnd.getTime() / MIN_MS);
   const windowMin = Math.max(0, hi - lo);
