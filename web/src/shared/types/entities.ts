@@ -26,8 +26,7 @@ export interface UserSettings extends BaseRow {
   wake_prayer: PrayerName | null;
   wake_offset_min: number;
   trip_margin_min: number;
-  prayer_settings: Record<string, unknown>;
-  prayer_observations: Record<string, unknown>;
+  prayer_settings: Record<string, unknown> | null;
 }
 
 export interface Place extends BaseRow {

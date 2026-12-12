@@ -31,8 +31,7 @@ class UserSettings implements Entity {
   final PrayerName? wakePrayer;
   final int wakeOffsetMin;
   final int tripMarginMin;
-  final Map<String, dynamic> prayerSettings;
-  final Map<String, dynamic> prayerObservations;
+  final Map<String, dynamic>? prayerSettings;
   const UserSettings({required this.id, required this.userId, required this.createdAt, required this.updatedAt, this.deletedAt,
     this.displayName,
     this.locale = 'ar',
@@ -54,8 +53,7 @@ class UserSettings implements Entity {
     this.wakePrayer,
     this.wakeOffsetMin = 0,
     this.tripMarginMin = 15,
-    this.prayerSettings = const {},
-    this.prayerObservations = const {},
+    this.prayerSettings,
   });
   /// New local row: id generated here, userId empty (server fills it from auth.uid()).
   factory UserSettings.create({
@@ -79,12 +77,11 @@ class UserSettings implements Entity {
     PrayerName? wakePrayer,
     int wakeOffsetMin = 0,
     int tripMarginMin = 15,
-    Map<String, dynamic> prayerSettings = const {},
-    Map<String, dynamic> prayerObservations = const {},
+    Map<String, dynamic>? prayerSettings,
   }) {
     final now = DateTime.now().toUtc();
     return UserSettings(id: const Uuid().v4(), userId: '', createdAt: now, updatedAt: now,
-      displayName: displayName, locale: locale, timezone: timezone, city: city, latitude: latitude, longitude: longitude, prayerMethod: prayerMethod, theme: theme, weekStartDay: weekStartDay, bedtimeAfterIshaMin: bedtimeAfterIshaMin, safetyMarginPct: safetyMarginPct, targetBedtime: targetBedtime, bedtimeToleranceMin: bedtimeToleranceMin, targetWakeTime: targetWakeTime, wakeToleranceMin: wakeToleranceMin, bedtimePrayer: bedtimePrayer, bedtimeOffsetMin: bedtimeOffsetMin, wakePrayer: wakePrayer, wakeOffsetMin: wakeOffsetMin, tripMarginMin: tripMarginMin, prayerSettings: prayerSettings, prayerObservations: prayerObservations);
+      displayName: displayName, locale: locale, timezone: timezone, city: city, latitude: latitude, longitude: longitude, prayerMethod: prayerMethod, theme: theme, weekStartDay: weekStartDay, bedtimeAfterIshaMin: bedtimeAfterIshaMin, safetyMarginPct: safetyMarginPct, targetBedtime: targetBedtime, bedtimeToleranceMin: bedtimeToleranceMin, targetWakeTime: targetWakeTime, wakeToleranceMin: wakeToleranceMin, bedtimePrayer: bedtimePrayer, bedtimeOffsetMin: bedtimeOffsetMin, wakePrayer: wakePrayer, wakeOffsetMin: wakeOffsetMin, tripMarginMin: tripMarginMin, prayerSettings: prayerSettings);
   }
   factory UserSettings.fromJson(Map<String, dynamic> j) => UserSettings(
     id: j['id'] as String, userId: (j['user_id'] as String?) ?? '',
@@ -110,8 +107,7 @@ class UserSettings implements Entity {
     wakePrayer: j['wake_prayer'] == null ? null : PrayerName.fromWire(j['wake_prayer'] as String),
     wakeOffsetMin: j['wake_offset_min'] == null ? 0 : (j['wake_offset_min'] as num).toInt(),
     tripMarginMin: j['trip_margin_min'] == null ? 15 : (j['trip_margin_min'] as num).toInt(),
-    prayerSettings: j['prayer_settings'] == null ? const {} : Map<String, dynamic>.from((j['prayer_settings'] as Map?) ?? const {}),
-    prayerObservations: j['prayer_observations'] == null ? const {} : Map<String, dynamic>.from((j['prayer_observations'] as Map?) ?? const {}),
+    prayerSettings: j['prayer_settings'] == null ? null : Map<String, dynamic>.from(j['prayer_settings'] as Map),
   );
   @override
   Map<String, dynamic> toJson() => {
@@ -139,7 +135,6 @@ class UserSettings implements Entity {
     'wake_offset_min': wakeOffsetMin,
     'trip_margin_min': tripMarginMin,
     'prayer_settings': prayerSettings,
-    'prayer_observations': prayerObservations,
   };
   /// Patch with JSON keys (snake_case), e.g. item.copyWithJson({'status': 'done'}).
   UserSettings copyWithJson(Map<String, dynamic> patch) => UserSettings.fromJson({...toJson(), ...patch});

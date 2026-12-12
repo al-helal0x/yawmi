@@ -45,8 +45,7 @@ create table user_settings (
   wake_prayer prayer_name,
   wake_offset_min integer not null default 0,
   trip_margin_min integer not null default 15,
-  prayer_settings jsonb not null default '{}',
-  prayer_observations jsonb not null default '{}',
+  prayer_settings jsonb,
   unique (user_id)
 );
 create index user_settings_user_updated_idx on user_settings (user_id, updated_at);

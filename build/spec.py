@@ -145,7 +145,7 @@ for _t, _f in P3B.items():
 
 # Phase 4: prayer settings / measurement log live in user_settings (jsonb objects, no new table); a place can be a prayer venue.
 P_PRAYER = {
-    "user_settings": [("prayer_settings", "jsonb", "'{}'"), ("prayer_observations", "jsonb", "'{}'")],
+    "user_settings": [("prayer_settings", "jsonb?", None)],
     "places": [("prayer_venue", "text?", None)],
 }
 for _t, _f in P_PRAYER.items():
@@ -331,6 +331,8 @@ def from_json_expr(t, key):
     if bt == "text[]":
         return "((%s as List?) ?? const []).map((e) => e as String).toList()" % v
     if bt == "jsonb":
+        if nl:   # nullable jsonb keeps NULL (e.g. prayer_settings: NULL = feature off), it must not become {}
+            return "%s == null ? null : Map<String, dynamic>.from(%s as Map)" % (v, v)
         return "Map<String, dynamic>.from((%s as Map?) ?? const {})" % v
     return "%s as %s" % (v, dart_type(t))
 
@@ -528,7 +530,7 @@ def gen_migration_p4():
 
 def gen_migration_prayer():
     o = ["-- GENERATED from build/spec.py (phase 4, prayer). DO NOT EDIT. Owner: Manager.",
-         "-- Additive only. prayer_settings / prayer_observations are jsonb OBJECTS (see contracts/phase4_prayer.md).", ""]
+         "-- Additive only. prayer_settings is a jsonb object or NULL (NULL = prayer blocks disabled; see contracts/phase4_prayer.md).", ""]
     for tb, fs in P_PRAYER.items():
         for (n, t, d) in fs:
             bt, nl = split_type(t)
@@ -539,7 +541,7 @@ def gen_migration_prayer():
     o += ["",
           "alter table user_settings drop constraint if exists user_settings_prayer_check;",
           "alter table user_settings add constraint user_settings_prayer_check check (",
-          "  jsonb_typeof(prayer_settings) = 'object' and jsonb_typeof(prayer_observations) = 'object');",
+          "  prayer_settings is null or jsonb_typeof(prayer_settings) = 'object');",
           "alter table places drop constraint if exists places_prayer_venue_check;",
           "alter table places add constraint places_prayer_venue_check check (",
           "  prayer_venue is null or prayer_venue in ('mosque_home', 'mosque_campus', 'mosque_travel'));", ""]

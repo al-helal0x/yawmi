@@ -19,7 +19,7 @@ export function defaultSettings(): UserSettings {
     prayer_method: 3, theme: 'system', week_start_day: 6, bedtime_after_isha_min: 90, safety_margin_pct: 10,
     target_bedtime: null, bedtime_tolerance_min: DEFAULT_BEDTIME_TOLERANCE_MIN, target_wake_time: null, wake_tolerance_min: DEFAULT_WAKE_TOLERANCE_MIN,
     // Phase 3: fixed times (no prayer anchor) and the default trip margin.
-    bedtime_prayer: null, bedtime_offset_min: 0, wake_prayer: null, wake_offset_min: 0, trip_margin_min: DEFAULT_TRIP_MARGIN_MIN,
+    bedtime_prayer: null, bedtime_offset_min: 0, wake_prayer: null, wake_offset_min: 0, trip_margin_min: DEFAULT_TRIP_MARGIN_MIN, prayer_settings: null,
   };
 }
 

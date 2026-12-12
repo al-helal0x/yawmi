@@ -5,8 +5,8 @@ Owner: Manager. Columns: `supabase/migrations/0011_phase4_prayer.sql` (from `bui
 ## 1. Storage (no new table, no enum change)
 | where | column | meaning |
 |---|---|---|
-| user_settings | `prayer_settings jsonb` (object, default `{}`) | the configuration of section 2; missing keys fall back to the defaults printed in `prayer_blocks.json` |
-| user_settings | `prayer_observations jsonb` (object, default `{}`) | measurement log `{"items": [...]}`; written by the phone only; keep the newest 500; each item `{"at": ISO, "kind": walk|return|prayer|iqama, "venue"?, "prayer"?, "minutes": int}` |
+| user_settings | `prayer_settings jsonb?` (object or NULL) | the configuration of section 2. **NULL = generated prayer blocks are OFF** (old behaviour, all older vectors stay valid); a stored object merges per section over the defaults |
+| (phone only) | measurement log | local SQLite log on the phone, never synced, backed up or exported by the server (privacy and scope) |
 | places | `prayer_venue text?` | marks a place as a mosque: `mosque_home` \| `mosque_campus` \| `mosque_travel`; `places.kind` is unchanged. **"venue" (prayer) is a different concept from `place_kind`.** |
 Generated prayer blocks are computed, never stored. They use the existing block kind `prayer`; the engine output marks them `source: generated`.
 

@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Manager tool: generate the member packs AND messages for a round, straight from a git tag (single source of truth).
+usage (project root, working tree clean):
+    python tools/make_member_packs.py [--tag phase4-base] [--round B] [--deadline "..."] [--out DIR]
+Output (default ..\\yawmi-phase4-packs\\round-b\\):
+    yawmi-phase4-member-N-pack.zip   the tag's tree minus stale material, plus START_HERE_PHASE4.md (the message) and PACK_STAMP.txt
+    member-N-message.md              the same message as a separate file (to paste in the chat)
+    MANIFEST.txt                     tag, commit, tree hash, file counts
+Nothing is written by hand: tasks live in docs/phase4/round-<r>/member-N.md, the common text in docs/phase4/COMMON.md."""
+import argparse, json, pathlib, subprocess, sys, tempfile, zipfile
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+ROLES = {
+    "1": "الخلفية (Supabase)",
+    "2": "الويب: الجدول والصلاة والإعدادات",
+    "3": "الويب: الأماكن والأهداف والتقارير",
+    "4": "الهاتف: الجدول والصلاة والإعدادات",
+    "5": "الهاتف: الأماكن والأهداف والإحصاءات",
+}
+ROUND_TITLES = {"B": "المحركات", "C": "الواجهات"}
+# stale or manager-only material that must not confuse members (the tag keeps it; the pack does not)
+EXCLUDE_PREFIXES = ("docs/phase2/", "docs/deliveries/", "docs/members/", "docs/phase4/COMMON.md")
+EXCLUDE_FILES = {"START_HERE_PHASE2.md", "PHASE2_OVERLAY_README.txt", "MASTER_README.md", "docs/MANAGER_GUIDE.md",
+                 "docs/MERGE_REPORT.md", "docs/INTEGRATION_CHECKLIST.md", "tools/merge.py",
+                 "tools/make_member_packs.py", "tools/check_all.bat", "tools/check_generated.py", "tools/check_ownership.py"}
+
+
+def git(*args):
+    r = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0:
+        sys.exit(f"git {' '.join(args)} failed:\n{r.stderr}")
+    return r.stdout.strip()
+
+
+def owned_block(own, n):
+    lines = [f"- `{p}`" for p in own["members"][n]]
+    lines.append("")
+    lines.append("**للقراءة فقط (لا تعدّلها):** " + "، ".join(f"`{p}`" for p in own["readonly"]))
+    return "\n".join(lines)
+
+
+def excluded(rel, n, round_lc):
+    if rel in EXCLUDE_FILES or rel.startswith(EXCLUDE_PREFIXES):
+        return True
+    # other members' task files are not shown to this member
+    parts = rel.split("/")
+    if len(parts) == 4 and parts[:2] == ["docs", "phase4"] and parts[2].startswith("round-") and parts[3].startswith("member-"):
+        return parts[3] != f"member-{n}.md"
+    return False
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--tag", default="phase4-base")
+    ap.add_argument("--round", default="B")
+    ap.add_argument("--deadline", default="الأربعاء 23 ديسمبر 2026")
+    ap.add_argument("--out", default=None)
+    ap.add_argument("--allow-dirty", action="store_true", help="skip the clean working tree check (not recommended)")
+    a = ap.parse_args()
+    rnd, rnd_lc = a.round.upper(), a.round.lower()
+    if not a.allow_dirty and git("status", "--porcelain"):
+        sys.exit("The working tree has uncommitted changes. Commit and tag first (packs come from the TAG, not from the folder).")
+    commit = git("rev-parse", "--short=12", f"{a.tag}^{{commit}}")
+    tree = git("rev-parse", "--short=12", f"{a.tag}^{{tree}}")
+    own = json.loads((ROOT / "OWNERSHIP.json").read_text(encoding="utf-8"))
+    out = pathlib.Path(a.out) if a.out else ROOT.parent / "yawmi-phase4-packs" / f"round-{rnd_lc}"
+    out.mkdir(parents=True, exist_ok=True)
+
+    def show(path):  # file content as stored in the tag
+        return git("show", f"{a.tag}:{path}")
+
+    common = show("docs/phase4/COMMON.md")
+    with tempfile.TemporaryDirectory() as tmp:
+        base_zip = pathlib.Path(tmp) / "base.zip"
+        git("archive", "--format=zip", "-o", str(base_zip), a.tag)
+        manifest = [f"tag={a.tag}", f"commit={commit}", f"tree={tree}", f"round={rnd}", f"deadline={a.deadline}"]
+        for n in "12345":
+            task_path = f"docs/phase4/round-{rnd_lc}/member-{n}.md"
+            try:
+                task = show(task_path)
+            except SystemExit:
+                sys.exit(f"missing {task_path} in tag {a.tag}")
+            msg = common
+            for k, v in {"{{N}}": n, "{{ROLE}}": ROLES[n], "{{ROUND}}": rnd, "{{ROUND_LC}}": rnd_lc,
+                         "{{ROUND_TITLE}}": ROUND_TITLES.get(rnd, ""), "{{TAG}}": a.tag, "{{COMMIT}}": commit,
+                         "{{TREE}}": tree, "{{DEADLINE}}": a.deadline, "{{OWNED}}": owned_block(own, n), "{{TASK}}": task}.items():
+                msg = msg.replace(k, v)
+            if "{{" in msg:
+                sys.exit(f"unresolved placeholder in the message of member {n}")
+            stamp = f"tag: {a.tag}\ncommit: {commit}\ntree: {tree}\nround: {rnd}\nmember: {n}\n"
+            (out / f"member-{n}-message.md").write_text(msg, encoding="utf-8")
+            pack = out / f"yawmi-phase4-member-{n}-pack.zip"
+            kept = 0
+            with zipfile.ZipFile(base_zip) as zin, zipfile.ZipFile(pack, "w", zipfile.ZIP_DEFLATED) as zout:
+                for info in zin.infolist():
+                    if info.is_dir() or excluded(info.filename, n, rnd_lc):
+                        continue
+                    zout.writestr(info, zin.read(info.filename))
+                    kept += 1
+                zout.writestr("START_HERE_PHASE4.md", msg)
+                zout.writestr("PACK_STAMP.txt", stamp)
+            manifest.append(f"member {n}: {kept} files -> {pack.name}")
+            print(f"member {n}: {kept} files -> {pack}")
+        (out / "MANIFEST.txt").write_text("\n".join(manifest) + "\n", encoding="utf-8")
+    print(f"\nstamp: tag {a.tag} | commit {commit} | tree {tree}\nfolder: {out}")
+
+
+if __name__ == "__main__":
+    main()

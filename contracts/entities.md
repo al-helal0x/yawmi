@@ -27,8 +27,7 @@ Conventions: `day_of_week` is ISO (1=Mon … 7=Sun). Times of day are `'HH:MM'` 
 | `wake_prayer` | enum:prayer_name? | — | `wakePrayer` |
 | `wake_offset_min` | int | 0 | `wakeOffsetMin` |
 | `trip_margin_min` | int | 15 | `tripMarginMin` |
-| `prayer_settings` | jsonb | '{}' | `prayerSettings` |
-| `prayer_observations` | jsonb | '{}' | `prayerObservations` |
+| `prayer_settings` | jsonb? | — | `prayerSettings` |
 
 ## `places`  (TS: `Place`, Dart: `Place`)
 | column | type | default | Dart field |

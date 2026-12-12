@@ -1,4 +1,6 @@
 // Phase 4 shared constants + pure helpers. Owner: Manager (contracts/phase4_prayer.md). Do not edit.
+/** Minimum raw length of a free gap (minutes). One shared value: goals suggestions, reports ledger and engines import it (no local copies). */
+export const MIN_GAP_MIN = 15;
 export const PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const;
 export type PrayerKey = (typeof PRAYERS)[number];
 export type PrayerVenue = 'mosque_home' | 'mosque_campus' | 'mosque_travel' | 'home';

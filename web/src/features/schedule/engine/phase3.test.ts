@@ -17,7 +17,7 @@ const hm = (iso: string) => { const d = new Date(iso); return `${String(d.getHou
 const settings = (o: Partial<UserSettings> = {}): UserSettings => ({
   ...base, id: 's', display_name: null, locale: 'ar', timezone: 'UTC', city: null, latitude: 0, longitude: 0, prayer_method: 3, theme: 'system',
   week_start_day: 6, bedtime_after_isha_min: 90, safety_margin_pct: 10, bedtime_prayer: null, bedtime_offset_min: 0, wake_prayer: null,
-  wake_offset_min: 0, trip_margin_min: 15, ...o,
+  wake_offset_min: 0, trip_margin_min: 15, prayer_settings: null, ...o,
 });
 const routine = (o: Record<string, unknown>): Routine => ({
   ...base, kind: 'other', day_of_week: 1, sort_order: 0, start_mode: 'fixed', start_time: null, start_prayer: null, start_offset_min: 0,
