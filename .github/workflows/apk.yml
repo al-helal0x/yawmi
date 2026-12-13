@@ -1,0 +1,89 @@
+# OWNER: Manager — builds the Android APK in the cloud (no Android tools needed on the owner's PC).
+# Secrets (GitHub → Settings → Secrets and variables → Actions → New repository secret):
+#   SUPABASE_URL        e.g. https://xxxx.supabase.co
+#   SUPABASE_ANON_KEY   the public anon/publishable key ONLY (never service_role / secret keys)
+# If both are missing the APK is built in DEMO mode (in-memory data, no login).
+# Run: Actions → "Android APK" → Run workflow. The APK is the artifact `yawmi-apk` of the run.
+name: Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Build mode'
+        type: choice
+        default: debug
+        options: [debug, release]
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Build APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.4'
+          channel: stable
+          cache: true
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Create the Android project (android/ is not committed)
+        working-directory: mobile
+        run: flutter create --org com.yawmi --project-name yawmi --platforms android .
+
+      - name: Apply the manager Android setup (permissions, Health Connect, desugaring, minSdk)
+        run: python tools/setup_android.py mobile
+
+      - name: Packages
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: Build APK
+        working-directory: mobile
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          MODE: ${{ inputs.mode || 'debug' }}
+        run: |
+          set -o pipefail
+          flutter build apk --$MODE \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" 2>&1 | tee ../build.log
+
+      - name: Name the APK
+        if: success()
+        run: |
+          mkdir -p out
+          cp mobile/build/app/outputs/flutter-apk/app-${{ inputs.mode || 'debug' }}.apk out/yawmi-${{ inputs.mode || 'debug' }}.apk
+
+      - name: Upload the APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: yawmi-apk
+          path: out/*.apk
+          retention-days: 14
+
+      - name: Upload the build log (always)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
+          retention-days: 7
