@@ -49,3 +49,22 @@ export function useSaveSettings() {
   );
   return { save, isPending: upsert.isPending || update.isPending, error: upsert.error ?? update.error };
 }
+
+/** Contract §8.2: reads the newest row first, then writes the whole `prayer_settings` object (last write wins). */
+export function useSavePrayerSettings() {
+  const { refetch } = useUserSettings();
+  const upsert = useUpsertRow('user_settings');
+  const update = useUpdateRow('user_settings');
+  const save = useCallback(
+    async (prayer_settings: UserSettings['prayer_settings']) => {
+      const fresh = await refetch();
+      if (fresh.isError) throw fresh.error;   // never insert a second row because a read did not complete
+      const row = fresh.data?.[0];
+      if (row) return update.mutateAsync({ id: row.id, patch: { prayer_settings } });
+      const { id: _id, user_id: _u, created_at: _c, updated_at: _up, deleted_at: _d, ...defaults } = defaultSettings();
+      return upsert.mutateAsync({ ...defaults, prayer_settings });
+    },
+    [refetch, upsert, update],
+  );
+  return { save, isPending: upsert.isPending || update.isPending };
+}

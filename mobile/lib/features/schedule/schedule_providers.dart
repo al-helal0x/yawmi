@@ -7,6 +7,7 @@ import '../../shared/repo.dart';
 import '../../shared/time_utils.dart';
 import '../prayer/prayer_providers.dart';
 import '../settings/settings_providers.dart';
+import 'day_blocks.dart';
 import 'engine/compute_gaps.dart';
 import 'engine/ledger.dart';
 import 'engine/resolve_routines.dart';
@@ -58,14 +59,13 @@ final dayPlanProvider = FutureProvider.family<DayPlan, String>((ref, iso) async 
   final blocks = resolveDay(date, routines, events, prayer, settings);
   final b = dayBounds(date, prayer, settings);
   // Phase 3 rules M + A: trip margins are not free time, so free gaps come from the ledger.
-  final marginOf = {for (final r in routines) r.id: r.marginMin};
   final ledger = computeLedger(
     blocks,
     b.start,
     b.end,
     tripMarginMin: settings.tripMarginMin,
     safetyMarginPct: settings.safetyMarginPct,
-    marginMinOf: (blk) => blk.routineId == null ? null : marginOf[blk.routineId],
+    marginMinOf: routineMarginOf(routines),
   );
   return DayPlan(date: date, prayer: prayer, blocks: blocks, gaps: ledger.gaps, commutes: investableCommutes(blocks), dayStart: b.start, dayEnd: b.end, ledger: ledger);
 });

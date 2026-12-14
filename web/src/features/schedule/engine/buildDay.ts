@@ -69,6 +69,7 @@ export function dayTotals(blocks: ResolvedBlock[], gaps: Gap[]): DayTotals {
     freeMin: gaps.reduce((s, g) => s + g.minutes, 0),
     usableMin: gaps.reduce((s, g) => s + g.usableMinutes, 0),
     commuteMin,
-    blocksCount: blocks.length,
+    // Contract §8.3: generated prayer blocks are not counted (their minutes stay in the ledger and gaps).
+    blocksCount: blocks.filter((b) => (b as EngineBlock).source !== 'generated').length,
   };
 }

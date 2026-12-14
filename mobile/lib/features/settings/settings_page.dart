@@ -12,7 +12,9 @@ import '../schedule/schedule_reminders.dart';
 import '../places/geofence_service.dart' show LocationAccess;
 import '../trips/trip_tracker.dart' show setTripTrackingEnabled;
 import 'backup/backup_section.dart';
+import 'prayer_settings_section.dart';
 import 'settings_form.dart';
+import 'settings_logic.dart';
 import 'settings_providers.dart';
 import 'settings_strings.dart';
 
@@ -118,8 +120,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
               children: [
-                // key: rebuild the form when the stored row changes (e.g. arrives from sync)
-                SettingsForm(key: ValueKey(settings.updatedAt), initial: settings, onboarding: false, onSaved: () {}),
+                // key: rebuild the form when what it shows changes (e.g. arrives from sync)
+                SettingsForm(key: ValueKey(settingsFormKey(settings)), initial: settings, onboarding: false, onSaved: () {}),
+                const PrayerSettingsSection(),
                 title(SettingsStrings.reminders),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,

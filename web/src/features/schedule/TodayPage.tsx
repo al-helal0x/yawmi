@@ -11,6 +11,7 @@ import { toISODate } from '@/shared/lib/time';
 import PrayerStrip from '@/features/prayer/PrayerStrip';
 import { suggestForGap } from '@/features/goals/suggest';
 import EventForm from './EventForm';
+import NowAndNextCard from './NowAndNextCard';
 import TodayTasks from './TodayTasksPanel';
 import { tk } from './strings.tasks';
 import { addDaysISO, isValidISODate, weekStartISOFor } from './dates';
@@ -119,6 +120,8 @@ export default function TodayPage() {
         title={S.title}
         actions={<Button onClick={() => setFormState({})}><Plus size={16} className="me-1 inline" />{S.addEvent}</Button>}
       />
+
+      {isToday && <NowAndNextCard day={day} now={now} settings={day.settings} />}
 
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1">

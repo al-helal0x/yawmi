@@ -14,11 +14,13 @@ import '../prayer/prayer_providers.dart';
 import '../prayer/prayer_strip.dart';
 import '../settings/settings_providers.dart';
 import 'engine/sleep_targets.dart' show hasBedtimeTarget;
+import 'day_blocks.dart';
 import 'engine/compute_gaps.dart';
 import 'engine/ledger.dart';
 import 'engine/prayer_blocks.dart';
 import 'engine/resolve_routines.dart' show baselineWindow, anchorLabel;
 import 'event_form.dart';
+import 'now_and_next_card.dart';
 import 'routine_logic.dart';
 import 'schedule_providers.dart';
 import 'schedule_strings.dart';
@@ -97,6 +99,7 @@ class _Body extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
       children: [
+        if (isToday) NowAndNextCard(plan: plan),
         PrayerStrip(day: plan.prayer, tomorrow: tomorrowPrayer),
         const SizedBox(height: 14),
         Row(children: [
@@ -108,7 +111,7 @@ class _Body extends ConsumerWidget {
         _LedgerCard(ledger: plan.ledger),
         if (isToday) ...[const SizedBox(height: 10), _TasksPanel(day: plan.date)],
         const SizedBox(height: 14),
-        if (plan.blocks.every((b) => b is GeneratedPrayerBlock))
+        if (countedBlocks(plan.blocks) == 0)
           Card(
             child: Padding(
               padding: const EdgeInsets.all(20),

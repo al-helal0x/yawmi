@@ -5,11 +5,12 @@ import type { LedgerKind, TimeByKind } from '../compute';
 import { fmtMinutes } from '../../ideas/ui';
 import Widget from '../Widget';
 import { strings as s } from '../strings';
+import { prayerStrings } from '../strings.prayer';
 
 const ORDER: LedgerKind[] = ['university', 'course', 'commute', 'margin', 'prayer', 'sleep', 'work', 'free', 'crumbs', 'other'];
 /** margin (commute buffer) and crumbs (< 15 min leftovers) are ledger accounts with no block kind of their own */
 const COLOR: Record<LedgerKind, string> = { ...BLOCK_KIND_COLORS, margin: '#a8b4c4', crumbs: '#d4d4d8' };
-const LABEL: Record<LedgerKind, string> = { ...BlockKindLabelAr, margin: s.ledgerMargin, crumbs: s.ledgerCrumbs };
+const LABEL: Record<LedgerKind, string> = { ...BlockKindLabelAr, margin: s.ledgerMargin, crumbs: s.ledgerCrumbs, prayer: prayerStrings.prayerAndRelated };
 
 export default function TimeDonut({ byKind, className }: { byKind: TimeByKind; className?: string }) {
   const data = ORDER.map((k) => ({ kind: k, name: LABEL[k], value: byKind[k] ?? 0 })).filter((d) => d.value > 0);

@@ -1,4 +1,7 @@
 // OWNER: Member 4. Pure helpers for the settings form (no Flutter imports).
+import 'dart:convert';
+
+import '../../shared/models/models.dart';
 
 /// Converts Arabic-Indic / Persian digits and the Arabic decimal separator to ASCII.
 String normalizeDigits(String s) {
@@ -36,3 +39,9 @@ int? parseIntBounded(String? raw, {required int min, required int max}) {
   if (v == null || v < min || v > max) return null;
   return v;
 }
+
+/// Identity of what the main settings form shows: it is rebuilt only when this changes, so saving the separate prayer
+/// section (`prayer_settings`) does not throw away what is being typed in the form.
+String settingsFormKey(UserSettings s) => jsonEncode(s.toJson()
+  ..remove('prayer_settings')
+  ..remove('updated_at'));

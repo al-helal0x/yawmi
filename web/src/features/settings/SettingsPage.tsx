@@ -9,6 +9,8 @@ import { LocationFields, PrayerFields, ProfileFields, ScheduleFields, SleepField
 import { draftFromSettings, draftToPatch, validateSettings, type SettingsDraft, type SettingsErrors } from './settingsDraft';
 import { useSaveSettings, useUserSettings } from './useSettings';
 import BackupSection from './backup/BackupSection';
+import PrayerSettingsSection from './PrayerSettingsSection';
+import { PRAYER_UI } from './strings.prayer';
 import { strings } from './strings';
 
 const S = strings;
@@ -44,7 +46,7 @@ export default function SettingsPage() {
 
       <Card className="space-y-3"><h2 className="font-bold">{S.sections.profile}</h2><ProfileFields {...props} /></Card>
       <Card className="space-y-3"><h2 className="font-bold">{S.sections.location}</h2><LocationFields {...props} /></Card>
-      <Card className="space-y-3"><h2 className="font-bold">{S.sections.prayer}</h2><PrayerFields {...props} /></Card>
+      <Card className="space-y-3"><h2 className="font-bold">{PRAYER_UI.timesCardTitle}</h2><PrayerFields {...props} /></Card>
       <Card className="space-y-3"><h2 className="font-bold">{S.sections.schedule}</h2><ScheduleFields {...props} /></Card>
       <Card className="space-y-3"><h2 className="font-bold">{S.sections.sleep}</h2><SleepFields {...props} /></Card>
 
@@ -53,6 +55,8 @@ export default function SettingsPage() {
         {status === 'saved' && <span role="status" className="text-sm text-brand">{S.saved}</span>}
         {status === 'failed' && <span role="alert" className="text-sm text-red-600">{S.saveFailed}</span>}
       </div>
+
+      <PrayerSettingsSection />
 
       <BackupSection />
 

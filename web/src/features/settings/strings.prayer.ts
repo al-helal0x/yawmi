@@ -1,0 +1,32 @@
+// OWNER: Member 2 — all Arabic texts of the prayer settings section (contract §8.2). Neutral wording only.
+import type { PrayerKey, PrayerVenue, VenueTimes } from '@/shared/constants/phase4';
+
+export const PRAYER_UI = {
+  title: 'الصلاة',
+  timesCardTitle: 'مواقيت الصلاة',
+  enable: 'تفعيل كتل الصلاة',
+  offNote: 'عند التعطيل تُمسح قيم الصلاة المحفوظة.',
+  offConfirm: 'تأكيد التعطيل',
+  cancel: 'إلغاء',
+  venuesTitle: 'المدد بالدقائق لكل مكان',
+  venue: { mosque_home: 'مسجد الحي', mosque_campus: 'مسجد الجامعة', mosque_travel: 'مسجد السفر', home: 'البيت' } as Record<PrayerVenue, string>,
+  field: { prep_min: 'الاستعداد', walk_min: 'الذهاب', prayer_min: 'الصلاة', return_min: 'العودة' } as Record<keyof VenueTimes, string>,
+  prayer: { fajr: 'الفجر', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء' } as Record<PrayerKey, string>,
+  perPrayerTitle: 'الصلوات',
+  enabled: 'مفعّلة',
+  iqama: 'دقائق الإقامة بعد الأذان',
+  jumuahTitle: 'الجمعة',
+  overridesTitle: 'تغيير المكان حسب اليوم والصلاة',
+  overridesHint: 'المكان المعتاد مسجد الحي، وعند تداخل السطور يُعمل بالأخير.',
+  days: 'الأيام',
+  prayers: 'الصلوات',
+  place: 'المكان',
+  add: 'إضافة سطر',
+  remove: 'حذف السطر',
+  incomplete: 'اختر يوماً وصلاة على الأقل في كل سطر',
+  range: (min: number, max: number) => `أدخل رقماً بين ${min} و${max}`,
+  save: 'حفظ إعدادات الصلاة',
+  saving: 'جارٍ الحفظ…',
+  saved: 'حُفظت الإعدادات',
+  retry: 'لم يكتمل الحفظ، أعد المحاولة',
+};

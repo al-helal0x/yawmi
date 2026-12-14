@@ -7,6 +7,7 @@ import '../../shared/enums.dart';
 import '../../shared/theme.dart';
 import '../../shared/time_utils.dart';
 import '../settings/settings_providers.dart';
+import 'day_blocks.dart';
 import 'schedule_providers.dart';
 import 'schedule_strings.dart';
 
@@ -60,7 +61,7 @@ class _DayCard extends ConsumerWidget {
           loading: () => const Text('…'),
           error: (_, __) => const Text('—'),
           data: (p) => Wrap(spacing: 12, children: [
-            Text('${p.blocks.length} ${ScheduleStrings.blocks}'),
+            Text('${countedBlocks(p.blocks)} ${ScheduleStrings.blocks}'),
             Text('${ScheduleStrings.free}: ${ScheduleStrings.duration2(p.freeUsableMin)}', style: TextStyle(color: kBlockColors[BlockKind.free])),
             if (p.commuteMin > 0) Text('${ScheduleStrings.commute}: ${ScheduleStrings.duration2(p.commuteMin)}'),
           ]),

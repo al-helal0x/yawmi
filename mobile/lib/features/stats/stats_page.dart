@@ -234,6 +234,19 @@ class _KpiCard extends StatelessWidget {
 const _marginColor = Color(0xFFF59E0B);
 const _crumbsColor = Color(0xFF94A3B8);
 
+Color? _colorOfEntry(LedgerEntry e) {
+  switch (e.part) {
+    case LedgerPart.kind:
+      return kBlockColors[e.kind!];
+    case LedgerPart.margin:
+      return _marginColor;
+    case LedgerPart.free:
+      return kBlockColors[BlockKind.free];
+    case LedgerPart.crumbs:
+      return _crumbsColor;
+  }
+}
+
 class _TimeDonutCard extends StatelessWidget {
   const _TimeDonutCard({required this.d});
   final StatsData d;
@@ -242,12 +255,8 @@ class _TimeDonutCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = d.ledger;
     // accounts (block kinds, free blocks merged with free gaps) + margin + crumbs; the free gaps balance the ledger
-    final entries = <({String label, Color? color, int min})>[
-      for (final k in BlockKind.values)
-        if (k != BlockKind.free && l.kind(k) > 0) (label: k.labelAr, color: kBlockColors[k], min: l.kind(k)),
-      if (l.margin > 0) (label: StatsStrings.marginLabel, color: _marginColor, min: l.margin),
-      if (l.free + l.kind(BlockKind.free) > 0) (label: StatsStrings.freeLabel, color: kBlockColors[BlockKind.free], min: l.free + l.kind(BlockKind.free)),
-      if (l.crumbs > 0) (label: StatsStrings.crumbsLabel, color: _crumbsColor, min: l.crumbs),
+    final entries = <({String label, Color? color, int min, String hours})>[
+      for (final e in ledgerEntries(l)) (label: e.label, color: _colorOfEntry(e), min: e.min, hours: e.hours),
     ];
     return _ChartCard(
       title: StatsStrings.timeTitle,
@@ -278,7 +287,7 @@ class _TimeDonutCard extends StatelessWidget {
                   Row(mainAxisSize: MainAxisSize.min, children: [
                     Container(width: 10, height: 10, decoration: BoxDecoration(color: e.color, shape: BoxShape.circle)),
                     const SizedBox(width: 4),
-                    Text('${e.label} ${StatsStrings.hoursOf(e.min / 60)}', style: Theme.of(context).textTheme.bodySmall),
+                    Text('${e.label} ${e.hours}', style: Theme.of(context).textTheme.bodySmall),
                   ]),
               ]),
             ]),

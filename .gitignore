@@ -19,3 +19,4 @@ mobile/linux/
 mobile/analyze.txt
 
 __pycache__/
+supabase/.temp/

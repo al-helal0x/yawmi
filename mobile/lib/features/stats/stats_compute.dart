@@ -5,6 +5,7 @@ import '../../shared/models/models.dart';
 import '../../shared/phase4.dart' show kMinGapMin;
 import '../goals/goal_progress.dart' show isInWeek, weekEndOf;
 import '../sleep/sleep_adherence.dart';
+import 'stats_prayer_strings.dart';
 import 'stats_strings.dart';
 
 String _iso(DateTime d) =>
@@ -159,6 +160,58 @@ class LedgerTotals {
   bool get balanced => accountsMin + free + crumbs == windowMin;
   int kind(BlockKind k) => kinds[k] ?? 0;
   static const empty = LedgerTotals(kinds: {}, margin: 0, free: 0, crumbs: 0, windowMin: 0);
+}
+
+/// Which part of the ledger a legend entry stands for (the page picks the colour from it).
+enum LedgerPart { kind, margin, free, crumbs }
+
+class LedgerEntry {
+  const LedgerEntry({required this.part, required this.kind, required this.label, required this.min, required this.hours});
+  final LedgerPart part;
+  /// Set only when [part] is [LedgerPart.kind].
+  final BlockKind? kind;
+  final String label;
+  final int min;
+  /// Text such as "2.8 س".
+  final String hours;
+}
+
+/// Display label of a ledger account. `prayer` shows as "الصلاة وما يتصل بها"; every other kind keeps its own label.
+String statsAccountLabel(BlockKind k) => k == BlockKind.prayer ? StatsPrayerStrings.prayerAccountLabel : k.labelAr;
+
+/// Hours with one decimal from whole minutes, rounded half UP with integers only: tenths = floor((2S+n)/(2n)), S = 10*min, n = 60.
+String prayerHoursText(int minutes) {
+  final tenths = (20 * minutes + 60) ~/ 120;
+  final whole = tenths ~/ 10;
+  final frac = tenths % 10;
+  return frac == 0 ? '$whole ${StatsStrings.hoursUnit}' : '$whole.$frac ${StatsStrings.hoursUnit}';
+}
+
+/// Legend entries of the time-distribution card, in display order: kinds, margin, free, crumbs. Zero accounts are left out
+/// (a missing or empty prayer account produces no entry and no message). Old entries keep their old hours text.
+List<LedgerEntry> ledgerEntries(LedgerTotals l) {
+  final out = <LedgerEntry>[];
+  for (final k in BlockKind.values) {
+    if (k == BlockKind.free || l.kind(k) <= 0) continue;
+    final m = l.kind(k);
+    out.add(LedgerEntry(
+        part: LedgerPart.kind,
+        kind: k,
+        label: statsAccountLabel(k),
+        min: m,
+        hours: k == BlockKind.prayer ? prayerHoursText(m) : StatsStrings.hoursOf(m / 60)));
+  }
+  if (l.margin > 0) {
+    out.add(LedgerEntry(part: LedgerPart.margin, kind: null, label: StatsStrings.marginLabel, min: l.margin, hours: StatsStrings.hoursOf(l.margin / 60)));
+  }
+  final freeAll = l.free + l.kind(BlockKind.free);
+  if (freeAll > 0) {
+    out.add(LedgerEntry(part: LedgerPart.free, kind: null, label: StatsStrings.freeLabel, min: freeAll, hours: StatsStrings.hoursOf(freeAll / 60)));
+  }
+  if (l.crumbs > 0) {
+    out.add(LedgerEntry(part: LedgerPart.crumbs, kind: null, label: StatsStrings.crumbsLabel, min: l.crumbs, hours: StatsStrings.hoursOf(l.crumbs / 60)));
+  }
+  return out;
 }
 
 LedgerTotals weekLedger(List<DayEngine> days, {required int tripMargin, required int safetyPct}) {
