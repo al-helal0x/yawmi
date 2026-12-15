@@ -53,6 +53,13 @@ jobs:
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase4_test.sql
       - name: Seed is re-runnable
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/seed/seed.sql
+      - name: Migration 0012 (API grants) is re-runnable
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0012_api_grants.sql
+      - name: Grants come only from 0012 (as on a new cloud project) and the cloud smoke check passes
+        run: |
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -c "revoke all on public.user_settings, public.places, public.goals, public.routines, public.events, public.trips, public.sleep_logs, public.activities, public.journal_entries, public.ideas, public.prayer_cache from anon, authenticated;"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0012_api_grants.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/cloud_smoke.sql
       - name: Stop
         if: always()
         run: supabase stop --no-backup
@@ -113,10 +120,9 @@ jobs:
         run: deno test supabase/functions/
 
   web:
-    name: Web (typecheck)
+    name: Web (typecheck + tests)
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    if: ${{ hashFiles('web/package.json') != '' }}
     defaults:
       run:
         working-directory: web
@@ -125,14 +131,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
+      - run: npm test
 
   mobile:
-    name: Mobile (flutter analyze)
+    name: Mobile (flutter analyze + test)
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    if: ${{ hashFiles('mobile/pubspec.yaml') != '' }}
     defaults:
       run:
         working-directory: mobile
@@ -140,7 +146,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.35.4'
           channel: stable
           cache: true
       - run: flutter pub get
       - run: flutter analyze
+      - run: flutter test

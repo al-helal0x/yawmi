@@ -546,3 +546,14 @@ def gen_migration_prayer():
           "alter table places add constraint places_prayer_venue_check check (",
           "  prayer_venue is null or prayer_venue in ('mosque_home', 'mosque_campus', 'mosque_travel'));", ""]
     return "\n".join(o)
+
+
+def gen_migration_grants():
+    """0012: table privileges for the signed-in role. New Supabase projects do not grant public tables automatically
+    (found by member 1, confirmed on the owner's cloud project), and RLS alone is not enough: the role needs the privilege too."""
+    tables = ", ".join("public.%s" % t for t in ORDER)
+    o = ["-- GENERATED from build/spec.py (phase 4, API grants). DO NOT EDIT. Owner: Manager.",
+         "-- Only the signed-in role gets table privileges; anon gets nothing. Row Level Security stays the barrier. Safe to re-run.",
+         "grant usage on schema public to authenticated;",
+         "grant select, insert, update, delete on", "  " + tables, "to authenticated;", ""]
+    return "\n".join(o)

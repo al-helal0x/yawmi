@@ -1,5 +1,7 @@
 # نشر الخلفية (Supabase)
 
+> **للانتقال إلى Supabase سحابي لأول مرة (ويندوز، خطوة بخطوة): `docs/deploy/SUPABASE_CLOUD_QUICKSTART.md`.** وللتحقق بعد التطبيق: `supabase/tests/cloud_smoke.sql` (قراءة فقط).
+
 ## 1) التشغيل المحلي
 ```
 cd supabase
@@ -43,11 +45,11 @@ supabase functions deploy
 |---|---|---|---|---|
 | 1 | `0001_init.sql` | المدير (مولَّد) | الجداول الـ11 والأنواع (منها `prayer_name`) وRLS ومشغّل `updated_at` وRealtime | — (لقاعدة فارغة فقط) |
 | 2–6 | `0002`…`0006` | العضو 1 | bucket الصوت، `search_ideas`، إنشاء `user_settings` تلقائياً، قيود التحقق، العرض `v_week_activity_totals` | 0001 |
-| 3 | `0007_phase2_columns.sql` | المدير (مولَّد) | النوم المستهدف وسماحياته، ربط الأحداث والتذكيرات بالصلاة (`anchor_prayer`، `remind_*`) | 0001 (نوع `prayer_name`) |
-| 4 | `0008_phase3_routines.sql` | المدير (مولَّد) | روتين متعدد الأيام (`days_mask`، `day_overrides`)، مسارات `from/to_place_id`، `margin_min`، `learn`، الأوقات الفعلية `actual_*`، مراسي النوم، `trip_margin_min` | 0001 (`places`، `prayer_name`) |
-| 5 | `0009_phase3_anchors.sql` | المدير (مولَّد) | رحلات مرتبطة بروتين: `anchor_routine_id` و`anchor_side` + القيد `routines_p3b_check` | 0001 (`routines`) |
-| 6 | `0010_same_owner.sql` | المدير (مولَّد) | الدالة `enforce_same_owner` و4 مشغّلات (`routines`/`events`/`trips`/`activities`) تمنع أن يشير صف إلى صف يملكه مستخدم آخر (خطأ 23503) | 0001، و0008/0009 (أعمدة `from/to_place_id` و`anchor_routine_id` التي تراقبها) |
-| 7 | `0011_phase4_prayer.sql` | المدير (مولَّد) | `user_settings.prayer_settings` (jsonb، كائن أو `NULL`) و`places.prayer_venue` (علامة المسجد: `mosque_home` أو `mosque_campus` أو `mosque_travel` أو `NULL`) + القيدان `user_settings_prayer_check` و`places_prayer_venue_check` | 0001 (`user_settings`، `places`) |
+| 7 | `0007_phase2_columns.sql` | المدير (مولَّد) | النوم المستهدف وسماحياته، ربط الأحداث والتذكيرات بالصلاة (`anchor_prayer`، `remind_*`) | 0001 (نوع `prayer_name`) |
+| 8 | `0008_phase3_routines.sql` | المدير (مولَّد) | روتين متعدد الأيام (`days_mask`، `day_overrides`)، مسارات `from/to_place_id`، `margin_min`، `learn`، الأوقات الفعلية `actual_*`، مراسي النوم، `trip_margin_min` | 0001 (`places`، `prayer_name`) |
+| 9 | `0009_phase3_anchors.sql` | المدير (مولَّد) | رحلات مرتبطة بروتين: `anchor_routine_id` و`anchor_side` + القيد `routines_p3b_check` | 0001 (`routines`) |
+| 10 | `0010_same_owner.sql` | المدير (مولَّد) | الدالة `enforce_same_owner` و4 مشغّلات (`routines`/`events`/`trips`/`activities`) تمنع أن يشير صف إلى صف يملكه مستخدم آخر (خطأ 23503) | 0001، و0008/0009 (أعمدة `from/to_place_id` و`anchor_routine_id` التي تراقبها) |
+| 11 | `0011_phase4_prayer.sql` | المدير (مولَّد) | `user_settings.prayer_settings` (jsonb، كائن أو `NULL`) و`places.prayer_venue` (علامة المسجد: `mosque_home` أو `mosque_campus` أو `mosque_travel` أو `NULL`) + القيدان `user_settings_prayer_check` و`places_prayer_venue_check` | 0001 (`user_settings`، `places`) |
 
 - **الإنتاج القائم**: `supabase db push` يطبّق ما لم يُطبَّق فقط (راجع `supabase migration list` أولاً)؛ قاعدة عند `0010` تتلقى `0011` وحده. خذ نسخة احتياطية قبل الدفع (§5).
 - `0007`–`0011` إضافية بالكامل (أعمدة بقيم افتراضية أو null) وقابلة لإعادة التشغيل؛ الصفوف القديمة تبقى صالحة.
@@ -68,6 +70,7 @@ select count(*) from pg_trigger where tgname like '%\_same\_owner' and not tgisi
 -- بعد 0011 (يجب أن يعيد 2):
 select count(*) from pg_constraint where conname in ('user_settings_prayer_check','places_prayer_venue_check');
 ```
+- **صلاحيات الجداول (GRANT) على Supabase السحابي — مهم:** المشاريع الجديدة (منذ 30 مايو 2026، وتشمل المشاريع القائمة للجداول الجديدة منذ 30 أكتوبر 2026) **لا تمنح تلقائياً** جداول `public` للأدوار `anon`/`authenticated`، والهجرات `0001…0011` لا تمنح الجداول (تمنح فقط `search_ideas` والعرض الأسبوعي). بدون منحٍ صريح يفشل كل طلب من التطبيق بالخطأ `42501 permission denied` رغم سلامة RLS. المحلي (`supabase start`) والاختبارات قد تعمل لأن الأداة تمنح افتراضياً (حسب إصدارها)، فلا يظهر الفرق إلا على السحابة. العلاج المؤقت: الخطوة 5 في `SUPABASE_CLOUD_QUICKSTART.md` (منح `select, insert, update, delete` على الجداول الـ11 للدور `authenticated` فقط)؛ وهو مقترح كهجرة `0012` في `CONTRACT_REQUEST.md`. `cloud_smoke.sql` يكشف غيابه.
 - لا تُشغَّل `seed.sql` على الإنتاج إطلاقاً (للتطوير المحلي فقط).
 
 ## 3) المتغيرات
@@ -75,7 +78,8 @@ select count(*) from pg_constraint where conname in ('user_settings_prayer_check
 |---|---|---|
 | الويب `.env` | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | عامّان بطبيعتهما؛ الحماية بـ RLS |
 | الهاتف | `--dart-define=SUPABASE_URL=… --dart-define=SUPABASE_ANON_KEY=…` | نفس القيم |
-| الدوال | `SUPABASE_URL`, `SUPABASE_ANON_KEY` | تُحقن تلقائياً في Edge Functions؛ لا أسرار إضافية مطلوبة |
+| الدوال | `SUPABASE_URL`, `SUPABASE_ANON_KEY` | تُحقن تلقائياً في Edge Functions؛ لا أسرار إضافية مطلوبة. (`SUPABASE_ANON_KEY` موسوم عند Supabase بأنه مفتاح *legacy*؛ والمعتمد الجديد `SUPABASE_PUBLISHABLE_KEYS` قاموس JSON. إن عُطّلت المفاتيح القديمة وغاب `SUPABASE_ANON_KEY` تعيد `export-data` الخطأ 500 `server_misconfigured` — انظر `CONTRACT_REQUEST.md`.) |
+| الويب/الهاتف | قيمة `SUPABASE_ANON_KEY` | تقبل المفتاح الجديد `sb_publishable_…` أو القديم `anon` (JWT) |
 | GitHub Secrets | `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_ID`, `SUPABASE_DB_PASSWORD` | يستعملها `deploy.yml` فقط |
 
 الدوال لا تستخدم `service_role` أبداً: كل قراءة/كتابة بصلاحيات المستخدم عبر RLS.
