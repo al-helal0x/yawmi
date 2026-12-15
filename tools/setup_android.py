@@ -166,4 +166,16 @@ if "desugar_jdk_libs" not in g:
 if g != go:
     write(gradle, g, f"{gradle.name} (minSdk 26, core library desugaring)")
 
+# ---------------------------------------------------------------- gradle.properties: old plugins (e.g. receive_sharing_intent 1.8) compile Java 1.8 next to Kotlin 17;
+# Gradle >= 8 turns that mismatch into an error. Downgrade it to a warning (the bytecode is compatible).
+props = android / "gradle.properties"
+pr = read(props) if props.exists() else ""
+need_lines = ["kotlin.jvm.target.validation.mode=warning"]
+missing_props = [l for l in need_lines if l.split("=")[0] not in pr]
+if missing_props:
+    if pr and not pr.endswith("\n"):
+        pr += "\n"
+    pr += "\n".join(missing_props) + "\n"
+    write(props, pr, "gradle.properties (" + ", ".join(missing_props) + ")")
+
 print("setup_android: " + ("changed:\n  - " + "\n  - ".join(changed) if changed else "nothing to change (already applied)"))
