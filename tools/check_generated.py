@@ -32,4 +32,8 @@ if changed or added:
     print("FAIL: generated files differ from the ones on disk (do not edit them by hand; edit build/spec.py or the reference and regenerate):")
     for k in changed + added: print("  ", k)
     sys.exit(1)
+code, out = run(sys.executable, "tools/parse_quran_plan.py", "--check")
+if code != 0:
+    print("FAIL: " + out.strip())
+    sys.exit(1)
 print("OK: generators are stable (no generated file changed).")
