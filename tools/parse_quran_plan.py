@@ -86,9 +86,17 @@ def parse_rabt(text):
     return [int(m.group(1)), int(m.group(2))]
 
 
+# Owner-approved corrections of the source plan, keyed by (month, day). The source file itself is never edited.
+CORRECTIONS = {
+    (10, 1): {"hifz": "المنافقون والتغابن", "hifz_range": {"from": [63, 1], "to": [64, 18]},
+              "reason": "the source plan skips surah Al-Munafiqun (63:1-11); the owner approved adding it to day 271 (December 2026)"},
+}
+
+
 def build():
     text = SRC.read_text(encoding="utf-8")
     days, problems, n = [], [], 0
+    corrections = []
     sections = re.split(r"### 📅 ", text)[1:]
     for mi, sec in enumerate(sections, start=1):
         for line in sec.splitlines():
@@ -103,12 +111,19 @@ def build():
             if not hifz:
                 continue  # unused trailing day of the plan
             n += 1
+            corr = CORRECTIONS.get((mi, int(m.group(1))))
+            was = hifz
+            if corr:
+                hifz = corr["hifz"]
             try:
                 days.append({"n": n, "month": mi, "day": int(m.group(1)), "hifz": hifz, "rabt": rabt, "review": review,
-                             "hifz_range": parse_range(hifz), "rabt_ayat": parse_rabt(rabt), "review_range": parse_range(review)})
+                             "hifz_range": parse_range(was), "rabt_ayat": parse_rabt(rabt), "review_range": parse_range(review)})
+                if corr:
+                    days[-1]["hifz_range"] = corr["hifz_range"]
+                    corrections.append({"n": n, "was": was, "now": hifz, "reason": corr["reason"]})
             except ValueError as e:
                 problems.append(f"month {mi} day {m.group(1)}: {e}")
-    return days, problems
+    return days, problems, corrections
 
 
 def anomalies(days):
@@ -152,11 +167,11 @@ def coverage_gaps(days):
 
 
 def main():
-    days, problems = build()
+    days, problems, corrections = build()
     if problems:
         print("PARSE PROBLEMS:\n  " + "\n  ".join(problems))
         sys.exit(1)
-    data = {"source": "بالقرآن نحيا — وجهان يومياً خلال عشرة أشهر (الإصدار الثالث)", "pages_per_day": 2, "total_days": len(days), "coverage_gaps": coverage_gaps(days),
+    data = {"source": "بالقرآن نحيا — وجهان يومياً خلال عشرة أشهر (الإصدار الثالث)", "pages_per_day": 2, "total_days": len(days), "corrections": corrections, "coverage_gaps": coverage_gaps(days),
             "surah_ayat": AYAHS, "days": days}
     body = json.dumps(data, ensure_ascii=False, indent=1) + "\n"
     if "--check" in sys.argv:

@@ -2,18 +2,15 @@
  "source": "بالقرآن نحيا — وجهان يومياً خلال عشرة أشهر (الإصدار الثالث)",
  "pages_per_day": 2,
  "total_days": 294,
- "coverage_gaps": [
-  [
-   [
-    63,
-    1
-   ],
-   [
-    63,
-    11
-   ]
-  ]
+ "corrections": [
+  {
+   "n": 271,
+   "was": "التغابن كاملة",
+   "now": "المنافقون والتغابن",
+   "reason": "the source plan skips surah Al-Munafiqun (63:1-11); the owner approved adding it to day 271 (December 2026)"
+  }
  ],
+ "coverage_gaps": [],
  "surah_ayat": [
   7,
   286,
@@ -8511,12 +8508,12 @@
    "n": 271,
    "month": 10,
    "day": 1,
-   "hifz": "التغابن كاملة",
+   "hifz": "المنافقون والتغابن",
    "rabt": "",
    "review": "البقرة 1–74",
    "hifz_range": {
     "from": [
-     64,
+     63,
      1
     ],
     "to": [
