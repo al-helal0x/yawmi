@@ -80,6 +80,7 @@ class _TasksPageState extends ConsumerState<TasksPage> {
         ),
         Expanded(
           child: async.when(
+            skipLoadingOnReload: true,
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (e, _) => Center(child: Text('$e')),
             data: (lists) {

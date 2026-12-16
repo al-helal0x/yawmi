@@ -49,6 +49,7 @@ class _PlacesPageState extends ConsumerState<PlacesPage> {
         ],
       ),
       body: async.when(
+        skipLoadingOnReload: true,
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('$e')),
         data: (places) {

@@ -39,6 +39,7 @@ class StatsPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text(StatsStrings.title)),
       body: async.when(
+        skipLoadingOnReload: true,
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('$e'))),
         data: (d) => ListView(

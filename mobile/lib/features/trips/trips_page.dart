@@ -87,6 +87,7 @@ class _TripsPageState extends ConsumerState<TripsPage> {
         ],
       ),
       body: trips.when(
+        skipLoadingOnReload: true,
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('$e')),
         data: (all) {

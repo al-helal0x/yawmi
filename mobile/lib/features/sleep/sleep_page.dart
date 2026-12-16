@@ -71,6 +71,7 @@ class _SleepPageState extends ConsumerState<SleepPage> {
         ],
       ),
       body: logs.when(
+        skipLoadingOnReload: true,
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('$e')),
         data: (all) {
@@ -232,6 +233,7 @@ class _AdherenceCard extends ConsumerWidget {
           Text(SleepStrings.adherenceTitle, style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           async.when(
+            skipLoadingOnReload: true,
             loading: () => const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
             error: (e, _) => Text('$e'),
             data: (a) {

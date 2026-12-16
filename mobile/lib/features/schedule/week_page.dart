@@ -58,6 +58,7 @@ class _DayCard extends ConsumerWidget {
         },
         title: Text(ScheduleStrings.dateLabel(date), style: const TextStyle(fontWeight: FontWeight.w700)),
         subtitle: plan.when(
+          skipLoadingOnReload: true,
           loading: () => const Text('…'),
           error: (_, __) => const Text('—'),
           data: (p) => Wrap(spacing: 12, children: [

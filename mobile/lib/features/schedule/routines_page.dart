@@ -58,6 +58,7 @@ class RoutinesPage extends ConsumerWidget {
         actions: [IconButton(tooltip: ScheduleStrings.addRoutine, icon: const Icon(Icons.add), onPressed: () => showRoutineForm(context))],
       ),
       body: routines.when(
+        skipLoadingOnReload: true,
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('$e')),
         data: (all) {

@@ -23,6 +23,7 @@ class GoalsPage extends ConsumerWidget {
         ],
       ),
       body: progress.when(
+        skipLoadingOnReload: true,
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('$e')),
         data: (list) => list.isEmpty

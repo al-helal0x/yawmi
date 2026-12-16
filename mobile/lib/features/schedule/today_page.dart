@@ -50,6 +50,7 @@ class TodayPage extends ConsumerWidget {
         ],
       ),
       body: plan.when(
+        skipLoadingOnReload: true,
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('$e')),
         data: (p) => _Body(plan: p, tomorrowPrayer: tomorrowPrayer, isToday: isToday),

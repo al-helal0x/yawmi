@@ -74,6 +74,7 @@ class IdeasPage extends ConsumerWidget {
           ),
           Expanded(
             child: ideas.when(
+              skipLoadingOnReload: true,
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) => Center(child: Text('$e')),
               data: (list) => list.isEmpty
