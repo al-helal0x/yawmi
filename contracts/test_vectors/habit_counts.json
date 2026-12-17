@@ -1,0 +1,172 @@
+{
+  "description": "Round D (gap suggestions from habit). habit_count: done, non-deleted activities of ONE goal whose start is within +-90 minutes of now (minute of local day) during the last 28 days (days_ago 0..28). The platform glue computes days_ago and start_minute from each activity. Used as: score = base * (1 + 0.1 * min(count, 5)) in suggestForGap (see contracts/phase4_timer_habit.md).",
+  "cases": [
+    {
+      "name": "empty",
+      "now_minute": 600,
+      "items": [],
+      "count": 0
+    },
+    {
+      "name": "window edges are inclusive (+-90)",
+      "now_minute": 600,
+      "items": [
+        {
+          "days_ago": 1,
+          "start_minute": 510,
+          "status": "done",
+          "deleted": false
+        },
+        {
+          "days_ago": 1,
+          "start_minute": 690,
+          "status": "done",
+          "deleted": false
+        },
+        {
+          "days_ago": 1,
+          "start_minute": 509,
+          "status": "done",
+          "deleted": false
+        },
+        {
+          "days_ago": 1,
+          "start_minute": 691,
+          "status": "done",
+          "deleted": false
+        }
+      ],
+      "count": 2
+    },
+    {
+      "name": "28 days back is included, 29 is not",
+      "now_minute": 600,
+      "items": [
+        {
+          "days_ago": 28,
+          "start_minute": 600,
+          "status": "done",
+          "deleted": false
+        },
+        {
+          "days_ago": 29,
+          "start_minute": 600,
+          "status": "done",
+          "deleted": false
+        },
+        {
+          "days_ago": 0,
+          "start_minute": 600,
+          "status": "done",
+          "deleted": false
+        }
+      ],
+      "count": 2
+    },
+    {
+      "name": "not done and deleted do not count",
+      "now_minute": 600,
+      "items": [
+        {
+          "days_ago": 2,
+          "start_minute": 600,
+          "status": "planned",
+          "deleted": false
+        },
+        {
+          "days_ago": 2,
+          "start_minute": 600,
+          "status": "done",
+          "deleted": true
+        },
+        {
+          "days_ago": 2,
+          "start_minute": 600,
+          "status": "done",
+          "deleted": false
+        }
+      ],
+      "count": 1
+    },
+    {
+      "name": "evening habit",
+      "now_minute": 1260,
+      "items": [
+        {
+          "days_ago": 1,
+          "start_minute": 1231,
+          "status": "done",
+          "deleted": false
+        },
+        {
+          "days_ago": 2,
+          "start_minute": 1232,
+          "status": "done",
+          "deleted": false
+        },
+        {
+          "days_ago": 3,
+          "start_minute": 1233,
+          "status": "done",
+          "deleted": false
+        },
+        {
+          "days_ago": 4,
+          "start_minute": 1234,
+          "status": "done",
+          "deleted": false
+        },
+        {
+          "days_ago": 5,
+          "start_minute": 1235,
+          "status": "done",
+          "deleted": false
+        },
+        {
+          "days_ago": 6,
+          "start_minute": 1236,
+          "status": "done",
+          "deleted": false
+        },
+        {
+          "days_ago": 7,
+          "start_minute": 1237,
+          "status": "done",
+          "deleted": false
+        },
+        {
+          "days_ago": 3,
+          "start_minute": 600,
+          "status": "done",
+          "deleted": false
+        },
+        {
+          "days_ago": 4,
+          "start_minute": 700,
+          "status": "done",
+          "deleted": false
+        }
+      ],
+      "count": 7
+    },
+    {
+      "name": "future (negative days_ago) never counts",
+      "now_minute": 600,
+      "items": [
+        {
+          "days_ago": -1,
+          "start_minute": 600,
+          "status": "done",
+          "deleted": false
+        },
+        {
+          "days_ago": 1,
+          "start_minute": 600,
+          "status": "done",
+          "deleted": false
+        }
+      ],
+      "count": 1
+    }
+  ]
+}

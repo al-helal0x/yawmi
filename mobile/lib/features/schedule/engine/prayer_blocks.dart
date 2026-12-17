@@ -139,7 +139,8 @@ PrayerBlocksResult computePrayerBlocks({
       iqama = ps.iqamaOffsetMin[key] ?? 0;
     }
     final jama = adhan.add(Duration(minutes: iqama));
-    final start = jama.subtract(Duration(minutes: times.prepMin + times.walkMin));
+    final rawStart = jama.subtract(Duration(minutes: times.prepMin + times.walkMin));
+    final start = rawStart.isBefore(adhan) ? adhan : rawStart; // nothing is deducted before the adhan (contract §3)
     final end = jama.add(Duration(minutes: times.prayerMin + times.returnMin));
 
     var overlap = false;

@@ -14,7 +14,7 @@ Generated prayer blocks are computed, never stored. They use the existing block 
 `venues` (per venue `mosque_home|mosque_campus|mosque_travel|home`: `prep_min, walk_min, prayer_min, return_min`), `iqama_offset_min` (per prayer: minutes from adhan to congregation), `jumuah` (`prep_min, walk_min, prayer_min, return_min, iqama_offset_min`), `enabled` (per prayer), `venue_overrides` (list of `{"days":[ISO weekdays],"prayers":[...],"venue":...}`; **later entries win**; default venue `mosque_home`). Defaults: see the vector. Settings merge per section over the defaults.
 
 ## 3. Rule P: generating prayer blocks (vector `prayer_blocks.json`)
-For every enabled prayer: `jama = adhan + iqama_offset_min`; `start = jama - (prep + walk)`; `end = jama + prayer + return`. On ISO weekday 5 the dhuhr entry uses `jumuah` instead (offset included). Parts in order: prep, walk, prayer, return.
+For every enabled prayer: `jama = adhan + iqama_offset_min`; `start = max(adhan, jama - (prep + walk))` (**nothing is ever deducted before the adhan**: the time between the adhan and `start` stays free; round D); `end = jama + prayer + return`. On ISO weekday 5 the dhuhr entry uses `jumuah` instead (offset included). Parts in order: prep, walk, prayer, return.
 - **Suppression ("explicit wins")**: skip the generated block of a prayer when any explicit block of kind `prayer` STARTS inside that prayer's legal time `[adhan, boundary)`: fajr to sunrise, dhuhr to asr, asr to maghrib, maghrib to isha, isha to the end of the day window (`prayer_cache.sunrise` supplies sunrise). A hand-written dhuhr at 13:30 therefore cancels the generated 11:55 one although they do not intersect.
 - **Minute ownership**: explicit blocks first (earliest start wins), then generated blocks (they never overwrite an explicit minute; `overlap=true` when any generated minute was lost to an explicit block, `visible` lists what the prayer really owns, possibly empty), then trip margins (rule M). Two generated blocks that overlap are simply a union (no flag).
 - Everything is clipped to the day window (rule W). Generated blocks come from the engine only; reminders must not be scheduled inside a visible prayer segment.
@@ -22,6 +22,7 @@ For every enabled prayer: `jama = adhan + iqama_offset_min`; `start = jama - (pr
 **Clarifications (accepted in round B, binding on both platforms):**
 - *Adhan alert:* the adhan notification ("it is time for prayer X") is NOT suppressed even when it falls inside a visible generated prayer segment. Only heads-up reminders (preparation and sleep reminders) are moved to one minute before such a segment.
 - *Adjacent generated prayers:* all generated blocks share one segment key (as in `tools/phase4_reference.py`), so touching or overlapping generated prayers read as one segment titled by the first one in rule N. This is deliberate for now (parity with the reference); revisit only after real use.
+- *Defaults (round D, owner-confirmed):* the time between the adhan and the congregation is 20 minutes for fajr, dhuhr and asr and **10 minutes for maghrib and isha** (`iqama_offset_min` = 20/20/20/10/10). The Jumuah offset stays 15.
 - *Generated blocks are not user entries:* they are never edited from the UI and are not counted in the "blocks" counter of the day screen (they do count in the ledger).
 
 ## 4. Ledger and gaps

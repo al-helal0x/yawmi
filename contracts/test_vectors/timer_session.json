@@ -1,0 +1,232 @@
+{
+  "description": "Round D. Timer sessions (kept on the device, written as ONE activity when stopped). session_minutes: integer minutes recorded = floor((2*S+60)/120) (half up) where S = elapsed seconds, or FOCUS seconds only in pomodoro mode (25 min focus + 5 min break, repeating); 0 means record nothing. pomodoro_phase: phase/cycle/remaining seconds. plan_state: for the whole_gap and minutes modes, reached = elapsed >= planned (a soft cue only, the timer keeps running).",
+  "session_minutes": [
+    {
+      "mode": "free",
+      "elapsed_s": 0,
+      "minutes": 0
+    },
+    {
+      "mode": "free",
+      "elapsed_s": 29,
+      "minutes": 0
+    },
+    {
+      "mode": "free",
+      "elapsed_s": 30,
+      "minutes": 1
+    },
+    {
+      "mode": "free",
+      "elapsed_s": 89,
+      "minutes": 1
+    },
+    {
+      "mode": "free",
+      "elapsed_s": 90,
+      "minutes": 2
+    },
+    {
+      "mode": "free",
+      "elapsed_s": 3600,
+      "minutes": 60
+    },
+    {
+      "mode": "free",
+      "elapsed_s": 5400,
+      "minutes": 90
+    },
+    {
+      "mode": "whole_gap",
+      "elapsed_s": 0,
+      "minutes": 0
+    },
+    {
+      "mode": "whole_gap",
+      "elapsed_s": 29,
+      "minutes": 0
+    },
+    {
+      "mode": "whole_gap",
+      "elapsed_s": 30,
+      "minutes": 1
+    },
+    {
+      "mode": "whole_gap",
+      "elapsed_s": 89,
+      "minutes": 1
+    },
+    {
+      "mode": "whole_gap",
+      "elapsed_s": 90,
+      "minutes": 2
+    },
+    {
+      "mode": "whole_gap",
+      "elapsed_s": 3600,
+      "minutes": 60
+    },
+    {
+      "mode": "whole_gap",
+      "elapsed_s": 5400,
+      "minutes": 90
+    },
+    {
+      "mode": "minutes",
+      "elapsed_s": 0,
+      "minutes": 0
+    },
+    {
+      "mode": "minutes",
+      "elapsed_s": 29,
+      "minutes": 0
+    },
+    {
+      "mode": "minutes",
+      "elapsed_s": 30,
+      "minutes": 1
+    },
+    {
+      "mode": "minutes",
+      "elapsed_s": 89,
+      "minutes": 1
+    },
+    {
+      "mode": "minutes",
+      "elapsed_s": 90,
+      "minutes": 2
+    },
+    {
+      "mode": "minutes",
+      "elapsed_s": 3600,
+      "minutes": 60
+    },
+    {
+      "mode": "minutes",
+      "elapsed_s": 5400,
+      "minutes": 90
+    },
+    {
+      "mode": "pomodoro",
+      "elapsed_s": 0,
+      "minutes": 0
+    },
+    {
+      "mode": "pomodoro",
+      "elapsed_s": 1499,
+      "minutes": 25
+    },
+    {
+      "mode": "pomodoro",
+      "elapsed_s": 1500,
+      "minutes": 25
+    },
+    {
+      "mode": "pomodoro",
+      "elapsed_s": 1620,
+      "minutes": 25
+    },
+    {
+      "mode": "pomodoro",
+      "elapsed_s": 1800,
+      "minutes": 25
+    },
+    {
+      "mode": "pomodoro",
+      "elapsed_s": 2400,
+      "minutes": 35
+    },
+    {
+      "mode": "pomodoro",
+      "elapsed_s": 3600,
+      "minutes": 50
+    },
+    {
+      "mode": "pomodoro",
+      "elapsed_s": 5400,
+      "minutes": 75
+    }
+  ],
+  "pomodoro_phase": [
+    {
+      "elapsed_s": 0,
+      "phase": "focus",
+      "cycle": 1,
+      "remaining_s": 1500
+    },
+    {
+      "elapsed_s": 1499,
+      "phase": "focus",
+      "cycle": 1,
+      "remaining_s": 1
+    },
+    {
+      "elapsed_s": 1500,
+      "phase": "break",
+      "cycle": 1,
+      "remaining_s": 300
+    },
+    {
+      "elapsed_s": 1799,
+      "phase": "break",
+      "cycle": 1,
+      "remaining_s": 1
+    },
+    {
+      "elapsed_s": 1800,
+      "phase": "focus",
+      "cycle": 2,
+      "remaining_s": 1500
+    },
+    {
+      "elapsed_s": 3299,
+      "phase": "focus",
+      "cycle": 2,
+      "remaining_s": 1
+    },
+    {
+      "elapsed_s": 3300,
+      "phase": "break",
+      "cycle": 2,
+      "remaining_s": 300
+    }
+  ],
+  "plan_state": [
+    {
+      "planned_min": 25,
+      "elapsed_s": 0,
+      "reached": false,
+      "remaining_s": 1500
+    },
+    {
+      "planned_min": 25,
+      "elapsed_s": 1499,
+      "reached": false,
+      "remaining_s": 1
+    },
+    {
+      "planned_min": 25,
+      "elapsed_s": 1500,
+      "reached": true,
+      "remaining_s": 0
+    },
+    {
+      "planned_min": 25,
+      "elapsed_s": 1501,
+      "reached": true,
+      "remaining_s": 0
+    },
+    {
+      "planned_min": 90,
+      "elapsed_s": 5399,
+      "reached": false,
+      "remaining_s": 1
+    },
+    {
+      "planned_min": 90,
+      "elapsed_s": 5400,
+      "reached": true,
+      "remaining_s": 0
+    }
+  ]
+}

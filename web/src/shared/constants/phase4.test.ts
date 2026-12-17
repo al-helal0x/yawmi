@@ -11,7 +11,7 @@ describe('phase4 shared helpers', () => {
   it('merges per section over the defaults', () => {
     const m = mergedPrayerSettings({ venues: { mosque_home: { walk_min: 9 } }, iqama_offset_min: { fajr: 25 } });
     expect(m.venues.mosque_home).toEqual({ prep_min: 5, walk_min: 9, prayer_min: 12, return_min: 8 });
-    expect(m.iqama_offset_min).toEqual({ fajr: 25, dhuhr: 15, asr: 15, maghrib: 5, isha: 15 });
+    expect(m.iqama_offset_min).toEqual({ fajr: 25, dhuhr: 20, asr: 20, maghrib: 10, isha: 10 });
     expect(mergedPrayerSettings(null)).toEqual(DEFAULT_PRAYER_SETTINGS);
   });
   it('venueFor: later overrides win, default mosque_home', () => {

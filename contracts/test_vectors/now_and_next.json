@@ -156,10 +156,10 @@
         "minutes_left": 105
       },
       "suggestion": {
-        "from": "12:15",
-        "to": "14:32",
-        "minutes": 137,
-        "usable_min": 123
+        "from": "11:30",
+        "to": "11:47",
+        "minutes": 17,
+        "usable_min": 15
       }
     },
     {
@@ -176,10 +176,10 @@
         "minutes_left": 10
       },
       "suggestion": {
-        "from": "12:15",
-        "to": "14:32",
-        "minutes": 137,
-        "usable_min": 123
+        "from": "11:30",
+        "to": "11:47",
+        "minutes": 17,
+        "usable_min": 15
       }
     },
     {
@@ -192,27 +192,24 @@
       },
       "next": {
         "title": "صلاة الظهر",
-        "start": "11:42",
-        "minutes_left": 42
+        "start": "11:47",
+        "minutes_left": 47
       },
       "suggestion": null
     },
     {
       "now": "11:45",
       "current": {
-        "type": "prayer",
-        "title": "صلاة الظهر",
-        "start": "11:42",
-        "end": "12:15"
+        "type": "gap"
       },
       "next": {
-        "title": "صلاة العصر",
-        "start": "14:32",
-        "minutes_left": 167
+        "title": "صلاة الظهر",
+        "start": "11:47",
+        "minutes_left": 2
       },
       "suggestion": {
-        "from": "12:15",
-        "to": "14:32",
+        "from": "12:20",
+        "to": "14:37",
         "minutes": 137,
         "usable_min": 123
       }
@@ -224,14 +221,14 @@
       },
       "next": {
         "title": "صلاة العصر",
-        "start": "14:32",
-        "minutes_left": 92
+        "start": "14:37",
+        "minutes_left": 97
       },
       "suggestion": {
         "from": "13:00",
-        "to": "14:32",
-        "minutes": 92,
-        "usable_min": 82
+        "to": "14:37",
+        "minutes": 97,
+        "usable_min": 87
       }
     },
     {
@@ -241,14 +238,14 @@
       },
       "next": {
         "title": "صلاة العشاء",
-        "start": "18:22",
-        "minutes_left": 57
+        "start": "18:20",
+        "minutes_left": 55
       },
       "suggestion": {
         "from": "17:25",
-        "to": "18:22",
-        "minutes": 56,
-        "usable_min": 50
+        "to": "18:20",
+        "minutes": 54,
+        "usable_min": 48
       }
     },
     {

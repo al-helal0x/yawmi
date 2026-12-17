@@ -17,7 +17,7 @@ void main() {
     expect(m.venues['mosque_home']!.walkMin, 9);
     expect(m.venues['mosque_home']!.prepMin, 5);
     expect(m.iqamaOffsetMin['fajr'], 25);
-    expect(m.iqamaOffsetMin['dhuhr'], 15);
+    expect(m.iqamaOffsetMin['dhuhr'], 20);
     expect(jsonEncode(mergedPrayerSettings(null).toJson()), jsonEncode(kDefaultPrayerSettings.toJson()));
   });
   test('venueFor: later overrides win, default mosque_home', () {

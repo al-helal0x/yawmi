@@ -1,5 +1,5 @@
 {
-  "description": "Rule P. Generated prayer blocks (kind 'prayer', source generated, not stored). Per enabled prayer: jama = adhan + iqama_offset_min (Friday dhuhr uses prayer_settings.jumuah); start = jama - (prep+walk); end = jama + prayer + return. Venue per (ISO weekday, prayer) from venue_overrides (later entries win), default mosque_home. SUPPRESSED when any explicit kind=prayer block STARTS inside the prayer's legal time [adhan, next boundary): fajr->sunrise, dhuhr->asr, asr->maghrib, maghrib->isha, isha->window end. Ownership of minutes: explicit blocks first (earliest start wins), then generated (never overwrite explicit; overlap=true if any generated minute was lost to an explicit block), then trip margins. 'visible' = the minutes the prayer really owns.",
+  "description": "Rule P. Generated prayer blocks (kind 'prayer', source generated, not stored). Per enabled prayer: jama = adhan + iqama_offset_min (Friday dhuhr uses prayer_settings.jumuah); start = max(adhan, jama - (prep+walk)) (nothing is deducted before the adhan); end = jama + prayer + return. Venue per (ISO weekday, prayer) from venue_overrides (later entries win), default mosque_home. SUPPRESSED when any explicit kind=prayer block STARTS inside the prayer's legal time [adhan, next boundary): fajr->sunrise, dhuhr->asr, asr->maghrib, maghrib->isha, isha->window end. Ownership of minutes: explicit blocks first (earliest start wins), then generated (never overwrite explicit; overlap=true if any generated minute was lost to an explicit block), then trip margins. 'visible' = the minutes the prayer really owns.",
   "defaults": {
     "venues": {
       "mosque_home": {
@@ -29,10 +29,10 @@
     },
     "iqama_offset_min": {
       "fajr": 20,
-      "dhuhr": 15,
-      "asr": 15,
-      "maghrib": 5,
-      "isha": 15
+      "dhuhr": 20,
+      "asr": 20,
+      "maghrib": 10,
+      "isha": 10
     },
     "jumuah": {
       "prep_min": 10,
@@ -306,26 +306,26 @@
         },
         {
           "prayer": "asr",
-          "jama": "14:45",
-          "start": "14:35",
-          "end": "15:01",
+          "jama": "14:50",
+          "start": "14:40",
+          "end": "15:06",
           "overlap": true,
           "visible": [
             [
-              "14:35",
+              "14:40",
               "14:45"
             ]
           ]
         },
         {
           "prayer": "maghrib",
-          "jama": "17:00",
-          "start": "16:52",
-          "end": "17:12",
+          "jama": "17:05",
+          "start": "16:57",
+          "end": "17:17",
           "overlap": true,
           "visible": [
             [
-              "16:52",
+              "16:57",
               "17:00"
             ]
           ]
@@ -339,12 +339,12 @@
         "accounts": {
           "commute": 295,
           "course": 120,
-          "margin": 60,
-          "prayer": 96,
+          "margin": 65,
+          "prayer": 86,
           "university": 170
         },
         "free_min": 275,
-        "crumbs_min": 24,
+        "crumbs_min": 29,
         "window_min": 1040,
         "balanced": true
       },
@@ -396,53 +396,53 @@
         },
         {
           "prayer": "dhuhr",
-          "jama": "11:55",
-          "start": "11:42",
-          "end": "12:15",
+          "jama": "12:00",
+          "start": "11:47",
+          "end": "12:20",
           "overlap": false,
           "visible": [
             [
-              "11:42",
-              "12:15"
+              "11:47",
+              "12:20"
             ]
           ]
         },
         {
           "prayer": "asr",
-          "jama": "14:45",
-          "start": "14:32",
-          "end": "15:05",
+          "jama": "14:50",
+          "start": "14:37",
+          "end": "15:10",
           "overlap": false,
           "visible": [
             [
-              "14:32",
-              "15:05"
+              "14:37",
+              "15:10"
             ]
           ]
         },
         {
           "prayer": "maghrib",
-          "jama": "17:00",
-          "start": "16:47",
-          "end": "17:20",
+          "jama": "17:05",
+          "start": "16:55",
+          "end": "17:25",
           "overlap": false,
           "visible": [
             [
-              "16:47",
-              "17:20"
+              "16:55",
+              "17:25"
             ]
           ]
         },
         {
           "prayer": "isha",
-          "jama": "18:35",
-          "start": "18:22",
-          "end": "18:55",
+          "jama": "18:30",
+          "start": "18:20",
+          "end": "18:50",
           "overlap": false,
           "visible": [
             [
-              "18:22",
-              "18:55"
+              "18:20",
+              "18:50"
             ]
           ]
         }
@@ -450,9 +450,9 @@
       "suppressed": [],
       "ledger": {
         "accounts": {
-          "prayer": 165
+          "prayer": 159
         },
-        "free_min": 868,
+        "free_min": 874,
         "crumbs_min": 7,
         "window_min": 1040,
         "balanced": true
@@ -460,33 +460,33 @@
       "gaps": [
         {
           "start": "05:50",
-          "end": "11:42",
-          "minutes": 352,
-          "usable_min": 316
+          "end": "11:47",
+          "minutes": 357,
+          "usable_min": 321
         },
         {
-          "start": "12:15",
-          "end": "14:32",
+          "start": "12:20",
+          "end": "14:37",
           "minutes": 137,
           "usable_min": 123
         },
         {
-          "start": "15:05",
-          "end": "16:47",
-          "minutes": 102,
-          "usable_min": 91
+          "start": "15:10",
+          "end": "16:55",
+          "minutes": 105,
+          "usable_min": 94
         },
         {
-          "start": "17:20",
-          "end": "18:22",
-          "minutes": 62,
-          "usable_min": 55
+          "start": "17:25",
+          "end": "18:20",
+          "minutes": 55,
+          "usable_min": 49
         },
         {
-          "start": "18:55",
+          "start": "18:50",
           "end": "22:30",
-          "minutes": 215,
-          "usable_min": 193
+          "minutes": 220,
+          "usable_min": 198
         }
       ]
     },
@@ -518,52 +518,52 @@
         {
           "prayer": "dhuhr",
           "jama": "11:55",
-          "start": "11:37",
+          "start": "11:40",
           "end": "12:33",
           "overlap": false,
           "visible": [
             [
-              "11:37",
+              "11:40",
               "12:33"
             ]
           ]
         },
         {
           "prayer": "asr",
-          "jama": "14:45",
-          "start": "14:32",
-          "end": "15:05",
+          "jama": "14:50",
+          "start": "14:37",
+          "end": "15:10",
           "overlap": false,
           "visible": [
             [
-              "14:32",
-              "15:05"
+              "14:37",
+              "15:10"
             ]
           ]
         },
         {
           "prayer": "maghrib",
-          "jama": "17:00",
-          "start": "16:47",
-          "end": "17:20",
+          "jama": "17:05",
+          "start": "16:55",
+          "end": "17:25",
           "overlap": false,
           "visible": [
             [
-              "16:47",
-              "17:20"
+              "16:55",
+              "17:25"
             ]
           ]
         },
         {
           "prayer": "isha",
-          "jama": "18:35",
-          "start": "18:22",
-          "end": "18:55",
+          "jama": "18:30",
+          "start": "18:20",
+          "end": "18:50",
           "overlap": false,
           "visible": [
             [
-              "18:22",
-              "18:55"
+              "18:20",
+              "18:50"
             ]
           ]
         }
@@ -571,9 +571,9 @@
       "suppressed": [],
       "ledger": {
         "accounts": {
-          "prayer": 188
+          "prayer": 179
         },
-        "free_min": 845,
+        "free_min": 854,
         "crumbs_min": 7,
         "window_min": 1040,
         "balanced": true
@@ -581,33 +581,33 @@
       "gaps": [
         {
           "start": "05:50",
-          "end": "11:37",
-          "minutes": 347,
-          "usable_min": 312
+          "end": "11:40",
+          "minutes": 350,
+          "usable_min": 315
         },
         {
           "start": "12:33",
-          "end": "14:32",
-          "minutes": 119,
-          "usable_min": 107
+          "end": "14:37",
+          "minutes": 124,
+          "usable_min": 111
         },
         {
-          "start": "15:05",
-          "end": "16:47",
-          "minutes": 102,
-          "usable_min": 91
+          "start": "15:10",
+          "end": "16:55",
+          "minutes": 105,
+          "usable_min": 94
         },
         {
-          "start": "17:20",
-          "end": "18:22",
-          "minutes": 62,
-          "usable_min": 55
+          "start": "17:25",
+          "end": "18:20",
+          "minutes": 55,
+          "usable_min": 49
         },
         {
-          "start": "18:55",
+          "start": "18:50",
           "end": "22:30",
-          "minutes": 215,
-          "usable_min": 193
+          "minutes": 220,
+          "usable_min": 198
         }
       ]
     },
@@ -661,40 +661,40 @@
         },
         {
           "prayer": "asr",
-          "jama": "14:45",
-          "start": "14:32",
-          "end": "15:05",
+          "jama": "14:50",
+          "start": "14:37",
+          "end": "15:10",
           "overlap": false,
           "visible": [
             [
-              "14:32",
-              "15:05"
+              "14:37",
+              "15:10"
             ]
           ]
         },
         {
           "prayer": "maghrib",
-          "jama": "17:00",
-          "start": "16:47",
-          "end": "17:20",
+          "jama": "17:05",
+          "start": "16:55",
+          "end": "17:25",
           "overlap": false,
           "visible": [
             [
-              "16:47",
-              "17:20"
+              "16:55",
+              "17:25"
             ]
           ]
         },
         {
           "prayer": "isha",
-          "jama": "18:35",
-          "start": "18:22",
-          "end": "18:55",
+          "jama": "18:30",
+          "start": "18:20",
+          "end": "18:50",
           "overlap": false,
           "visible": [
             [
-              "18:22",
-              "18:55"
+              "18:20",
+              "18:50"
             ]
           ]
         }
@@ -704,9 +704,9 @@
       ],
       "ledger": {
         "accounts": {
-          "prayer": 147
+          "prayer": 141
         },
-        "free_min": 886,
+        "free_min": 892,
         "crumbs_min": 7,
         "window_min": 1040,
         "balanced": true
@@ -720,27 +720,27 @@
         },
         {
           "start": "13:45",
-          "end": "14:32",
-          "minutes": 47,
-          "usable_min": 42
+          "end": "14:37",
+          "minutes": 52,
+          "usable_min": 46
         },
         {
-          "start": "15:05",
-          "end": "16:47",
-          "minutes": 102,
-          "usable_min": 91
+          "start": "15:10",
+          "end": "16:55",
+          "minutes": 105,
+          "usable_min": 94
         },
         {
-          "start": "17:20",
-          "end": "18:22",
-          "minutes": 62,
-          "usable_min": 55
+          "start": "17:25",
+          "end": "18:20",
+          "minutes": 55,
+          "usable_min": 49
         },
         {
-          "start": "18:55",
+          "start": "18:50",
           "end": "22:30",
-          "minutes": 215,
-          "usable_min": 193
+          "minutes": 220,
+          "usable_min": 198
         }
       ]
     },
@@ -794,48 +794,48 @@
         },
         {
           "prayer": "dhuhr",
-          "jama": "11:55",
-          "start": "11:42",
-          "end": "12:15",
+          "jama": "12:00",
+          "start": "11:47",
+          "end": "12:20",
           "overlap": true,
           "visible": []
         },
         {
           "prayer": "asr",
-          "jama": "14:45",
-          "start": "14:32",
-          "end": "15:05",
+          "jama": "14:50",
+          "start": "14:37",
+          "end": "15:10",
           "overlap": false,
           "visible": [
             [
-              "14:32",
-              "15:05"
+              "14:37",
+              "15:10"
             ]
           ]
         },
         {
           "prayer": "maghrib",
-          "jama": "17:00",
-          "start": "16:47",
-          "end": "17:20",
+          "jama": "17:05",
+          "start": "16:55",
+          "end": "17:25",
           "overlap": false,
           "visible": [
             [
-              "16:47",
-              "17:20"
+              "16:55",
+              "17:25"
             ]
           ]
         },
         {
           "prayer": "isha",
-          "jama": "18:35",
-          "start": "18:22",
-          "end": "18:55",
+          "jama": "18:30",
+          "start": "18:20",
+          "end": "18:50",
           "overlap": false,
           "visible": [
             [
-              "18:22",
-              "18:55"
+              "18:20",
+              "18:50"
             ]
           ]
         }
@@ -843,10 +843,10 @@
       "suppressed": [],
       "ledger": {
         "accounts": {
-          "prayer": 132,
+          "prayer": 126,
           "university": 60
         },
-        "free_min": 841,
+        "free_min": 847,
         "crumbs_min": 7,
         "window_min": 1040,
         "balanced": true
@@ -860,27 +860,27 @@
         },
         {
           "start": "12:30",
-          "end": "14:32",
-          "minutes": 122,
-          "usable_min": 109
+          "end": "14:37",
+          "minutes": 127,
+          "usable_min": 114
         },
         {
-          "start": "15:05",
-          "end": "16:47",
-          "minutes": 102,
-          "usable_min": 91
+          "start": "15:10",
+          "end": "16:55",
+          "minutes": 105,
+          "usable_min": 94
         },
         {
-          "start": "17:20",
-          "end": "18:22",
-          "minutes": 62,
-          "usable_min": 55
+          "start": "17:25",
+          "end": "18:20",
+          "minutes": 55,
+          "usable_min": 49
         },
         {
-          "start": "18:55",
+          "start": "18:50",
           "end": "22:30",
-          "minutes": 215,
-          "usable_min": 193
+          "minutes": 220,
+          "usable_min": 198
         }
       ]
     }

@@ -76,12 +76,12 @@
           "accounts": {
             "commute": 295,
             "course": 120,
-            "margin": 60,
-            "prayer": 96,
+            "margin": 65,
+            "prayer": 86,
             "university": 170
           },
           "free_min": 275,
-          "crumbs_min": 24,
+          "crumbs_min": 29,
           "window_min": 1040,
           "balanced": true
         }
@@ -110,40 +110,40 @@
         "gaps": [
           {
             "start": "05:50",
-            "end": "11:42",
-            "minutes": 352,
-            "usable_min": 316
+            "end": "11:47",
+            "minutes": 357,
+            "usable_min": 321
           },
           {
-            "start": "12:15",
-            "end": "14:32",
+            "start": "12:20",
+            "end": "14:37",
             "minutes": 137,
             "usable_min": 123
           },
           {
-            "start": "15:05",
-            "end": "16:47",
-            "minutes": 102,
-            "usable_min": 91
+            "start": "15:10",
+            "end": "16:55",
+            "minutes": 105,
+            "usable_min": 94
           },
           {
-            "start": "17:20",
-            "end": "18:22",
-            "minutes": 62,
-            "usable_min": 55
+            "start": "17:25",
+            "end": "18:20",
+            "minutes": 55,
+            "usable_min": 49
           },
           {
-            "start": "18:55",
+            "start": "18:50",
             "end": "22:30",
-            "minutes": 215,
-            "usable_min": 193
+            "minutes": 220,
+            "usable_min": 198
           }
         ],
         "ledger": {
           "accounts": {
-            "prayer": 165
+            "prayer": 159
           },
-          "free_min": 868,
+          "free_min": 874,
           "crumbs_min": 7,
           "window_min": 1040,
           "balanced": true

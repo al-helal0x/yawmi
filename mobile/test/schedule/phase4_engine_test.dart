@@ -182,7 +182,7 @@ void main() {
       expect(off.prayers.suppressed, isEmpty);
       final on = _dayOf('2026-11-17', times, st, <String, dynamic>{});
       expect(on.blocks.length, 5);
-      expect(on.ledger.accounts, {'prayer': 165});
+      expect(on.ledger.accounts, {'prayer': 159});
     });
 
     test('Friday: only dhuhr uses jumuah, and a partial override keeps the other values', () {
@@ -190,9 +190,9 @@ void main() {
         'jumuah': {'prayer_min': 45}
       });
       final dhuhr = d.prayers.generated.firstWhere((g) => g.prayer == 'dhuhr');
-      expect([_hm(dhuhr.start), _hm(dhuhr.jama), _hm(dhuhr.end)], ['11:37', '11:55', '12:48']);
+      expect([_hm(dhuhr.start), _hm(dhuhr.jama), _hm(dhuhr.end)], ['11:40', '11:55', '12:48']);
       final asr = d.prayers.generated.firstWhere((g) => g.prayer == 'asr');
-      expect([_hm(asr.start), _hm(asr.end)], ['14:32', '15:05']);
+      expect([_hm(asr.start), _hm(asr.end)], ['14:37', '15:10']);
     });
 
     test('a fixed appointment takes the whole prayer: no segment, overlap, not suppressed, balanced ledger', () {
@@ -208,7 +208,7 @@ void main() {
       ]);
       final dhuhr = d.prayers.generated.firstWhere((g) => g.prayer == 'dhuhr');
       expect(dhuhr.overlap, true);
-      expect([for (final v in dhuhr.visible) '${_hm(v.start)}-${_hm(v.end)}'], ['11:42-11:50', '12:00-12:15']);
+      expect([for (final v in dhuhr.visible) '${_hm(v.start)}-${_hm(v.end)}'], ['11:47-11:50', '12:00-12:20']);
       expect(d.ledger.balanced, true);
     });
 

@@ -21,7 +21,7 @@ export const DEFAULT_PRAYER_SETTINGS: PrayerSettings = {
     mosque_travel: { prep_min: 3, walk_min: 5, prayer_min: 10, return_min: 2 },
     home: { prep_min: 4, walk_min: 0, prayer_min: 10, return_min: 0 },
   },
-  iqama_offset_min: { fajr: 20, dhuhr: 15, asr: 15, maghrib: 5, isha: 15 },
+  iqama_offset_min: { fajr: 20, dhuhr: 20, asr: 20, maghrib: 10, isha: 10 },
   jumuah: { prep_min: 10, walk_min: 8, prayer_min: 30, return_min: 8, iqama_offset_min: 15 },
   enabled: { fajr: true, dhuhr: true, asr: true, maghrib: true, isha: true },
   venue_overrides: [],

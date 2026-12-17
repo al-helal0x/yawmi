@@ -29,10 +29,10 @@
     },
     "iqama_offset_min": {
       "fajr": 20,
-      "dhuhr": 15,
-      "asr": 15,
-      "maghrib": 5,
-      "isha": 15
+      "dhuhr": 20,
+      "asr": 20,
+      "maghrib": 10,
+      "isha": 10
     },
     "jumuah": {
       "prep_min": 10,
@@ -109,32 +109,32 @@
     {
       "kind": "iqama",
       "prayer": "dhuhr",
-      "minutes": 12
+      "minutes": 18
     },
     {
       "kind": "iqama",
       "prayer": "dhuhr",
-      "minutes": 14
+      "minutes": 19
     },
     {
       "kind": "iqama",
       "prayer": "dhuhr",
-      "minutes": 15
+      "minutes": 20
     },
     {
       "kind": "iqama",
       "prayer": "dhuhr",
-      "minutes": 15
+      "minutes": 20
     },
     {
       "kind": "iqama",
       "prayer": "dhuhr",
-      "minutes": 16
+      "minutes": 21
     },
     {
       "kind": "iqama",
       "prayer": "dhuhr",
-      "minutes": 13
+      "minutes": 22
     },
     {
       "kind": "prayer",
@@ -201,7 +201,7 @@
       {
         "group": "iqama.dhuhr",
         "n": 6,
-        "median": 15
+        "median": 20
       },
       {
         "group": "mosque_campus.prayer_min",

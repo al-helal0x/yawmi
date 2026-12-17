@@ -51,7 +51,7 @@ describe('free_gaps_with_prayer.json — reports ledger', () => {
   it('the prayer account is summed under the same key `prayer` across days', () => {
     const s = blocksVec.scenarios.find((x) => x.name === 'home_day')!;
     const one = byKindOfLedger(reportLedger(s.date, s.routines, s.prayer_settings).ledger);
-    expect(sumByKind([one, one]).prayer).toBe(330);
+    expect(sumByKind([one, one]).prayer).toBe(318);
   });
 });
 

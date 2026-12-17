@@ -75,7 +75,7 @@ export function computePrayerBlocks(
     const jumuah = p === 'dhuhr' && dow === 5;
     const prm = jumuah ? ps.jumuah : (ps.venues[venueFor(dow, p, ps)] ?? ps.venues.mosque_home);
     const jama = adhan + (jumuah ? ps.jumuah.iqama_offset_min : ps.iqama_offset_min[p]);
-    const start = jama - (prm.prep_min + prm.walk_min);
+    const start = Math.max(adhan, jama - (prm.prep_min + prm.walk_min)); // nothing is deducted before the adhan (contract §3)
     const end = jama + prm.prayer_min + prm.return_min;
 
     let overlap = false;

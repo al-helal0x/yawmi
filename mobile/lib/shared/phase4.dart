@@ -63,7 +63,7 @@ const PrayerSettings kDefaultPrayerSettings = PrayerSettings(
     'mosque_travel': VenueTimes(prepMin: 3, walkMin: 5, prayerMin: 10, returnMin: 2),
     'home': VenueTimes(prepMin: 4, walkMin: 0, prayerMin: 10, returnMin: 0),
   },
-  iqamaOffsetMin: {'fajr': 20, 'dhuhr': 15, 'asr': 15, 'maghrib': 5, 'isha': 15},
+  iqamaOffsetMin: {'fajr': 20, 'dhuhr': 20, 'asr': 20, 'maghrib': 10, 'isha': 10},
   jumuah: JumuahTimes(times: VenueTimes(prepMin: 10, walkMin: 8, prayerMin: 30, returnMin: 8), iqamaOffsetMin: 15),
   enabled: {'fajr': true, 'dhuhr': true, 'asr': true, 'maghrib': true, 'isha': true},
   venueOverrides: [],

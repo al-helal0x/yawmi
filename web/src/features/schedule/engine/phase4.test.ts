@@ -82,7 +82,7 @@ describe('edge cases', () => {
 
   it('Friday dhuhr uses jumuah, and a venue override does not change it', () => {
     const d = build(friday, [], { venue_overrides: [{ days: [5], prayers: ['dhuhr'], venue: 'home' }] });
-    expect(prayersOf(d).find((g) => g.prayer === 'dhuhr')).toMatchObject({ jama: '11:55', start: '11:37', end: '12:33' });
+    expect(prayersOf(d).find((g) => g.prayer === 'dhuhr')).toMatchObject({ jama: '11:55', start: '11:40', end: '12:33' });
   });
   it('a prayer fully covered by a fixed appointment stays listed but owns nothing', () => {
     const d = build('2026-11-17', [appointment], {});

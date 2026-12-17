@@ -14,7 +14,7 @@ DEFAULT_PRAYER_SETTINGS = {
         "mosque_travel": {"prep_min": 3, "walk_min": 5, "prayer_min": 10, "return_min": 2},
         "home": {"prep_min": 4, "walk_min": 0, "prayer_min": 10, "return_min": 0},
     },
-    "iqama_offset_min": {"fajr": 20, "dhuhr": 15, "asr": 15, "maghrib": 5, "isha": 15},
+    "iqama_offset_min": {"fajr": 20, "dhuhr": 20, "asr": 20, "maghrib": 10, "isha": 10},
     "jumuah": {"prep_min": 10, "walk_min": 8, "prayer_min": 30, "return_min": 8, "iqama_offset_min": 15},
     "enabled": {"fajr": True, "dhuhr": True, "asr": True, "maghrib": True, "isha": True},
     "venue_overrides": [],
@@ -60,7 +60,7 @@ def generated_for_day(d, times, ps):
         else:
             prm, off = ps["venues"][venue_for(dow, P, ps)], ps["iqama_offset_min"][P]
         jama = hm(times[P]) + off
-        out.append({"prayer": P, "jama": jama, "start": jama - (prm["prep_min"] + prm["walk_min"]),
+        out.append({"prayer": P, "jama": jama, "start": max(hm(times[P]), jama - (prm["prep_min"] + prm["walk_min"])),
                     "end": jama + prm["prayer_min"] + prm["return_min"]})
     return out
 
@@ -240,9 +240,43 @@ def strip(p):
     return {k: v for k, v in p.items() if not k.startswith("_")}
 
 
+POMO_FOCUS_S, POMO_BREAK_S = 1500, 300
+
+
+def pomodoro_focus_seconds(e):
+    """Focus seconds inside `e` elapsed seconds of a pomodoro session (25 min focus, 5 min break, repeated)."""
+    cyc = POMO_FOCUS_S + POMO_BREAK_S
+    return (e // cyc) * POMO_FOCUS_S + min(e % cyc, POMO_FOCUS_S)
+
+
+def pomodoro_phase(e):
+    cyc = POMO_FOCUS_S + POMO_BREAK_S
+    k, rem = e // cyc, e % cyc
+    if rem < POMO_FOCUS_S:
+        return {"phase": "focus", "cycle": k + 1, "remaining_s": POMO_FOCUS_S - rem}
+    return {"phase": "break", "cycle": k + 1, "remaining_s": cyc - rem}
+
+
+def session_minutes(mode, elapsed_s):
+    """Minutes to record for a stopped timer session: integer, half up; pomodoro counts focus time only; 0 = record nothing."""
+    focus = pomodoro_focus_seconds(elapsed_s) if mode == "pomodoro" else elapsed_s
+    return (2 * focus + 60) // 120
+
+
+def plan_state(planned_min, elapsed_s):
+    return {"reached": elapsed_s >= planned_min * 60, "remaining_s": max(0, planned_min * 60 - elapsed_s)}
+
+
+def habit_count(items, now_minute):
+    """How many DONE, non-deleted activities of ONE goal started within +-90 minutes of `now_minute` (minutes since local midnight)
+    during the last 28 days (days_ago 0..28)."""
+    return sum(1 for it in items if it["status"] == "done" and not it["deleted"] and 0 <= it["days_ago"] <= 28
+               and abs(it["start_minute"] - now_minute) <= 90)
+
+
 def main():
-    EXP = {"fajr": ("05:17", "05:50"), "dhuhr": ("11:42", "12:15"), "asr": ("14:32", "15:05"),
-           "maghrib": ("16:47", "17:20"), "isha": ("18:22", "18:55")}
+    EXP = {"fajr": ("05:17", "05:50"), "dhuhr": ("11:47", "12:20"), "asr": ("14:37", "15:10"),
+           "maghrib": ("16:55", "17:25"), "isha": ("18:20", "18:50")}  # iqama 20/20/20/10/10; start = max(adhan, jama - prep - walk)
     mon = [R("m1", "المشي إلى محطة العاصمة", "commute", 1, "07:50", None, mask=1, dur=30),
            R("m2", "الباص إلى الجامعة", "commute", 2, "08:30", None, mask=1, dur=120),
            R("m3", "محاضرة 1", "university", 3, "10:30", "12:20", mask=1), R("m4", "محاضرة 2", "university", 4, "12:30", "13:30", mask=1),
@@ -266,18 +300,18 @@ def main():
     gens = lambda n: {g["prayer"]: g for g in plans[n]["generated"]}
     home = plans["home_day"]
     assert [(g["start"], g["end"]) for g in home["generated"]] == [EXP[p] for p in PRAYERS] and not any(g["overlap"] for g in home["generated"])
-    assert home["ledger"] == {"accounts": {"prayer": 165}, "free_min": 868, "crumbs_min": 7, "window_min": 1040, "balanced": True}, home["ledger"]
-    assert (gens("friday")["dhuhr"]["start"], gens("friday")["dhuhr"]["end"]) == ("11:37", "12:33")
+    assert home["ledger"] == {"accounts": {"prayer": 159}, "free_min": 874, "crumbs_min": 7, "window_min": 1040, "balanced": True}, home["ledger"]
+    assert (gens("friday")["dhuhr"]["start"], gens("friday")["dhuhr"]["end"]) == ("11:40", "12:33")
     assert plans["late_explicit_prayer"]["suppressed"] == ["dhuhr"] and len(plans["late_explicit_prayer"]["generated"]) == 4
     cut = gens("fully_cut_by_fixed_appointment")["dhuhr"]
     assert cut["visible"] == [] and cut["overlap"] is True
     m = plans["university_day_explicit_prayers"]
     assert m["suppressed"] == ["dhuhr", "isha"] and all(g["overlap"] for g in m["generated"] if g["prayer"] in ("asr", "maghrib"))
-    assert gens("university_day_explicit_prayers")["asr"]["visible"] == [["14:35", "14:45"]] and m["ledger"]["balanced"]
+    assert gens("university_day_explicit_prayers")["asr"]["visible"] == [["14:40", "14:45"]] and m["ledger"]["balanced"]
     for pl in plans.values():
         assert pl["ledger"]["balanced"]
     write("prayer_blocks.json", {
-        "description": "Rule P. Generated prayer blocks (kind 'prayer', source generated, not stored). Per enabled prayer: jama = adhan + iqama_offset_min (Friday dhuhr uses prayer_settings.jumuah); start = jama - (prep+walk); end = jama + prayer + return. Venue per (ISO weekday, prayer) from venue_overrides (later entries win), default mosque_home. SUPPRESSED when any explicit kind=prayer block STARTS inside the prayer's legal time [adhan, next boundary): fajr->sunrise, dhuhr->asr, asr->maghrib, maghrib->isha, isha->window end. Ownership of minutes: explicit blocks first (earliest start wins), then generated (never overwrite explicit; overlap=true if any generated minute was lost to an explicit block), then trip margins. 'visible' = the minutes the prayer really owns.",
+        "description": "Rule P. Generated prayer blocks (kind 'prayer', source generated, not stored). Per enabled prayer: jama = adhan + iqama_offset_min (Friday dhuhr uses prayer_settings.jumuah); start = max(adhan, jama - (prep+walk)) (nothing is deducted before the adhan); end = jama + prayer + return. Venue per (ISO weekday, prayer) from venue_overrides (later entries win), default mosque_home. SUPPRESSED when any explicit kind=prayer block STARTS inside the prayer's legal time [adhan, next boundary): fajr->sunrise, dhuhr->asr, asr->maghrib, maghrib->isha, isha->window end. Ownership of minutes: explicit blocks first (earliest start wins), then generated (never overwrite explicit; overlap=true if any generated minute was lost to an explicit block), then trip margins. 'visible' = the minutes the prayer really owns.",
         "defaults": DEFAULT_PRAYER_SETTINGS, "prayer_times": TIMES, "settings": ST, "scenarios": out})
     # free gaps before/after
     off = {"enabled": {p: False for p in PRAYERS}}
@@ -287,7 +321,7 @@ def main():
         b = plan_day(d, rts, evs, TIMES, ST, off)
         fg.append({"scenario": name, "without_prayer": {"gaps": b["gaps"], "ledger": b["ledger"]},
                    "with_prayer": {"gaps": plans[name]["gaps"], "ledger": plans[name]["ledger"]}})
-    assert fg[1]["without_prayer"]["ledger"]["free_min"] == 1040 and fg[1]["with_prayer"]["ledger"]["free_min"] == 868
+    assert fg[1]["without_prayer"]["ledger"]["free_min"] == 1040 and fg[1]["with_prayer"]["ledger"]["free_min"] == 874
     write("free_gaps_with_prayer.json", {"description": "Same day with and without the generated prayer blocks: generated blocks are deducted BEFORE gaps are computed; gaps keep the 15-minute minimum and usable_min = floor(minutes*(100-safety_margin_pct)/100).",
                                          "settings": ST, "cases": fg})
     # now and next
@@ -309,7 +343,7 @@ def main():
     ob = lambda k, v, m: {"kind": k, "venue": v, "minutes": m}
     oi = lambda p, m: {"kind": "iqama", "prayer": p, "minutes": m}
     obs = [ob("walk", "mosque_home", x) for x in (7, 8, 9, 10, 12, 8, 70)] + [ob("return", "mosque_home", x) for x in (8, 9, 10, 8)] \
-        + [oi("dhuhr", x) for x in (12, 14, 15, 15, 16, 13)] + [ob("prayer", "mosque_campus", x) for x in (9, 10, 10, 11, 12)] \
+        + [oi("dhuhr", x) for x in (18, 19, 20, 20, 21, 22)] + [ob("prayer", "mosque_campus", x) for x in (9, 10, 10, 11, 12)] \
         + [oi("fajr", x) for x in (18, 19, 20, 25, 200)]
     res = suggest_prayer_settings(obs)
     assert res["suggestions"] == [{"group": "mosque_home.walk_min", "n": 6, "median": 9, "current": 8}]
@@ -317,6 +351,31 @@ def main():
     assert [x["group"] for x in res["insufficient"]] == ["iqama.fajr", "mosque_home.return_min"]
     write("prayer_calibration.json", {"description": "Rule C. Observations: walk/return/prayer carry a venue, iqama carries a prayer (minutes between adhan and the congregation). Out-of-range values are dropped first (walk/return > 60, prayer > 90, iqama outside 0..60, negative). A group needs >= 5 remaining observations; median rounds half UP with integers ((a+b+1)//2 for an even count). A suggestion appears only if the median differs from the current value. Output groups sorted by key.",
                                       "defaults": DEFAULT_PRAYER_SETTINGS, "observations": obs, "min_observations": 5, "expected": res})
+
+    # timer session (round D)
+    sess = [(m, e) for m in ("free", "whole_gap", "minutes") for e in (0, 29, 30, 89, 90, 3600, 5400)]
+    sess += [("pomodoro", e) for e in (0, 1499, 1500, 1620, 1800, 2400, 3600, 5400)]
+    assert session_minutes("free", 29) == 0 and session_minutes("free", 30) == 1 and session_minutes("free", 90) == 2
+    assert session_minutes("pomodoro", 1620) == 25 and session_minutes("pomodoro", 2400) == 35 and session_minutes("pomodoro", 3600) == 50
+    phases = [{"elapsed_s": e, **pomodoro_phase(e)} for e in (0, 1499, 1500, 1799, 1800, 3299, 3300)]
+    assert phases[2] == {"elapsed_s": 1500, "phase": "break", "cycle": 1, "remaining_s": 300} and phases[4]["phase"] == "focus" and phases[4]["cycle"] == 2
+    plans = [{"planned_min": pm, "elapsed_s": e, **plan_state(pm, e)} for pm, e in ((25, 0), (25, 1499), (25, 1500), (25, 1501), (90, 5399), (90, 5400))]
+    assert plans[1] == {"planned_min": 25, "elapsed_s": 1499, "reached": False, "remaining_s": 1} and plans[2]["reached"] and plans[3]["remaining_s"] == 0
+    write("timer_session.json", {"description": "Round D. Timer sessions (kept on the device, written as ONE activity when stopped). session_minutes: integer minutes recorded = floor((2*S+60)/120) (half up) where S = elapsed seconds, or FOCUS seconds only in pomodoro mode (25 min focus + 5 min break, repeating); 0 means record nothing. pomodoro_phase: phase/cycle/remaining seconds. plan_state: for the whole_gap and minutes modes, reached = elapsed >= planned (a soft cue only, the timer keeps running).",
+                                 "session_minutes": [{"mode": m, "elapsed_s": e, "minutes": session_minutes(m, e)} for m, e in sess],
+                                 "pomodoro_phase": phases, "plan_state": plans})
+    # habit counts (round D)
+    it = lambda days_ago, start_minute, status="done", deleted=False: {"days_ago": days_ago, "start_minute": start_minute, "status": status, "deleted": deleted}
+    hc = [("empty", 600, []),
+          ("window edges are inclusive (+-90)", 600, [it(1, 510), it(1, 690), it(1, 509), it(1, 691)]),
+          ("28 days back is included, 29 is not", 600, [it(28, 600), it(29, 600), it(0, 600)]),
+          ("not done and deleted do not count", 600, [it(2, 600, "planned"), it(2, 600, "done", True), it(2, 600)]),
+          ("evening habit", 1260, [it(d, 1230 + d) for d in range(1, 8)] + [it(3, 600), it(4, 700)]),
+          ("future (negative days_ago) never counts", 600, [it(-1, 600), it(1, 600)])]
+    cases = [{"name": n, "now_minute": nm, "items": its, "count": habit_count(its, nm)} for n, nm, its in hc]
+    assert [c["count"] for c in cases] == [0, 2, 2, 1, 7, 1], [c["count"] for c in cases]
+    write("habit_counts.json", {"description": "Round D (gap suggestions from habit). habit_count: done, non-deleted activities of ONE goal whose start is within +-90 minutes of now (minute of local day) during the last 28 days (days_ago 0..28). The platform glue computes days_ago and start_minute from each activity. Used as: score = base * (1 + 0.1 * min(count, 5)) in suggestForGap (see contracts/phase4_timer_habit.md).",
+                                "cases": cases})
 
 
 if __name__ == "__main__":

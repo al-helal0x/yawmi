@@ -140,11 +140,11 @@ void main() {
       expect(entries.fold<int>(0, (s, e) => s + e.min), w.windowMin);
     });
 
-    test('يوم البيت: الصلاة 165 دقيقة والمجموع يساوي النافذة', () {
+    test('يوم البيت: الصلاة 159 دقيقة والمجموع يساوي النافذة', () {
       final b = scenario('home_day');
       final w = weekLedger([b.engine], tripMargin: b.settings.tripMarginMin, safetyPct: b.settings.safetyMarginPct);
       final entries = ledgerEntries(w);
-      expect(entries.where((e) => e.kind == BlockKind.prayer).single.min, 165);
+      expect(entries.where((e) => e.kind == BlockKind.prayer).single.min, 159);
       expect(entries.fold<int>(0, (s, e) => s + e.min), 1040);
     });
   });
