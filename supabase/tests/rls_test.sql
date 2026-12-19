@@ -320,6 +320,9 @@ begin
   get diagnostics n = row_count;
   perform rls_t.check('storage: B لا يعدّل ملفات A', n = 0);
 
+  -- Supabase Storage (stack 3.x) blocks any direct DELETE on storage.objects with a trigger that runs BEFORE the RLS policies.
+  -- Allow it for this transaction only (the test ends with rollback): the check below is that RLS still deletes 0 rows.
+  perform set_config('storage.allow_delete_query', 'true', true);
   delete from storage.objects where bucket_id = 'journal-audio' and name like A || '/%';
   get diagnostics n = row_count;
   perform rls_t.check('storage: B لا يحذف ملفات A', n = 0);
