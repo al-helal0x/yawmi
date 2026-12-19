@@ -6,7 +6,7 @@
 ```
 cd supabase
 supabase start                      # يتطلب Docker
-supabase db reset                   # migrations 0001–0011 بالترتيب (انظر §2ب) ثم seed/seed.sql
+supabase db reset                   # migrations 0001–0012 بالترتيب (انظر §2ب) ثم seed/seed.sql
 supabase functions serve            # دوال Deno (تحتاج JWT مستخدم)
 ```
 - حساب تجريبي محلي (من `seed.sql`): `demo@yawmi.test` / `Demo-Yawmi-2026!` — للتطوير فقط.
@@ -33,13 +33,13 @@ deno test supabase/functions/
 ```
 supabase login
 supabase link --project-ref <PROJECT_REF>
-supabase db push                    # migrations فقط، بلا seed
-supabase functions deploy
+supabase db push --remote           # migrations فقط، بلا seed. (CLI 3.x: بلا --remote يستهدف القاعدة المحلية!)
+supabase functions deploy --use-api # بلا Docker؛ التفاصيل في EDGE_FUNCTIONS_DEPLOY.md
 ```
 5. تحقق: bucket `journal-audio` موجود وغير عام (Storage)، وRealtime مفعّل للجداول الـ11 (يضبطه `0001`).
 
 ## 2ب) ترتيب تطبيق الهجرات
-**الترتيب الإلزامي: `0001` ثم `0007` ثم `0008` ثم `0009` ثم `0010` ثم `0011`** (وبين `0001` و`0007` الهجرات `0002`–`0006` للخلفية). الأرقام الأربعة خانات فيُطبَّق الترتيب تلقائياً بـ `supabase db reset` و`supabase db push`؛ التطبيق اليدوي من محرّر SQL يجب أن يحترمه حرفياً دون تخطّي ملف.
+**الترتيب الإلزامي: `0001` ثم `0007` ثم `0008` ثم `0009` ثم `0010` ثم `0011` ثم `0012`** (وبين `0001` و`0007` الهجرات `0002`–`0006` للخلفية). الأرقام الأربعة خانات فيُطبَّق الترتيب تلقائياً بـ `supabase db reset` و`supabase db push`؛ التطبيق اليدوي من محرّر SQL يجب أن يحترمه حرفياً دون تخطّي ملف.
 
 | # | الملف | مصدره | ما يضيفه | يعتمد على |
 |---|---|---|---|---|
@@ -50,16 +50,17 @@ supabase functions deploy
 | 9 | `0009_phase3_anchors.sql` | المدير (مولَّد) | رحلات مرتبطة بروتين: `anchor_routine_id` و`anchor_side` + القيد `routines_p3b_check` | 0001 (`routines`) |
 | 10 | `0010_same_owner.sql` | المدير (مولَّد) | الدالة `enforce_same_owner` و4 مشغّلات (`routines`/`events`/`trips`/`activities`) تمنع أن يشير صف إلى صف يملكه مستخدم آخر (خطأ 23503) | 0001، و0008/0009 (أعمدة `from/to_place_id` و`anchor_routine_id` التي تراقبها) |
 | 11 | `0011_phase4_prayer.sql` | المدير (مولَّد) | `user_settings.prayer_settings` (jsonb، كائن أو `NULL`) و`places.prayer_venue` (علامة المسجد: `mosque_home` أو `mosque_campus` أو `mosque_travel` أو `NULL`) + القيدان `user_settings_prayer_check` و`places_prayer_venue_check` | 0001 (`user_settings`، `places`) |
+| 12 | `0012_api_grants.sql` | المدير (مولَّد) | `grant usage on schema public` + `select, insert, update, delete` على الجداول الـ11 للدور `authenticated` فقط (و`anon` لا شيء). مشاريع Supabase الجديدة لا تمنحها تلقائياً | 0001 |
 
-- **الإنتاج القائم**: `supabase db push` يطبّق ما لم يُطبَّق فقط (راجع `supabase migration list` أولاً)؛ قاعدة عند `0010` تتلقى `0011` وحده. خذ نسخة احتياطية قبل الدفع (§5).
-- `0007`–`0011` إضافية بالكامل (أعمدة بقيم افتراضية أو null) وقابلة لإعادة التشغيل؛ الصفوف القديمة تبقى صالحة.
+- **الإنتاج القائم**: `supabase db push` يطبّق ما لم يُطبَّق فقط (راجع `supabase migration list` أولاً)؛ قاعدة عند `0011` تتلقى `0012` وحده. (CLI 3.x: `supabase migration list --remote`؛ بلا `--remote` يعرض القاعدة المحلية.) خذ نسخة احتياطية قبل الدفع (§5).
+- `0007`–`0012` إضافية بالكامل (أعمدة بقيم افتراضية أو null) وقابلة لإعادة التشغيل؛ الصفوف القديمة تبقى صالحة.
 - **`anchor_routine_id` رابط ناعم بلا مفتاح أجنبي** (حسب العقد §3b): حذف الروتين الرئيسي لا يحذف رحلتيه ولا يفرّغ ارتباطهما، والمحرك يخفي اليتيم. التطبيق هو من يحذف الرحلتين مع الروتين. ومنذ `0010` يُرفض فقط أن يشير إلى روتين **موجود** يملكه مستخدم آخر (23503)؛ المعرّف غير الموجود يبقى مقبولاً.
 - **`0010` على الإنتاج القائم**: المشغّلات تفحص الصفوف الجديدة والمعدَّلة فقط ولا تتحقق من الصفوف القديمة. قبل الدفع تأكّد أنه لا مراجع قديمة عبر المستخدمين (يجب أن يعيد 0):
 ```
 select count(*) from routines r join places p on p.id in (r.place_id, r.from_place_id, r.to_place_id) where p.user_id <> r.user_id;
 ```
   (وانظر `same_owner_test.sql` للأعمدة الاثني عشر كاملة).
-- `0001` و`0007`–`0011` **مولَّدة من `build/spec.py` بيد المدير**: لا تُعدَّل يدوياً أبداً، وCI يفشل إن اختلف ملف مولَّد عن المحفوظ (§4). أي تغيير جديد = ملف هجرة جديد بالرقم التالي من المدير.
+- `0001` و`0007`–`0012` **مولَّدة من `build/spec.py` بيد المدير**: لا تُعدَّل يدوياً أبداً، وCI يفشل إن اختلف ملف مولَّد عن المحفوظ (§4). أي تغيير جديد = ملف هجرة جديد بالرقم التالي من المدير.
 - **المرحلة 4 (`0011`)**: لا جدول جديد. `prayer_settings` **فارغة (`NULL`) افتراضياً** وتعني أن كتل الصلاة المولَّدة معطَّلة؛ تصبح كائن JSON فقط عندما يحفظ المستخدم إعداداته (مصفوفة أو نص أو رقم يُرفض). **علامة المسجد على المكان** (`places.prayer_venue`) وليست في `places.kind` (يبقى 5 قيم). **سجل القياس (مدة المشي والصلاة) محلي في الهاتف فقط**: لا جدول ولا عمود له على الخادم، ولا يُزامَن ولا يُصدَّر عبر `export-data`.
 - **تحقق بعد التطبيق** (يجب أن يعيد 6، ثم 4 للمشغّلات):
 ```
@@ -70,7 +71,7 @@ select count(*) from pg_trigger where tgname like '%\_same\_owner' and not tgisi
 -- بعد 0011 (يجب أن يعيد 2):
 select count(*) from pg_constraint where conname in ('user_settings_prayer_check','places_prayer_venue_check');
 ```
-- **صلاحيات الجداول (GRANT) على Supabase السحابي — مهم:** المشاريع الجديدة (منذ 30 مايو 2026، وتشمل المشاريع القائمة للجداول الجديدة منذ 30 أكتوبر 2026) **لا تمنح تلقائياً** جداول `public` للأدوار `anon`/`authenticated`، والهجرات `0001…0011` لا تمنح الجداول (تمنح فقط `search_ideas` والعرض الأسبوعي). بدون منحٍ صريح يفشل كل طلب من التطبيق بالخطأ `42501 permission denied` رغم سلامة RLS. المحلي (`supabase start`) والاختبارات قد تعمل لأن الأداة تمنح افتراضياً (حسب إصدارها)، فلا يظهر الفرق إلا على السحابة. العلاج المؤقت: الخطوة 5 في `SUPABASE_CLOUD_QUICKSTART.md` (منح `select, insert, update, delete` على الجداول الـ11 للدور `authenticated` فقط)؛ وهو مقترح كهجرة `0012` في `CONTRACT_REQUEST.md`. `cloud_smoke.sql` يكشف غيابه.
+- **صلاحيات الجداول (GRANT) على Supabase السحابي — مهم:** المشاريع الجديدة (منذ 30 مايو 2026، وتشمل المشاريع القائمة للجداول الجديدة منذ 30 أكتوبر 2026) **لا تمنح تلقائياً** جداول `public` للأدوار `anon`/`authenticated`، والهجرات `0001…0011` لا تمنح الجداول (تمنح فقط `search_ideas` والعرض الأسبوعي)؛ **تحلّ ذلك الهجرة `0012_api_grants.sql`** فلا تُهمَل عند التطبيق اليدوي. بدون منحٍ صريح يفشل كل طلب من التطبيق بالخطأ `42501 permission denied` رغم سلامة RLS. المحلي (`supabase start`) والاختبارات قد تعمل لأن الأداة تمنح افتراضياً (حسب إصدارها)، فلا يظهر الفرق إلا على السحابة. `0012` تمنح `select, insert, update, delete` على الجداول الـ11 للدور `authenticated` فقط (الخطوة 5 في `SUPABASE_CLOUD_QUICKSTART.md`). `cloud_smoke.sql` يكشف غيابها، وCI يجرّبها على قاعدة سُحبت منها الصلاحيات.
 - لا تُشغَّل `seed.sql` على الإنتاج إطلاقاً (للتطوير المحلي فقط).
 
 ## 3) المتغيرات
@@ -87,7 +88,7 @@ select count(*) from pg_constraint where conname in ('user_settings_prayer_check
 ## 4) النشر الآلي
 - `ci.yml`: عند كل push/PR: `db reset` + اختبارات SQL + `deno check/test` + typecheck للويب + `flutter analyze`.
 - **job `generated` في `ci.yml`**: يشغّل `python build/generate_contracts.py` و`python tools/phase3_reference.py` ثم `git diff --exit-code --ignore-cr-at-eol` على `contracts/ supabase/migrations web/src/shared mobile/lib/shared` (ويفشل أيضاً إن وُلد ملف جديد غير مرفوع)، فيفشل البناء إن اختلف ملف مولَّد عن المحفوظ. الإصلاح: التعديل في `build/spec.py` (المدير) ثم إعادة التوليد، لا تحرير الملف المولَّد يدوياً.
-- `deploy.yml`: عند الدمج في `main` (وتغيّر `supabase/**`) أو يدوياً: اختبارات الدوال ← `db push --dry-run` ← `db push` ← `functions deploy`. استخدم بيئة GitHub باسم `production` مع **Required reviewers** كي لا يُنشر شيء دون موافقة.
+- `deploy.yml`: عند الدمج في `main` (وتغيّر `supabase/**`) أو يدوياً: فحص الأسرار (`check-secrets`: إن غاب أيٌّ منها **يُتخطّى النشر بهدوء** مع إشعار يسمّي الناقص، ولا يحمرّ الرفع) ← اختبارات الدوال ← `db push --remote --dry-run` ← `db push --remote --yes` ← `functions deploy --use-api`. ضع الأسرار الثلاثة في **Repository secrets** (لا Environment secrets). استخدم بيئة GitHub باسم `production` مع **Required reviewers** كي لا يُنشر شيء دون موافقة.
 - لا تُعدّل migration مُطبَّقة؛ أي تغيير = ملف migration جديد بالرقم التالي (من المدير؛ انظر §2ب).
 
 ## 5) النسخ الاحتياطي والاستعادة

@@ -18,9 +18,9 @@ jobs:
       DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
     steps:
       - uses: actions/checkout@v4
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with:
-          version: latest
+          version: ^3   # CLI 3.x only: a future major must not break CI without our decision
       - name: Start local Supabase
         run: supabase start
       - name: Reset DB (migrations + seed)
@@ -115,7 +115,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check
-        run: deno check supabase/functions/*/index.ts supabase/functions/*/index.test.ts
+        run: deno check supabase/functions/*/index.ts supabase/functions/*/index.test.ts supabase/functions/_shared/*.ts
       - name: Tests
         run: deno test supabase/functions/
 

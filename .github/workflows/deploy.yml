@@ -1,9 +1,21 @@
 # OWNER: Member 1 — نشر migrations والدوال إلى الإنتاج عند الدمج في main (أو يدوياً).
-# الأسرار المطلوبة في GitHub → Settings → Secrets and variables → Actions:
+#
+# الأسرار المطلوبة في GitHub → Settings → Secrets and variables → Actions → **Repository secrets**:
 #   SUPABASE_ACCESS_TOKEN  رمز وصول شخصي من لوحة Supabase (Account → Access Tokens)
 #   SUPABASE_PROJECT_ID    معرّف مشروع الإنتاج (Project ref)
 #   SUPABASE_DB_PASSWORD   كلمة مرور قاعدة بيانات الإنتاج
+#
+# السلوك:
+#   * أي سرّ ناقص ⟵ مهمة النشر تُتخطّى (skipped) بهدوء ويظهر إشعار يسمّي الأسرار الناقصة؛ ولا يحمرّ الرفع.
+#   * كلها موجودة ⟵ يعمل النشر كاملاً.
+#   * ضع الأسرار في **Repository secrets** لا في أسرار البيئة (Environment secrets) لـ production:
+#     مهمة الفحص أدناه لا تدخل البيئة فلا ترى أسرارها، فيُتخطّى النشر بصمت.
 # لا يُشغَّل seed.sql هنا إطلاقاً (db push يطبّق migrations فقط).
+#
+# ملاحظات Supabase CLI 3.x (جُرّبت صياغتها على 3.6.0 دون حساب سحابي):
+#   * `db push` يستهدف القاعدة **المحلية** افتراضياً؛ المشروع المربوط يتطلب `--remote`.
+#   * التغييرات على مشروع مستضاف تتطلب `--yes` (أو SUPABASE_YES في بيئة الصدفة) في بيئة غير تفاعلية.
+#   * `functions deploy` يستعمل المشروع المربوط (بعد `link`)؛ و`--use-api` يجمّع الدوال على خوادم Supabase.
 name: deploy
 
 on:
@@ -19,7 +31,46 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # الخطوة 1: هل الأسرار الثلاثة كلها متوفرة؟ (لا يُستعمل secrets ولا hashFiles في شرط مهمة؛ يُصدَّر ناتج نصي بدلاً من ذلك)
+  check-secrets:
+    name: Check deploy secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      enabled: ${{ steps.check.outputs.enabled }}
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+    steps:
+      - name: Are all deploy secrets set?
+        id: check
+        shell: bash
+        run: |
+          missing=""
+          for name in SUPABASE_ACCESS_TOKEN SUPABASE_PROJECT_ID SUPABASE_DB_PASSWORD; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -z "$missing" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "All deploy secrets are set: deploy will run."
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Deploy skipped::Missing repository secrets:${missing}. Add them under Settings > Secrets and variables > Actions > Repository secrets to enable deploy."
+            {
+              echo "### Deploy skipped"
+              echo ""
+              echo "Missing repository secrets:${missing}"
+              echo ""
+              echo "Add them under **Settings → Secrets and variables → Actions → Repository secrets** (not Environment secrets) to enable deploy."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  # الخطوة 2: النشر الفعلي، فقط حين تتوفر الأسرار
   deploy:
+    name: Deploy (migrations + Edge Functions)
+    needs: check-secrets
+    if: needs.check-secrets.outputs.enabled == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: production   # فعّل «Required reviewers» على هذه البيئة للموافقة قبل النشر
@@ -34,14 +85,14 @@ jobs:
           deno-version: v2.x
       - name: Function tests (gate)
         run: deno test supabase/functions/
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with:
-          version: latest
+          version: ^3
       - name: Link production project
         run: supabase link --project-ref "$SUPABASE_PROJECT_ID"
       - name: Pending migrations (dry run)
-        run: supabase db push --dry-run
+        run: supabase db push --remote --dry-run
       - name: Apply migrations
-        run: supabase db push
+        run: supabase db push --remote --yes
       - name: Deploy Edge Functions
-        run: supabase functions deploy --project-ref "$SUPABASE_PROJECT_ID"
+        run: supabase functions deploy --use-api

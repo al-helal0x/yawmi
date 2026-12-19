@@ -15,9 +15,9 @@ Set-Location S:\trake\journy\yawmi
 node --version      # يجب أن يكون v20 أو أحدث
 ```
 
-لا تحتاج تثبيت شيء آخر: أداة Supabase تُشغَّل بـ `npx supabase …` (تُنزَّل عند أول استعمال). إن كان `node` غير موجود فثبّته من nodejs.org ثم أعد فتح PowerShell. **Docker غير مطلوب** لهذا الدليل.
+لا تحتاج تثبيت شيء آخر: أداة Supabase تُشغَّل بـ `npx --yes supabase …` (تُنزَّل عند أول استعمال). إن كان `node` غير موجود فثبّته من nodejs.org ثم أعد فتح PowerShell. **Docker غير مطلوب** لهذا الدليل.
 
-كل أمر `npx supabase` أدناه يُشغَّل **من جذر المشروع** `S:\trake\journy\yawmi` (المجلد الذي يحوي `supabase\`)، لا من داخل `supabase\`.
+كل أمر `npx --yes supabase` أدناه يُشغَّل **من جذر المشروع** `S:\trake\journy\yawmi` (المجلد الذي يحوي `supabase\`)، لا من داخل `supabase\`.
 
 ---
 
@@ -59,43 +59,50 @@ node --version      # يجب أن يكون v20 أو أحدث
 
 ```powershell
 Set-Location S:\trake\journy\yawmi
-npx supabase --version
-npx supabase login
+npx --yes supabase --version
+npx --yes supabase login
 ```
 
 يفتح المتصفح لتأكيد الدخول؛ الرمز يُحفظ على جهازك لدى الأداة (لا تنسخه إلى المشروع). ثم:
 
 ```powershell
-npx supabase link --project-ref <PROJECT_REF>
+npx --yes supabase link --project-ref <PROJECT_REF>
 ```
 
 يطلب **كلمة سر القاعدة**: ألصقها (لا تظهر أثناء الكتابة) ثم Enter. نجاحه ينتهي برسالة ربط دون أخطاء.
 
+> ⚠️ **أداة Supabase 3.x تستهدف القاعدة المحلية افتراضياً.** كل أمر يمس قاعدتك السحابية (`db push` و`migration list` و`migration repair`) يحتاج الراية **`--remote`** (للمشروع الذي ربطتَه). نسيانها يعطي `Target: local stack` ثم خطأ يطلب Docker، وهذا يعني أن الأمر **لم يصل إلى السحابة**. الأمر `link` وحده سحابي دائماً. وجميع الأوامر هنا بصيغة `npx --yes supabase …` كي لا ينتظر `npx` سؤال التثبيت.
 > إن فشل `link` أو `db push` بخطأ اتصال (`failed to connect` أو ما يشبهه) فاستعمل **الطريقة ب** في الخطوة 4، فهي لا تحتاج اتصال الأداة بقاعدتك.
 
 ---
 
 ## 4) تطبيق الهجرات بالترتيب
 
-الترتيب الإلزامي وبلا تخطٍّ: **`0001` ← `0002` ← `0003` ← `0004` ← `0005` ← `0006` ← `0007` ← `0008` ← `0009` ← `0010` ← `0011`** (أحد عشر ملفاً في `supabase\migrations\`). `0002`–`0006` تخص الخلفية (حاوية الصوت، البحث في الأفكار، إنشاء الإعدادات تلقائياً، القيود، عرض التقارير) و`0007`–`0011` للمراحل 2–4؛ كلها لازمة. **اختر طريقة واحدة فقط**: أ أو ب.
+الترتيب الإلزامي وبلا تخطٍّ: **`0001` ← `0002` ← `0003` ← `0004` ← `0005` ← `0006` ← `0007` ← `0008` ← `0009` ← `0010` ← `0011` ← `0012`** (اثنا عشر ملفاً في `supabase\migrations\`). `0002`–`0006` تخص الخلفية (حاوية الصوت، البحث في الأفكار، إنشاء الإعدادات تلقائياً، القيود، عرض التقارير) و`0007`–`0011` للمراحل 2–4 و`0012` صلاحيات التطبيق (الخطوة 5)؛ كلها لازمة. **اختر طريقة واحدة فقط**: أ أو ب.
 
 ### الطريقة أ — `supabase db push` (الأسهل)
 
 ```powershell
-npx supabase db push --dry-run
+npx --yes supabase db push --remote --dry-run
 ```
 
-يجب أن يسرد **11 ملفاً** بالترتيب أعلاه. ثم:
+يجب أن يبدأ بسطر الهدف (المشروع المربوط، **لا** `local stack`) ثم يسرد **12 ملفاً** بالترتيب أعلاه. ثم:
 
 ```powershell
-npx supabase db push
+npx --yes supabase db push --remote
 ```
 
-أجب `Y` عند السؤال. رسائل `NOTICE … does not exist, skipping` **طبيعية**. لا يُنفَّذ `seed.sql` (وهذا مقصود: لا بيانات تجريبية على السحابة).
+أجب `Y` عند السؤال (أو أضف `--yes` لتجاوز السؤال). رسائل `NOTICE … does not exist, skipping` **طبيعية**. لا يُنفَّذ `seed.sql` (وهذا مقصود: لا بيانات تجريبية على السحابة). للتأكد بعد الانتهاء:
+
+```powershell
+npx --yes supabase migration list --remote
+```
+
+يجب أن تظهر الهجرات الاثنتا عشرة في عمودي **Local** و**Remote** معاً.
 
 ### الطريقة ب — اللصق اليدوي في SQL Editor
 
-1. الصق **الملفات الأحد عشر دفعة واحدة** (الأضمن: لو فشل شيء يُتراجَع عن الكل في الغالب، فلا تبقى قاعدة نصف مبنية):
+1. الصق **الملفات الاثني عشر دفعة واحدة** (الأضمن: لو فشل شيء يُتراجَع عن الكل في الغالب، فلا تبقى قاعدة نصف مبنية):
 
 ```powershell
 Get-ChildItem supabase\migrations\*.sql | Sort-Object Name | ForEach-Object { Get-Content -Raw -Encoding UTF8 $_.FullName } | Set-Clipboard
@@ -110,7 +117,7 @@ select count(*) from pg_tables where schemaname = 'public';
 
 > ⚠️ **لا تلصق `0001` مرتين.** هي مخصصة لقاعدة فارغة ولا تُعاد (تفشل بـ `type … already exists`). إن حدث خطأ وتبيّن أن عدد الجداول بين 1 و10 (حالة جزئية) فأسهل علاج: **احذف المشروع وأنشئ غيره** (Project Settings ← General ← Delete project) وابدأ من الخطوة 1.
 > ⚠️ **لا تخلط الطريقتين.** إن طبّقتَ يدوياً ثم أردت `db push` لاحقاً فسجّل الهجرات كمطبّقة أولاً:
-> `npx supabase migration repair --status applied 0001 0002 0003 0004 0005 0006 0007 0008 0009 0010 0011`
+> `npx --yes supabase migration repair --remote --status applied 0001 0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012`
 
 ---
 
@@ -124,16 +131,18 @@ select count(*) from pg_tables where schemaname = 'public';
 
 ---
 
-## 6) نشر دالة `export-data`
+## 6) نشر الدوال (Edge Functions)
+
+الدليل الكامل (يشمل `prayer-times` ويشرح التحقق): **`docs/deploy/EDGE_FUNCTIONS_DEPLOY.md`**. للتجربة السريعة بعد الربط (الخطوة 3):
 
 ```powershell
-npx supabase functions deploy export-data --project-ref <PROJECT_REF> --use-api
+npx --yes supabase functions deploy export-data --use-api
 ```
 
-`--use-api` يجعل التجميع يتم على خوادم Supabase فلا تحتاج Docker (وبعض إصدارات الأداة تفشل في التجميع المحلي دونه).
+الأمر ينشر إلى **المشروع المربوط** (لا يلزم `--project-ref`). `--use-api` يجعل التجميع يتم على خوادم Supabase فلا تحتاج Docker.
 
 - **لا أسرار إضافية مطلوبة**: الدالة تستعمل `SUPABASE_URL` و`SUPABASE_ANON_KEY` وتحقنهما Supabase في الدوال تلقائياً. **لا** تنشئ سراً باسم يبدأ بـ `SUPABASE_` (تُرفض الأسماء المحجوزة)، ولا تضع `service_role` في أي سر؛ الدالة لا تستعمله أصلاً.
-- (`prayer-times` و`weekly-report` غير مطلوبتين الآن؛ تُنشران لاحقاً بالأمر نفسه باسمهما.)
+- `prayer-times` تُنشر بالأمر نفسه باسمها (انظر `EDGE_FUNCTIONS_DEPLOY.md`: تمنع وصول إحداثياتك من جهازك إلى Aladhan مباشرة).
 - للتحقق: اللوحة ← **Edge Functions** ← تظهر `export-data` بحالة Active. اختبارها الكامل في الخطوة 8.
 
 ---

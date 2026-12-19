@@ -21,7 +21,7 @@ declare
   problems text[] := array[]::text[];
   checks int := 0;
   missing_priv text[];
-  fix_hint constant text := E'\n    الإصلاح: شغّل في SQL Editor كتلة الصلاحيات (GRANT) من الخطوة 4 في SUPABASE_CLOUD_QUICKSTART.md ثم أعد هذا السكربت.';
+  fix_hint constant text := E'\n    الإصلاح: طبّق الهجرة 0012_api_grants.sql (الخطوة 5 في SUPABASE_CLOUD_QUICKSTART.md؛ بـ db push --remote أو بلصقها في SQL Editor) ثم أعد هذا السكربت.';
 begin
   ---------------------------------------------------------------- 1) الجداول الـ11 (أساسية، في public)
   for t in select unnest(tbls) loop

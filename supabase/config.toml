@@ -39,7 +39,7 @@ enable_anonymous_sign_ins = false
 minimum_password_length = 8
 
 [auth.email]
-enable_signup = true
+enabled = true                  # (كان enable_signup = true؛ المفتاح القديم مهجور ويُزال في CLI 4) التسجيل بالبريد مفعّل
 enable_confirmations = false      # محلياً بلا تأكيد بريد؛ فعّله في الإنتاج
 double_confirm_changes = true
 
