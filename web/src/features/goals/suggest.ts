@@ -3,8 +3,13 @@ import type { Activity, Goal } from '@/shared/types/entities';
 import type { Suggestion } from '@/shared/types/engine';
 import type { GoalDomain } from '@/shared/types/enums';
 import { hhmmOn } from '@/shared/lib/time';
+import { HABIT_REASON_MIN_COUNT, habitCount, habitFactor, habitItemOf, minuteOfDay, type HabitItem } from './habit';
+import { habitStrings } from './strings.habit';
 
-export interface GapSuggestionInput { gapMin: number; goals: Goal[]; activities: Activity[]; weekStartISO: string; }
+export interface GapSuggestionInput { gapMin: number; goals: Goal[]; activities: Activity[]; weekStartISO: string;
+  /** Optional (round D): when given, each goal's score is boosted by its habit_count around this time. Without it the result is exactly the old one. */
+  now?: Date;
+}
 
 import { MIN_GAP_MIN } from '@/shared/constants/phase4';
 export { MIN_GAP_MIN } from '@/shared/constants/phase4';
@@ -44,22 +49,36 @@ export function suggestForGap(i: GapSuggestionInput): Suggestion[] {
     if (t >= ws.getTime() && t < we.getTime()) doneThisWeek.set(a.goal_id, (doneThisWeek.get(a.goal_id) ?? 0) + a.duration_min);
   }
 
+  // habit history per goal (only when `now` is given): days_ago / start_minute in the user's local time
+  const habitItems = new Map<string, HabitItem[]>();
+  if (i.now) {
+    for (const a of i.activities) {
+      if (!a.goal_id) continue;
+      const it = habitItemOf(a.started_at, a.status, !!a.deleted_at, i.now);
+      if (!it) continue;
+      const list = habitItems.get(a.goal_id);
+      if (list) list.push(it); else habitItems.set(a.goal_id, [it]);
+    }
+  }
+  const nowMinute = i.now ? minuteOfDay(i.now) : 0;
+
   const ranked = i.goals
     .filter((g) => g.active && !g.deleted_at && g.weekly_target_min > 0)
     .map((g) => {
       const remaining = g.weekly_target_min - (doneThisWeek.get(g.id) ?? 0);
-      const base = remaining / g.weekly_target_min;
-      return { g, remaining, score: preferred.includes(g.domain) ? base * PREFERRED_BOOST : base, last: lastActivity.get(g.id) ?? -Infinity };
+      const count = i.now ? habitCount(habitItems.get(g.id) ?? [], nowMinute) : 0;
+      const habitBase = count > 0 ? (remaining / g.weekly_target_min) * habitFactor(count) : remaining / g.weekly_target_min;
+      return { g, remaining, count, score: preferred.includes(g.domain) ? habitBase * PREFERRED_BOOST : habitBase, last: lastActivity.get(g.id) ?? -Infinity };
     })
     .filter((x) => x.remaining > 0)
     // highest score first; on a tie the goal whose last activity is the oldest (never done = oldest) goes first
     .sort((a, b) => b.score - a.score || a.last - b.last || a.g.id.localeCompare(b.g.id));
 
-  return ranked.slice(0, MAX_RESULTS).map(({ g, remaining }) => ({
+  return ranked.slice(0, MAX_RESULTS).map(({ g, remaining, count }) => ({
     goalId: g.id,
     title: g.title,
     domain: g.domain,
     minutes: Math.max(5, roundTo5(Math.min(remaining, i.gapMin, MAX_SUGGESTION_MIN))),
-    reason: reasonFor(g, remaining),
+    reason: count >= HABIT_REASON_MIN_COUNT ? `${reasonFor(g, remaining)} — ${habitStrings.habitReason}` : reasonFor(g, remaining),
   }));
 }

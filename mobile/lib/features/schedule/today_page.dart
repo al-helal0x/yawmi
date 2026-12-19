@@ -25,6 +25,8 @@ import 'routine_logic.dart';
 import 'schedule_providers.dart';
 import 'schedule_strings.dart';
 import 'tasks_panel_logic.dart';
+import 'timer/timer_card.dart';
+import 'timer_strings.dart';
 
 String _hhmm(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
@@ -100,6 +102,7 @@ class _Body extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
       children: [
+        const TimerCard(),
         if (isToday) NowAndNextCard(plan: plan),
         PrayerStrip(day: plan.prayer, tomorrow: tomorrowPrayer),
         const SizedBox(height: 14),
@@ -189,7 +192,7 @@ class _BlockTile extends StatelessWidget {
     // Commute companion goal first, otherwise any active goal.
     final companion = goals.where((g) => g.id == block.companionGoalId).toList();
     final suggestions = isCommute && usable >= 15
-        ? suggestForGap(gapMin: usable, goals: companion.isNotEmpty ? companion : goals, activities: activities, weekStart: weekStart)
+        ? suggestForGap(gapMin: usable, goals: companion.isNotEmpty ? companion : goals, activities: activities, weekStart: weekStart, now: DateTime.now())
         : const <Suggestion>[];
 
     return Card(
@@ -248,7 +251,7 @@ class _BlockTile extends StatelessWidget {
                 if (isCommute && usable >= 15) ...[
                   const SizedBox(height: 6),
                   Text(ScheduleStrings.investableCommute, style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 12)),
-                  for (final s in suggestions) _SuggestionRow(s: s),
+                  for (final s in suggestions) _SuggestionRow(s: s, gapMin: usable),
                 ],
               ]),
             ),
@@ -323,7 +326,7 @@ class _GapCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = kBlockColors[BlockKind.free]!;
-    final suggestions = suggestForGap(gapMin: gap.usableMinutes, goals: goals, activities: activities, weekStart: weekStart);
+    final suggestions = suggestForGap(gapMin: gap.usableMinutes, goals: goals, activities: activities, weekStart: weekStart, now: DateTime.now());
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       color: color.withAlpha(28),
@@ -343,16 +346,47 @@ class _GapCard extends StatelessWidget {
           if (suggestions.isEmpty)
             Padding(padding: const EdgeInsets.only(top: 8), child: Text(ScheduleStrings.noSuggestions, style: Theme.of(context).textTheme.bodySmall))
           else
-            for (final s in suggestions) _SuggestionRow(s: s),
+            for (final s in suggestions) _SuggestionRow(s: s, gapMin: gap.usableMinutes),
+          _GapTimer(gapMin: gap.usableMinutes),
         ]),
       ),
     );
   }
 }
 
-class _SuggestionRow extends StatelessWidget {
-  const _SuggestionRow({required this.s});
+/// A timer without a goal, started from the gap itself (the "حرّ" / minutes / pomodoro modes work without one).
+class _GapTimer extends StatefulWidget {
+  const _GapTimer({required this.gapMin});
+  final int gapMin;
+  @override
+  State<_GapTimer> createState() => _GapTimerState();
+}
+
+class _GapTimerState extends State<_GapTimer> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      TextButton.icon(onPressed: () => setState(() => _open = !_open), icon: const Icon(Icons.timer_outlined), label: const Text(TimerStrings.startTimer)),
+      if (_open) TimerStartPanel(gapMin: widget.gapMin),
+    ]);
+  }
+}
+
+class _SuggestionRow extends StatefulWidget {
+  const _SuggestionRow({required this.s, required this.gapMin});
   final Suggestion s;
+
+  /// Usable minutes of the gap the suggestion belongs to ("whole gap" mode).
+  final int gapMin;
+  @override
+  State<_SuggestionRow> createState() => _SuggestionRowState();
+}
+
+class _SuggestionRowState extends State<_SuggestionRow> {
+  bool _open = false;
+  Suggestion get s => widget.s;
 
   Future<void> _start(BuildContext context) async {
     await repoOf<Activity>().upsert(Activity.create(
@@ -370,14 +404,20 @@ class _SuggestionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(top: 8),
-      child: Row(children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${s.title} · ${ScheduleStrings.duration2(s.minutes)}', style: const TextStyle(fontWeight: FontWeight.w600)),
-            Text(s.reason, style: Theme.of(context).textTheme.bodySmall),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${s.title} · ${ScheduleStrings.duration2(s.minutes)}', style: const TextStyle(fontWeight: FontWeight.w600)),
+              Text(s.reason, style: Theme.of(context).textTheme.bodySmall),
+            ]),
+          ),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            FilledButton.tonal(onPressed: () => setState(() => _open = !_open), child: const Text(TimerStrings.start)),
+            TextButton(onPressed: () => _start(context), child: const Text(TimerStrings.quickDone)),
           ]),
-        ),
-        FilledButton.tonal(onPressed: () => _start(context), child: const Text(ScheduleStrings.start)),
+        ]),
+        if (_open) TimerStartPanel(gapMin: widget.gapMin, goalId: s.goalId, title: s.title, domain: s.domain),
       ]),
     );
   }

@@ -131,11 +131,11 @@ void main() {
       final entries = ledgerEntries(w);
       final prayer = entries.where((e) => e.kind == BlockKind.prayer).single;
       expect(prayer.label, 'الصلاة وما يتصل بها');
-      expect(prayer.min, 96);
-      expect(prayer.hours, '1.6 س');
-      expect(entries.where((e) => e.part == LedgerPart.margin).single.min, 60);
+      expect(prayer.min, 86);
+      expect(prayer.hours, '1.4 س');
+      expect(entries.where((e) => e.part == LedgerPart.margin).single.min, 65);
       expect(entries.where((e) => e.part == LedgerPart.free).single.min, 275);
-      expect(entries.where((e) => e.part == LedgerPart.crumbs).single.min, 24);
+      expect(entries.where((e) => e.part == LedgerPart.crumbs).single.min, 29);
       // every minute of the window shows in exactly one entry
       expect(entries.fold<int>(0, (s, e) => s + e.min), w.windowMin);
     });

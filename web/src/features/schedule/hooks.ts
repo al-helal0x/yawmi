@@ -78,12 +78,12 @@ export function useLogActivity() {
   const upsert = useUpsertRow('activities');
   return {
     isPending: upsert.isPending,
-    log: (a: { goalId: string | null; title: string; domain: import('@/shared/types/enums').GoalDomain; minutes: number }) =>
+    log: (a: { goalId: string | null; title: string; domain: import('@/shared/types/enums').GoalDomain; minutes: number; startedAt?: string }) =>
       upsert.mutateAsync({
         goal_id: a.goalId,
         title: a.title,
         domain: a.domain,
-        started_at: new Date().toISOString(),
+        started_at: a.startedAt ?? new Date().toISOString(),
         duration_min: a.minutes,
         status: 'done',
       }),

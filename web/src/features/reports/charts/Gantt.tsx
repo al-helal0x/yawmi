@@ -49,7 +49,7 @@ export default function Gantt({ rows, prayerMissing, className }: { rows: GanttR
         <li className="flex items-center gap-1"><span className="h-2.5 w-3 rounded border border-dashed border-green-600 bg-green-50" />{s.ganttGap}</li>
         <li className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-brand" />{PrayerNameLabelAr.fajr}…</li>
       </ul>
-      {prayerMissing && <p className="mt-1 text-xs text-amber-600">{s.ganttPrayerMissing}</p>}
+      {prayerMissing && <p className="mt-1 text-xs text-muted">{s.ganttPrayerMissing}</p>}
     </Widget>
   );
 }

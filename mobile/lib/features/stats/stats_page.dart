@@ -41,7 +41,7 @@ class StatsPage extends ConsumerWidget {
       body: async.when(
         skipLoadingOnReload: true,
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('$e'))),
+        error: (e, _) => _LoadProblem(onRetry: () => ref.invalidate(statsDataProvider)),
         data: (d) => ListView(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
           children: [
@@ -60,6 +60,30 @@ class StatsPage extends ConsumerWidget {
             _SleepCard(d: d),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ load problem
+
+/// Neutral Arabic message with a retry button (never the raw exception text, never a blank screen).
+class _LoadProblem extends StatelessWidget {
+  const _LoadProblem({required this.onRetry});
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.insights_outlined, size: 40),
+          const SizedBox(height: 12),
+          const Text(StatsStrings.loadProblem, textAlign: TextAlign.center),
+          const SizedBox(height: 12),
+          FilledButton.tonalIcon(onPressed: onRetry, icon: const Icon(Icons.refresh), label: const Text(StatsStrings.retry)),
+        ]),
       ),
     );
   }
@@ -166,18 +190,20 @@ class _KpiGrid extends StatelessWidget {
         icon: Icons.directions_bus_outlined,
       ),
     ];
+    // The grid sits in a scrolling list (unbounded height): a stretched Row needs IntrinsicHeight, or the cards
+    // get an infinite height and the whole dashboard fails to draw.
     return Column(children: [
-      Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(child: cards[0]),
         const SizedBox(width: 8),
         Expanded(child: cards[1]),
-      ]),
+      ])),
       const SizedBox(height: 8),
-      Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(child: cards[2]),
         const SizedBox(width: 8),
         Expanded(child: cards[3]),
-      ]),
+      ])),
     ]);
   }
 }

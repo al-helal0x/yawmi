@@ -12,6 +12,10 @@ import PrayerStrip from '@/features/prayer/PrayerStrip';
 import { suggestForGap } from '@/features/goals/suggest';
 import EventForm from './EventForm';
 import NowAndNextCard from './NowAndNextCard';
+import StartPicker from './timer/StartPicker';
+import TimerCard from './timer/TimerCard';
+import { useTimer, type StopResult } from './timer/useTimer';
+import { TIMER } from './strings.timer';
 import TodayTasks from './TodayTasksPanel';
 import { tk } from './strings.tasks';
 import { addDaysISO, isValidISODate, weekStartISOFor } from './dates';
@@ -62,6 +66,9 @@ export default function TodayPage() {
   const eventsQ = useRows('events');
   const routinesQ = useRows('routines');
   const logger = useLogActivity();
+  const timer = useTimer();
+  const [picker, setPicker] = useState<string | null>(null);
+  const [stopped, setStopped] = useState<StopResult | null>(null);
   const occurrence = useOccurrence(dateISO, day.prayer, day.settings);
 
   const [formState, setFormState] = useState<null | { event?: CalEvent; block?: ResolvedBlock }>(null);
@@ -106,6 +113,9 @@ export default function TodayPage() {
     return true;
   };
 
+  // `now` (round D, habit rule) is passed as a plain variable so this compiles before and after Member 3 adds it to the input type.
+  const suggestionInput = (gapMin: number) => ({ gapMin, goals, activities: weekDone, weekStartISO, now: new Date() });
+
   if (day.isLoading) return <Spinner />;
 
   const StartButton = ({ k, s }: { k: string; s: Suggestion }) => (
@@ -120,6 +130,9 @@ export default function TodayPage() {
         title={S.title}
         actions={<Button onClick={() => setFormState({})}><Plus size={16} className="me-1 inline" />{S.addEvent}</Button>}
       />
+
+      <TimerCard timer={timer} onStopped={setStopped} />
+      {!timer.session && stopped?.ok && stopped.minutes > 0 && <p role="status" className="rounded-xl bg-brand-light px-3 py-2 text-sm text-brand-dark">{TIMER.logged(formatDuration(stopped.minutes))}</p>}
 
       {isToday && <NowAndNextCard day={day} now={now} settings={day.settings} />}
 
@@ -157,7 +170,7 @@ export default function TodayPage() {
               const rem = isToday ? gapRemaining(g, now, day.settings.safety_margin_pct) : { minutes: g.minutes, usableMinutes: g.usableMinutes, inProgress: false };
               const past = isToday && rem === null;
               const suggestions = rem && isToday
-                ? safeSuggest({ gapMin: rem.usableMinutes, goals, activities: weekDone, weekStartISO })
+                ? safeSuggest(suggestionInput(rem.usableMinutes))
                 : [];
               return (
                 <li key={`g-${g.start}`} className={`rounded-xl border border-dashed p-3 ${past ? 'border-slate-200 bg-slate-50 text-muted' : 'border-kind-free/60 bg-green-50/60'}`}>
@@ -174,13 +187,24 @@ export default function TodayPage() {
                         {suggestions.map((s, i) => {
                           const k = `${g.start}|${s.goalId ?? s.title}|${i}`;
                           return (
-                            <li key={k} className="flex items-center gap-2 rounded-lg bg-white p-2 shadow-sm">
+                            <li key={k} className="flex flex-wrap items-center gap-2 rounded-lg bg-white p-2 shadow-sm">
                               <div className="min-w-0 flex-1">
                                 <div className="truncate text-sm font-medium">{s.title} · {formatDuration(s.minutes)}</div>
                                 <div className="truncate text-xs text-muted">{s.reason}</div>
                                 {failedKey === k && <div role="alert" className="text-xs text-red-600">{strings.gap.startFailed}</div>}
                               </div>
-                              <StartButton k={k} s={s} />
+                              <div className="flex shrink-0 gap-1.5">
+                                <Button variant="ghost" className="!px-3 !py-1 border border-brand/30" onClick={() => setPicker(picker === k ? null : k)}>{TIMER.start.open}</Button>
+                                <Button className="!px-3 !py-1" disabled={started.has(k) || logger.isPending} onClick={() => void start(k, s)}>
+                                  {started.has(k) ? strings.gap.started : TIMER.start.quick}
+                                </Button>
+                              </div>
+                              {picker === k && rem && (
+                                <div className="basis-full">
+                                  <StartPicker usableMin={rem.usableMinutes} running={!!timer.session} onClose={() => setPicker(null)}
+                                    onStart={(i) => { timer.start({ ...i, goal: { goalId: s.goalId, title: s.title, domain: s.domain } }); setStopped(null); setPicker(null); }} />
+                                </div>
+                              )}
                             </li>
                           );
                         })}

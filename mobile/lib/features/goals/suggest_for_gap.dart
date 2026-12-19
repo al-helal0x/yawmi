@@ -3,6 +3,8 @@ import '../../shared/engine_types.dart';
 import '../../shared/enums.dart';
 import '../../shared/models/models.dart';
 import '../../shared/phase4.dart' show kMinGapMin;
+import 'habit.dart';
+import 'habit_strings.dart';
 
 const int _kMaxSuggestionMin = 120;
 const int _kMaxResults = 3;
@@ -35,19 +37,23 @@ String _reasonAr(Goal g, int remaining) {
 }
 
 class _Scored {
-  _Scored(this.goal, this.remaining, this.score, this.lastActivity);
+  _Scored(this.goal, this.remaining, this.score, this.lastActivity, this.habit);
   final Goal goal;
   final int remaining;
   final double score;
   final DateTime? lastActivity; // null = never => treated as oldest
+  final int habit; // habit_count (0 when [now] is not given)
 }
 
 /// Top-3 suggestions for a free gap of [gapMin] minutes.
+/// [now] (optional) switches the habit rule on (contracts/phase4_timer_habit.md section 2): without it, or for a goal
+/// with no habit, the result is exactly the old one.
 List<Suggestion> suggestForGap({
   required int gapMin,
   required List<Goal> goals,
   required List<Activity> activities,
   required DateTime weekStart,
+  DateTime? now,
 }) {
   if (gapMin < kMinGapMin) return const [];
 
@@ -68,6 +74,14 @@ List<Suggestion> suggestForGap({
     if (remaining <= 0) continue;
 
     var score = remaining / g.weeklyTargetMin;
+    var habit = 0;
+    if (now != null) {
+      habit = habitCountOfGoal(activities, g.id, now);
+      if (habit > 0) {
+        final capped = habit < kHabitMaxCount ? habit : kHabitMaxCount;
+        score = score * (1 + 0.1 * capped);
+      }
+    }
     if (gapMin < 30 && _shortGapDomains.contains(g.domain)) score *= _kPreferredBoost;
     if (gapMin >= 90 && _longGapDomains.contains(g.domain)) score *= _kPreferredBoost;
 
@@ -75,7 +89,7 @@ List<Suggestion> suggestForGap({
     for (final a in mine) {
       if (last == null || a.startedAt.isAfter(last)) last = a.startedAt;
     }
-    scored.add(_Scored(g, remaining, score, last));
+    scored.add(_Scored(g, remaining, score, last, habit));
   }
 
   scored.sort((a, b) {
@@ -99,7 +113,7 @@ List<Suggestion> suggestForGap({
       title: s.goal.title,
       domain: s.goal.domain,
       minutes: _roundTo5(raw),
-      reason: _reasonAr(s.goal, s.remaining),
+      reason: s.habit >= 2 ? HabitStrings.withHabit(_reasonAr(s.goal, s.remaining)) : _reasonAr(s.goal, s.remaining),
     );
   }).toList();
 }

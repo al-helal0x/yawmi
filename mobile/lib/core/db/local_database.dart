@@ -166,15 +166,13 @@ class LocalDatabase implements SyncStore {
   Future<bool> applyRemote(String table, Map<String, dynamic> remoteRow) async {
     final remote = {...remoteRow, 'updated_at': normalizeTs(remoteRow['updated_at'] as String)};
     final written = await _db.transaction<bool>((txn) async {
-      final r = await txn.query('"$table"', columns: ['dirty', 'updated_at'], where: 'id = ?', whereArgs: [remote['id']], limit: 1);
-      if (r.isNotEmpty &&
-          shouldKeepLocal(
-            localDirty: (r.first['dirty'] as int) == 1,
-            localUpdatedAt: DateTime.parse(r.first['updated_at'] as String),
-            remoteUpdatedAt: DateTime.parse(remote['updated_at'] as String),
-          )) {
-        return false;
-      }
+      final r = await txn.query('"$table"', columns: ['json', 'dirty'], where: 'id = ?', whereArgs: [remote['id']], limit: 1);
+      final decision = decideRemote(
+        local: r.isEmpty ? null : _decode(r.first),
+        localDirty: r.isNotEmpty && (r.first['dirty'] as int) == 1,
+        remote: remote,
+      );
+      if (decision != RemoteDecision.write) return false; // kept local, or identical: nothing changes, nothing is announced
       await _write(txn, table, _values(table, remote, dirty: false));
       return true;
     });

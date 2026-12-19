@@ -26,6 +26,10 @@ class StatsStrings {
   static const timeEmpty = 'أضف روتينك الأسبوعي ليظهر توزيع وقتك هنا.';
   static const hoursUnit = 'س';
 
+  // load problem (neutral wording, always with a way to try again)
+  static const loadProblem = 'لم نتمكن من عرض لوحة المعلومات الآن. جرّب مرة أخرى بعد قليل.';
+  static const retry = 'إعادة المحاولة';
+
   // daily
   static const dailyTitle = 'الإنجاز اليومي';
   static const dailyCaption = 'دقائق المنجز لكل يوم بحسب المجال';

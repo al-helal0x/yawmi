@@ -35,19 +35,16 @@ class MemoryStore implements SyncStore {
     return true;
   }
 
+  /// How many rows were really written by `applyRemote` (identical rows are not).
+  int applied = 0;
+
   @override
   Future<bool> applyRemote(String table, Map<String, dynamic> remote) async {
     final id = remote['id'] as String;
     final local = t[table]![id];
-    if (local != null &&
-        shouldKeepLocal(
-          localDirty: local.dirty,
-          localUpdatedAt: DateTime.parse(local.json['updated_at'] as String),
-          remoteUpdatedAt: DateTime.parse(remote['updated_at'] as String),
-        )) {
-      return false;
-    }
+    if (decideRemote(local: local?.json, localDirty: local?.dirty ?? false, remote: remote) != RemoteDecision.write) return false;
     t[table]![id] = StoreRow(Map.of(remote));
+    applied++;
     return true;
   }
 
@@ -319,6 +316,65 @@ void main() {
       await core.run();
       expect(server.tables['goals']!['g1']!['title'], 'phone-edit');
       expect(store.isDirty('goals', 'g1'), false);
+    });
+  });
+
+  group('only really changed tables are announced (the background poll must not recompute pages)', () {
+    test('a pull that returns rows without any change writes nothing and announces no table', () async {
+      fresh();
+      server.serverWrite('goals', _goal('قراءة', id: 'g1'));
+      server.serverWrite('ideas', Idea.create(title: 'فكرة').toJson());
+      final first = await core.run();
+      expect(first.changedTables, {'goals', 'ideas'});
+      final written = store.applied;
+
+      // the pull window includes the boundary timestamp, so the newest rows come back every time
+      for (var i = 0; i < 3; i++) {
+        final again = await core.run();
+        expect(again.changedTables, isEmpty, reason: 'poll $i');
+        expect(again.pulled, 0);
+      }
+      expect(store.applied, written);
+      expect(server.fetchCalls, greaterThan(kSyncTables.length)); // the rows really were fetched again
+    });
+
+    test('a changed row announces its own table only', () async {
+      fresh();
+      server.serverWrite('goals', _goal('قراءة', id: 'g1'));
+      server.serverWrite('ideas', Idea.create(title: 'فكرة').toJson());
+      await core.run();
+      server.serverWrite('goals', _goal('قراءة القرآن', id: 'g1'));
+      final r = await core.run();
+      expect(r.changedTables, {'goals'});
+      expect(store.row('goals', 'g1')!['title'], 'قراءة القرآن');
+    });
+
+    test('a local edit that is pushed announces its table', () async {
+      fresh();
+      store.putLocal('goals', _goal('قراءة', id: 'g1', updatedAt: local0));
+      final r = await core.run();
+      expect(r.changedTables, {'goals'});
+      expect((await core.run()).changedTables, isEmpty);
+    });
+
+    test('a remote soft delete is a change; the same tombstone again is not', () async {
+      fresh();
+      server.serverWrite('goals', _goal('قراءة', id: 'g1'));
+      await core.run();
+      server.serverWrite('goals', _goal('قراءة', id: 'g1', deletedAt: DateTime.utc(2026, 11, 13, 13)));
+      expect((await core.run()).changedTables, {'goals'});
+      expect((await core.run()).changedTables, isEmpty);
+    });
+
+    test('decideRemote: identical clean row = unchanged, dirty or different = write, newer dirty local = keepLocal', () {
+      final row = {'id': 'a', 'updated_at': '2026-11-13T12:00:00.000Z', 'x': 1, 'l': [1, 2]};
+      expect(decideRemote(local: null, localDirty: false, remote: row), RemoteDecision.write);
+      expect(decideRemote(local: {...row}, localDirty: false, remote: row), RemoteDecision.unchanged);
+      expect(decideRemote(local: {'l': [1, 2], 'x': 1, 'updated_at': row['updated_at'], 'id': 'a'}, localDirty: false, remote: row), RemoteDecision.unchanged);
+      expect(decideRemote(local: {...row, 'x': 2}, localDirty: false, remote: row), RemoteDecision.write);
+      expect(decideRemote(local: {...row, 'new_column': null}, localDirty: false, remote: row), RemoteDecision.write);
+      expect(decideRemote(local: {...row}, localDirty: true, remote: row), RemoteDecision.write);
+      expect(decideRemote(local: {...row, 'updated_at': '2026-11-13T13:00:00.000Z'}, localDirty: true, remote: row), RemoteDecision.keepLocal);
     });
   });
 }

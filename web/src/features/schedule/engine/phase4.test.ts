@@ -99,3 +99,34 @@ describe('edge cases', () => {
     expect(buildDay(friday, [], [], undefined, settings({ prayer_settings: {} })).prayers).toEqual([]);
   });
 });
+
+describe('round D start rule: start = max(adhan, jama - (prep + walk))', () => {
+  const day = '2026-11-17';   // Tuesday
+  const at = (d: DayResult, p: string) => d.prayers.find((g) => g.prayer === p)!;
+  const longPrep = { venues: { mosque_home: { prep_min: 10, walk_min: 8, prayer_min: 10, return_min: 0 } } };
+
+  it('defaults: iqama is 20/20/20/10/10 minutes after the adhan', () => {
+    const d = build(day, [], {});
+    expect(d.prayers.map((g) => [g.prayer, (Date.parse(g.jama) - Date.parse(`${day}T${times[g.prayer as keyof typeof times]}:00`)) / 60000]).length).toBe(5);
+    expect(d.prayers.map((g) => hm(g.jama))).toEqual(['05:30', '12:00', '14:50', '17:05', '18:30']);
+  });
+  it('a block starts exactly at the adhan when prep + walk exceed the iqama offset (maghrib, isha)', () => {
+    const d = build(day, [], longPrep);
+    expect([at(d, 'maghrib').start, at(d, 'isha').start].map(hm)).toEqual(['16:55', '18:20']);
+    expect(hm(at(d, 'maghrib').jama)).toBe('17:05');
+  });
+  it('equal to the offset starts at the adhan; one minute less starts one minute later', () => {
+    const eq = build(day, [], { venues: { mosque_home: { prep_min: 5, walk_min: 5, prayer_min: 10, return_min: 0 } } });
+    expect(hm(at(eq, 'maghrib').start)).toBe('16:55');
+    const less = build(day, [], { venues: { mosque_home: { prep_min: 5, walk_min: 4, prayer_min: 10, return_min: 0 } } });
+    expect(hm(at(less, 'maghrib').start)).toBe('16:56');
+  });
+  it('dhuhr (offset 20) still deducts the part that fits after the adhan', () => {
+    expect(hm(at(build(day, [], longPrep), 'dhuhr').start)).toBe('11:42');
+  });
+  it('minutes between the adhan and the start stay free', () => {
+    const d = build(day, [], { venues: { mosque_home: { prep_min: 2, walk_min: 0, prayer_min: 10, return_min: 0 } } });
+    expect(hm(at(d, 'maghrib').start)).toBe('17:03');
+    expect(d.gaps.some((g) => hm(g.start) <= '16:55' && hm(g.end) === '17:03')).toBe(true);
+  });
+});

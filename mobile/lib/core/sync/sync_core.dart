@@ -46,7 +46,8 @@ abstract class SyncStore {
   /// `updated_at == pushedUpdatedAt` (nobody edited it meanwhile). Returns whether it was cleaned.
   Future<bool> markPushed(String table, String id, String pushedUpdatedAt, Map<String, dynamic> serverRow);
 
-  /// Merge a remote row atomically using [shouldKeepLocal]. Returns true if the remote row was written.
+  /// Merge a remote row atomically using [decideRemote]. Returns true ONLY if the stored row really changed: a remote
+  /// row identical to the clean local one writes nothing and returns false (nothing must be recomputed because of it).
   Future<bool> applyRemote(String table, Map<String, dynamic> remoteRow);
 
   Future<String?> lastPulledAt(String table);
@@ -57,6 +58,39 @@ abstract class SyncStore {
 bool shouldKeepLocal({required bool localDirty, required DateTime localUpdatedAt, required DateTime remoteUpdatedAt}) =>
     localDirty && localUpdatedAt.isAfter(remoteUpdatedAt);
 
+enum RemoteDecision { keepLocal, unchanged, write }
+
+/// What to do with a pulled row. [local] = the stored row (null = none), [localDirty] = it has unsent edits.
+/// The pull window includes the boundary timestamp, so the newest rows come back on every pull: when they equal the
+/// clean local copy they must not count as a change.
+RemoteDecision decideRemote({required Map<String, dynamic>? local, required bool localDirty, required Map<String, dynamic> remote}) {
+  if (local == null) return RemoteDecision.write;
+  if (shouldKeepLocal(localDirty: localDirty, localUpdatedAt: DateTime.parse(local['updated_at'] as String), remoteUpdatedAt: DateTime.parse(remote['updated_at'] as String))) {
+    return RemoteDecision.keepLocal;
+  }
+  if (!localDirty && sameJson(local, remote)) return RemoteDecision.unchanged;
+  return RemoteDecision.write;
+}
+
+/// Deep equality of two decoded JSON values (map key order does not matter).
+bool sameJson(Object? a, Object? b) {
+  if (a is Map && b is Map) {
+    if (a.length != b.length) return false;
+    for (final k in a.keys) {
+      if (!b.containsKey(k) || !sameJson(a[k], b[k])) return false;
+    }
+    return true;
+  }
+  if (a is List && b is List) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!sameJson(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  return a == b;
+}
+
 /// Normalises a timestamp string to UTC ISO-8601 (stable for comparisons and for PostgREST filters).
 String normalizeTs(String s) => DateTime.parse(s).toUtc().toIso8601String();
 
@@ -64,8 +98,12 @@ class SyncReport {
   int pushed = 0;
   int pulled = 0;
   final List<String> errors = [];
+
+  /// Tables whose stored rows really changed in this run (rows cleaned after a push, or written by a pull).
+  /// Only these tables may cause a recomputation.
+  final Set<String> changedTables = {};
   @override
-  String toString() => 'SyncReport(pushed: $pushed, pulled: $pulled, errors: $errors)';
+  String toString() => 'SyncReport(pushed: $pushed, pulled: $pulled, changed: $changedTables, errors: $errors)';
 }
 
 class SyncCore {
@@ -93,10 +131,18 @@ class SyncCore {
   Future<SyncReport> run() async {
     final report = SyncReport();
     for (final t in tables) {
-      await _guarded(report, t, () async => report.pushed += await pushTable(t));
+      await _guarded(report, t, () async {
+        final n = await pushTable(t);
+        report.pushed += n;
+        if (n > 0) report.changedTables.add(t);
+      });
     }
     for (final t in tables) {
-      await _guarded(report, t, () async => report.pulled += await pullTable(t));
+      await _guarded(report, t, () async {
+        final n = await pullTable(t);
+        report.pulled += n;
+        if (n > 0) report.changedTables.add(t);
+      });
     }
     if (report.errors.isNotEmpty) throw SyncPartialFailure(report.errors);
     return report;
@@ -152,7 +198,7 @@ class SyncCore {
     return cleaned;
   }
 
-  /// Pulls rows changed since the stored cursor and merges them. Returns the number of rows written locally.
+  /// Pulls rows changed since the stored cursor and merges them. Returns the number of rows that really changed locally.
   Future<int> pullTable(String table) async {
     var since = await store.lastPulledAt(table);
     var limit = pageSize;

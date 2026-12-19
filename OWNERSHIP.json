@@ -55,7 +55,8 @@
     "supabase/migrations/0008_phase3_routines.sql",
     "supabase/migrations/0009_phase3_anchors.sql",
     "supabase/migrations/0010_same_owner.sql",
-    "supabase/migrations/0011_phase4_prayer.sql"
+    "supabase/migrations/0011_phase4_prayer.sql",
+    "supabase/migrations/0012_api_grants.sql"
   ],
   "note": "Everything not listed belongs to the Manager (member 0)."
 }
