@@ -274,6 +274,130 @@ def habit_count(items, now_minute):
                and abs(it["start_minute"] - now_minute) <= 90)
 
 
+# ---- round E: field mode (the app asks what really happened) + goals in pages. See contracts/phase4_field.md.
+ASKED_BLOCK_KINDS = ("university", "course", "work", "other")
+BLOCK_ASK_WINDOW_MIN = 360     # a block question stays on the card this long after the block ends; later it is only in "missed"
+PRAYER_ASK_AFTER_END_MIN = 120  # the prayer questions stay this long after the generated prayer block ends
+WAKE_ASK_WINDOW_MIN = 240
+MISSED_LIMIT = 5
+PRIORITY = {"prayer_done": 0, "prayer_depart": 1, "wake": 2, "block": 3}
+
+
+def pending_questions(field_mode, skipped, now_min, items):
+    """Which question the Now-and-next card shows. All times are minutes since local midnight of TODAY (yesterday is negative).
+    items: block {kind, ref, block_kind, end_min, state open|answered}; prayer {kind, ref, start_min, end_min, state none|departed|answered};
+    wake {kind, ref, wake_min, state open|answered}. `skipped` = refs the person chose to skip (no effect, never asked again).
+    Returns {"now": [...ordered, the first one is shown...], "missed": [up to 5 newest unanswered block questions that expired]}."""
+    if not field_mode:
+        return {"now": [], "missed": []}
+    asked, missed = [], []
+    for it in items:
+        if it["ref"] in skipped:
+            continue
+        k = it["kind"]
+        if k == "block" and it["state"] == "open" and it["block_kind"] in ASKED_BLOCK_KINDS:
+            if it["end_min"] <= now_min < it["end_min"] + BLOCK_ASK_WINDOW_MIN:
+                asked.append(("block", it["ref"], it["end_min"]))
+            elif now_min >= it["end_min"] + BLOCK_ASK_WINDOW_MIN:
+                missed.append((it["end_min"], it["ref"]))
+        elif k == "prayer" and it["state"] in ("none", "departed"):
+            if it["start_min"] <= now_min < it["end_min"] + PRAYER_ASK_AFTER_END_MIN:
+                asked.append(("prayer_depart" if it["state"] == "none" else "prayer_done", it["ref"], it["start_min"]))
+        elif k == "wake" and it["state"] == "open":
+            if it["wake_min"] <= now_min < it["wake_min"] + WAKE_ASK_WINDOW_MIN:
+                asked.append(("wake", it["ref"], it["wake_min"]))
+    asked.sort(key=lambda a: (PRIORITY[a[0]], -a[2], a[1]))
+    missed.sort(key=lambda m: (-m[0], m[1]))
+    return {"now": [{"type": t, "ref": r} for t, r, _ in asked], "missed": [{"type": "block", "ref": r} for _, r in missed[:MISSED_LIMIT]]}
+
+
+def block_answer(answer, planned_start, planned_end, now, end_choice="planned_end", at_end=None, at_start=None):
+    """What an answer to "what did you do?" writes. answer: planned | other | outside (other = an existing routine/task/goal,
+    outside = nothing in the app). end_choice: now | planned_end | at (then at_end). start = at_start or the planned start.
+    planned -> the occurrence event becomes done with actual times (the existing rule); other/outside -> the planned block is
+    skipped (its time becomes free again) and ONE activity covers the real interval (no activity if it is empty)."""
+    start = planned_start if at_start is None else at_start
+    end = {"now": now, "planned_end": planned_end, "at": at_end}[end_choice]
+    if answer == "planned":
+        return {"event": {"status": "done", "actual_start": start, "actual_end": end}, "activity": None}
+    dur = end - start
+    return {"event": {"status": "skipped", "actual_start": None, "actual_end": None},
+            "activity": {"start": start, "duration_min": dur} if dur > 0 else None}
+
+
+def split_prayer(depart, done, walk, prayer, ret):
+    """Total time away (depart..done) split by the CURRENT walk/prayer/return minutes as weights, integers, half up; the last part is the
+    remainder (never negative). Missing or non-positive total -> None (nothing is measured)."""
+    t = done - depart
+    s = walk + prayer + ret
+    if t <= 0 or s <= 0:
+        return None
+    w = (2 * t * walk + s) // (2 * s)
+    p = (2 * t * prayer + s) // (2 * s)
+    r = t - w - p
+    if r < 0:
+        p, r = p + r, 0
+        if p < 0:
+            w, p = w + p, 0
+    return {"walk_min": w, "prayer_min": p, "return_min": r}
+
+
+def pace_tenths(acts):
+    """Reading pace in tenths of a page per hour from DONE, non-deleted activities of ONE goal in the last 28 days that have both minutes>0 and
+    pages>0 (the glue filters). Needs at least 30 minutes in total; else None. tenths = floor((2*600*P + M) / (2*M))."""
+    m = sum(a["minutes"] for a in acts)
+    pg = sum(a["pages"] for a in acts)
+    if m < 30 or pg <= 0:
+        return None
+    return (2 * 600 * pg + m) // (2 * m)
+
+
+def pages_for_gap(gap_min, tenths):
+    return gap_min * tenths // 600
+
+
+# ---- round E: task reminders (before the due moment), groups, tasks of the moment. See contracts/phase4_field.md section 8.
+DEFAULT_ALLDAY_REMINDER_MIN = 540   # a task with only a date (no time, no prayer) is due at 09:00 local
+BEFORE_MIN_LIMIT, BEFORE_MAX_LIMIT, BEFORE_COUNT_LIMIT = 1, 43200, 5
+MOMENT_TASKS_LIMIT = 5
+
+
+def sanitize_before(before):
+    """Lead times in minutes: only 1..43200, no duplicates, at most 5 (the largest ones win), stored descending."""
+    return sorted({int(b) for b in before if BEFORE_MIN_LIMIT <= int(b) <= BEFORE_MAX_LIMIT}, reverse=True)[:BEFORE_COUNT_LIMIT]
+
+
+def reminder_instants(kind, date, minute, offset, before, now_date, now_min):
+    """Notification instants of one task. kind: 'at' (minute = local minute of remind_at on `date`), 'prayer' (minute = that prayer's local
+    minute on `date`, plus `offset`, which may be negative), 'date' (only a date: due at 09:00). The due moment itself is always an instant
+    (before_min 0) plus one per lead time. Only instants STRICTLY after now are returned, ascending (ties: the larger lead first).
+    The notification id is "<idea id>:r<before_min>"."""
+    import datetime as dt
+    base = {"at": minute, "prayer": minute + offset, "date": DEFAULT_ALLDAY_REMINDER_MIN}[kind]
+    due = dt.datetime.combine(dt.date.fromisoformat(date), dt.time()) + dt.timedelta(minutes=base)
+    now = dt.datetime.combine(dt.date.fromisoformat(now_date), dt.time()) + dt.timedelta(minutes=now_min)
+    out = [(due - dt.timedelta(minutes=b), b) for b in [0] + sanitize_before(before)]
+    out = sorted([(t, b) for t, b in out if t > now], key=lambda x: (x[0], -x[1]))
+    return [{"at": t.strftime("%Y-%m-%dT%H:%M"), "before_min": b} for t, b in out]
+
+
+def normalize_group(name):
+    """A group name is trimmed, inner whitespace collapsed to single spaces, cut to 60 characters; empty -> None."""
+    if name is None:
+        return None
+    g = " ".join(name.split())[:60].strip()
+    return g or None
+
+
+def tasks_for_moment(now_min, prayer_end, tasks):
+    """Tasks (already filtered by the glue: open, remind_date = today) the Now-and-next card shows under 'tasks of this moment':
+    a task tied to a prayer shows from the END of that prayer's block (`prayer_end[prayer]`, a minute of today) until the day ends.
+    Order: priority desc, then group (no group last), then id. At most 5; `more` counts the rest."""
+    ids = sorted([t for t in tasks if t.get("prayer") in prayer_end and prayer_end[t["prayer"]] <= now_min],
+                 key=lambda t: (-t["priority"], t.get("group") is None, t.get("group") or "", t["id"]))
+    return {"ids": [t["id"] for t in ids[:MOMENT_TASKS_LIMIT]], "more": max(0, len(ids) - MOMENT_TASKS_LIMIT)}
+
+
 def main():
     EXP = {"fajr": ("05:17", "05:50"), "dhuhr": ("11:47", "12:20"), "asr": ("14:37", "15:10"),
            "maghrib": ("16:55", "17:25"), "isha": ("18:20", "18:50")}  # iqama 20/20/20/10/10; start = max(adhan, jama - prep - walk)
@@ -376,6 +500,136 @@ def main():
     assert [c["count"] for c in cases] == [0, 2, 2, 1, 7, 1], [c["count"] for c in cases]
     write("habit_counts.json", {"description": "Round D (gap suggestions from habit). habit_count: done, non-deleted activities of ONE goal whose start is within +-90 minutes of now (minute of local day) during the last 28 days (days_ago 0..28). The platform glue computes days_ago and start_minute from each activity. Used as: score = base * (1 + 0.1 * min(count, 5)) in suggestForGap (see contracts/phase4_timer_habit.md).",
                                 "cases": cases})
+
+    # field mode (round E)
+    blk = lambda ref, kind, end, state="open": {"kind": "block", "ref": ref, "block_kind": kind, "end_min": end, "state": state}
+    pry = lambda ref, a, b, state="none": {"kind": "prayer", "ref": ref, "start_min": a, "end_min": b, "state": state}
+    wk = lambda ref, m, state="open": {"kind": "wake", "ref": ref, "wake_min": m, "state": state}
+    fq = [
+        ("field mode off asks nothing", False, [], 800, [blk("r1:d", "university", 780), pry("p:dhuhr", 700, 740), wk("w", 300)]),
+        ("a block question appears when the block ends and stays 6 hours", True, [], 780,
+         [blk("a", "university", 780), blk("b", "course", 781)]),
+        ("last minute of the window and the minute after (then it is only in missed)", True, [], 1140,
+         [blk("a", "university", 780), blk("b", "work", 781)]),
+        ("commute, margin, prayer and sleep blocks are never asked; answered ones neither", True, [], 900,
+         [blk("c", "commute", 800), blk("m", "free", 800), blk("p", "prayer", 800), blk("s", "sleep", 800), blk("d", "other", 800, "answered")]),
+        ("prayer: went? then finished? and nothing before the prayer block starts", True, [], 735,
+         [pry("p:dhuhr", 740, 785)]),
+        ("prayer: asked from the block start", True, [], 740, [pry("p:dhuhr", 740, 785)]),
+        ("prayer: departed -> finished? (asked until 2 hours after the block)", True, [], 904, [pry("p:dhuhr", 740, 785, "departed")]),
+        ("prayer: two hours after the block ends it is no longer asked", True, [], 905, [pry("p:dhuhr", 740, 785)]),
+        ("prayer answered stops asking", True, [], 750, [pry("p:dhuhr", 740, 785, "answered")]),
+        ("priority: finished? > went? > woke? > block; newest first inside a kind", True, [], 800,
+         [blk("b1", "university", 700), blk("b2", "course", 760), wk("w", 650), pry("p:dhuhr", 740, 785),
+          pry("p:asr", 780, 800, "departed")]),
+        ("wake question: from the planned wake minute for 4 hours", True, [], 520, [wk("w", 300)]),
+        ("wake question stops after answered", True, [], 320, [wk("w", 300, "answered")]),
+        ("skipped refs are never asked and never in missed", True, ["a", "old"], 800,
+         [blk("a", "university", 780), blk("old", "course", 100), blk("b", "work", 790)]),
+        ("missed keeps the 5 newest; yesterday has negative minutes", True, [], 1300,
+         [blk("y", "university", -300)] + [blk("t%d" % i, "course", 100 + i * 10) for i in range(6)]),
+    ]
+    fcases = [{"name": n, "field_mode": fm, "skipped": sk, "now_min": nm, "items": its, **pending_questions(fm, sk, nm, its)} for n, fm, sk, nm, its in fq]
+    fb = {c["name"]: c for c in fcases}
+    assert fb["field mode off asks nothing"]["now"] == [] and fb["field mode off asks nothing"]["missed"] == []
+    assert fb["a block question appears when the block ends and stays 6 hours"]["now"] == [{"type": "block", "ref": "a"}]
+    assert fb["last minute of the window and the minute after (then it is only in missed)"]["now"] == [{"type": "block", "ref": "b"}]
+    assert fb["last minute of the window and the minute after (then it is only in missed)"]["missed"] == [{"type": "block", "ref": "a"}]
+    assert fb["commute, margin, prayer and sleep blocks are never asked; answered ones neither"]["now"] == []
+    assert fb["prayer: went? then finished? and nothing before the prayer block starts"]["now"] == []
+    assert fb["prayer: asked from the block start"]["now"] == [{"type": "prayer_depart", "ref": "p:dhuhr"}]
+    assert fb["prayer: departed -> finished? (asked until 2 hours after the block)"]["now"] == [{"type": "prayer_done", "ref": "p:dhuhr"}]
+    assert fb["prayer: two hours after the block ends it is no longer asked"]["now"] == []
+    assert [q["type"] + ":" + q["ref"] for q in fb["priority: finished? > went? > woke? > block; newest first inside a kind"]["now"]] == \
+        ["prayer_done:p:asr", "prayer_depart:p:dhuhr", "wake:w", "block:b2", "block:b1"]
+    assert fb["wake question: from the planned wake minute for 4 hours"]["now"] == [{"type": "wake", "ref": "w"}]
+    assert fb["skipped refs are never asked and never in missed"]["now"] == [{"type": "block", "ref": "b"}] and fb["skipped refs are never asked and never in missed"]["missed"] == []
+    mm = fb["missed keeps the 5 newest; yesterday has negative minutes"]["missed"]
+    assert len(mm) == 5 and [q["ref"] for q in mm] == ["t5", "t4", "t3", "t2", "t1"]
+    write("field_questions.json", {"description": "Round E (field mode). pending_questions: which question the Now-and-next card shows. Minutes since local midnight of today (yesterday negative). Rules in contracts/phase4_field.md section 3. `now` is ordered, the first entry is the one shown; `missed` = up to 5 newest expired block questions.",
+                                   "constants": {"block_ask_window_min": BLOCK_ASK_WINDOW_MIN, "prayer_ask_after_end_min": PRAYER_ASK_AFTER_END_MIN, "wake_ask_window_min": WAKE_ASK_WINDOW_MIN, "missed_limit": MISSED_LIMIT},
+                                   "cases": fcases})
+    ans = [
+        ("planned, ended at the planned end", "planned", 540, 630, 700, "planned_end", None, None),
+        ("planned, ended now", "planned", 540, 630, 615, "now", None, None),
+        ("planned, ended at a given time", "planned", 540, 630, 700, "at", 600, None),
+        ("another thing, until now", "other", 540, 630, 600, "now", None, None),
+        ("another thing, own start and end", "other", 540, 630, 700, "at", 660, 575),
+        ("outside every routine, whole block", "outside", 540, 630, 700, "planned_end", None, None),
+        ("another thing with an empty interval -> no activity", "other", 540, 630, 540, "now", None, None),
+    ]
+    acases = [{"name": n, "answer": a, "planned_start": ps, "planned_end": pe, "now": nw, "end_choice": ec, "at_end": ae, "at_start": ast,
+               **block_answer(a, ps, pe, nw, ec, ae, ast)} for n, a, ps, pe, nw, ec, ae, ast in ans]
+    assert acases[0]["event"] == {"status": "done", "actual_start": 540, "actual_end": 630} and acases[0]["activity"] is None
+    assert acases[3]["activity"] == {"start": 540, "duration_min": 60} and acases[3]["event"]["status"] == "skipped"
+    assert acases[4]["activity"] == {"start": 575, "duration_min": 85} and acases[6]["activity"] is None
+    sp = [(0, 40, 8, 10, 8), (0, 45, 8, 10, 8), (0, 1, 8, 10, 8), (0, 0, 8, 10, 8), (10, 5, 8, 10, 8), (0, 26, 8, 10, 8), (0, 7, 8, 10, 8), (0, 9, 0, 10, 0), (0, 30, 0, 0, 0)]
+    scases = [{"depart": d, "done": e, "walk_min": w, "prayer_min": p, "return_min": r, "split": split_prayer(d, e, w, p, r)} for d, e, w, p, r in sp]
+    assert scases[0]["split"] == {"walk_min": 12, "prayer_min": 15, "return_min": 13} and scases[3]["split"] is None and scases[8]["split"] is None
+    assert all(c["split"] is None or sum(c["split"].values()) == c["done"] - c["depart"] for c in scases)
+    write("field_answers.json", {"description": "Round E. block_answer: what each answer to 'what did you do?' writes (minutes since midnight); split_prayer: the time away (depart..done) split by the current walk/prayer/return minutes as weights, integers half up, return = remainder (never negative), nothing when the total is not positive. See contracts/phase4_field.md sections 4 and 5.",
+                                 "block_answer": acases, "split_prayer": scases})
+    pc = [("two sessions", [{"minutes": 30, "pages": 10}, {"minutes": 30, "pages": 11}]), ("less than 30 minutes", [{"minutes": 29, "pages": 10}]),
+          ("exactly 30 minutes", [{"minutes": 30, "pages": 7}]), ("no pages", [{"minutes": 60, "pages": 0}]), ("empty", []),
+          ("fast reader", [{"minutes": 45, "pages": 60}]), ("rounding half up", [{"minutes": 40, "pages": 1}])]
+    pcases = [{"name": n, "activities": a, "tenths": pace_tenths(a)} for n, a in pc]
+    assert [c["tenths"] for c in pcases] == [210, None, 140, None, None, 800, 15], [c["tenths"] for c in pcases]
+    gp = [{"gap_min": g, "tenths": t, "pages": pages_for_gap(g, t)} for g, t in ((60, 210), (45, 210), (15, 210), (90, 800), (30, 15), (120, 0))]
+    assert [x["pages"] for x in gp] == [21, 15, 5, 120, 0, 0]
+    write("pages_pace.json", {"description": "Round E (goals in pages). pace_tenths: tenths of a page per hour = floor((2*600*P + M)/(2*M)) from M total minutes and P total pages of DONE, non-deleted activities of one goal in the last 28 days that have both values > 0; None when M < 30 or P = 0. pages_for_gap = floor(gap_min * tenths / 600). See contracts/phase4_field.md section 6.",
+                              "pace": pcases, "pages_for_gap": gp})
+
+    # task reminders (round E)
+    rc = [
+        ("prayer, no lead time: only the prayer moment", "prayer", "2026-12-21", 727, 0, [], "2026-12-21", 480),
+        ("prayer with offset and a lead time", "prayer", "2026-12-21", 727, 15, [60], "2026-12-21", 480),
+        ("negative offset (before the prayer)", "prayer", "2026-12-21", 300, -30, [10], "2026-12-21", 0),
+        ("date only: 09:00, a day before and an hour before", "date", "2026-12-28", 0, 0, [1440, 60], "2026-12-20", 600),
+        ("instants in the past are dropped", "date", "2026-12-28", 0, 0, [1440, 60], "2026-12-28", 510),
+        ("an instant equal to now is dropped", "at", "2026-12-21", 900, 0, [30], "2026-12-21", 870),
+        ("exact time with a lead time", "at", "2026-12-21", 900, 0, [10], "2026-12-21", 600),
+        ("invalid and extra lead times are sanitized (5 largest valid, no duplicates)", "at", "2026-12-30", 600, 0,
+         [0, -5, 50000, 60, 60, 120, 240, 480, 960, 1440], "2026-12-20", 0),
+        ("lead time across midnight", "at", "2026-12-21", 30, 0, [60], "2026-12-20", 1200),
+        ("everything already passed", "at", "2026-12-20", 600, 0, [60], "2026-12-20", 700),
+    ]
+    rcases = [{"name": n, "kind": k, "date": d, "minute": m, "offset_min": o, "before_min": b, "now_date": nd, "now_min": nm,
+               "instants": reminder_instants(k, d, m, o, b, nd, nm)} for n, k, d, m, o, b, nd, nm in rc]
+    ri = {c["name"]: c["instants"] for c in rcases}
+    assert [x["at"] for x in ri["prayer, no lead time: only the prayer moment"]] == ["2026-12-21T12:07"]
+    assert [(x["at"], x["before_min"]) for x in ri["prayer with offset and a lead time"]] == [("2026-12-21T11:22", 60), ("2026-12-21T12:22", 0)]
+    assert [(x["at"], x["before_min"]) for x in ri["negative offset (before the prayer)"]] == [("2026-12-21T04:20", 10), ("2026-12-21T04:30", 0)]
+    assert [(x["at"], x["before_min"]) for x in ri["date only: 09:00, a day before and an hour before"]] == \
+        [("2026-12-27T09:00", 1440), ("2026-12-28T08:00", 60), ("2026-12-28T09:00", 0)]
+    assert [x["at"] for x in ri["instants in the past are dropped"]] == ["2026-12-28T09:00"]
+    assert [x["at"] for x in ri["an instant equal to now is dropped"]] == ["2026-12-21T15:00"]
+    assert [x["before_min"] for x in ri["invalid and extra lead times are sanitized (5 largest valid, no duplicates)"]] == [1440, 960, 480, 240, 120, 0]
+    assert [x["at"] for x in ri["lead time across midnight"]] == ["2026-12-20T23:30", "2026-12-21T00:30"]
+    assert ri["everything already passed"] == []
+    gcases = [{"name": n, "group": g, "normalized": normalize_group(g)} for n, g in
+              (("trimmed and collapsed", "  مشتريات   الظهر "), ("empty", ""), ("only spaces", "   "), ("none", None), ("cut at 60", "ب" * 70))]
+    assert [c["normalized"] for c in gcases] == ["مشتريات الظهر", None, None, None, "ب" * 60]
+    write("task_reminders.json", {"description": "Round E. reminder_instants: notification instants of a task (kind at|prayer|date; minute = local minute of the day; the due moment is always an instant with before_min 0; only instants strictly after now; ascending). normalize_group: group name cleanup. Rules in contracts/phase4_field.md section 8.",
+                                  "constants": {"default_allday_reminder_min": DEFAULT_ALLDAY_REMINDER_MIN, "before_min": BEFORE_MIN_LIMIT, "before_max": BEFORE_MAX_LIMIT, "before_count": BEFORE_COUNT_LIMIT},
+                                  "reminders": rcases, "groups": gcases})
+    pe = {"dhuhr": 790, "asr": 1010}
+    tk = lambda i, p, pr=0, g=None: {"id": i, "prayer": p, "priority": pr, "group": g}
+    mc = [
+        ("before the prayer block ends nothing is shown", 789, pe, [tk("a", "dhuhr")]),
+        ("from the end of the block", 790, pe, [tk("a", "dhuhr"), tk("b", "asr")]),
+        ("a prayer without a block today is never shown", 900, pe, [tk("a", "maghrib"), tk("b", None)]),
+        ("order: priority, then group, no group last, then id", 1100, pe,
+         [tk("t1", "dhuhr", 0), tk("t2", "asr", 3), tk("t3", "dhuhr", 0, "مشتريات"), tk("t4", "asr", 0, "أ"), tk("t5", "dhuhr", 0, "مشتريات")]),
+        ("at most 5, the rest counted", 1100, pe, [tk("k%d" % i, "dhuhr") for i in range(8)]),
+    ]
+    mcases = [{"name": n, "now_min": nm, "prayer_end": pend, "tasks": ts, **tasks_for_moment(nm, pend, ts)} for n, nm, pend, ts in mc]
+    mb = {c["name"]: c for c in mcases}
+    assert mb["before the prayer block ends nothing is shown"]["ids"] == [] and mb["from the end of the block"]["ids"] == ["a"]
+    assert mb["a prayer without a block today is never shown"]["ids"] == []
+    assert mb["order: priority, then group, no group last, then id"]["ids"] == ["t2", "t4", "t3", "t5", "t1"]
+    assert mb["at most 5, the rest counted"]["ids"] == ["k0", "k1", "k2", "k3", "k4"] and mb["at most 5, the rest counted"]["more"] == 3
+    write("tasks_for_moment.json", {"description": "Round E. tasks_for_moment: the tasks of 'this moment' under the Now-and-next card. `tasks` are the OPEN tasks with remind_date = today; a task tied to a prayer shows from the end of that prayer's block until the day ends. Minutes since local midnight. See contracts/phase4_field.md section 8.",
+                                    "constants": {"limit": MOMENT_TASKS_LIMIT}, "cases": mcases})
 
 
 if __name__ == "__main__":

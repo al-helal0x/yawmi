@@ -28,6 +28,8 @@ Conventions: `day_of_week` is ISO (1=Mon … 7=Sun). Times of day are `'HH:MM'` 
 | `wake_offset_min` | int | 0 | `wakeOffsetMin` |
 | `trip_margin_min` | int | 15 | `tripMarginMin` |
 | `prayer_settings` | jsonb? | — | `prayerSettings` |
+| `field_mode` | bool | false | `fieldMode` |
+| `field_state` | jsonb | '{}' | `fieldState` |
 
 ## `places`  (TS: `Place`, Dart: `Place`)
 | column | type | default | Dart field |
@@ -48,6 +50,8 @@ Conventions: `day_of_week` is ISO (1=Mon … 7=Sun). Times of day are `'HH:MM'` 
 | `weekly_target_min` | int | 0 | `weeklyTargetMin` |
 | `color` | text? | — | `color` |
 | `active` | bool | true | `active` |
+| `unit` | text | 'minutes' | `unit` |
+| `weekly_target_pages` | int | 0 | `weeklyTargetPages` |
 
 ## `routines`  (TS: `Routine`, Dart: `Routine`)
 | column | type | default | Dart field |
@@ -129,6 +133,7 @@ Conventions: `day_of_week` is ISO (1=Mon … 7=Sun). Times of day are `'HH:MM'` 
 | `status` | enum:activity_status | 'done' | `status` |
 | `event_id` | uuid? | — | `eventId` |
 | `notes` | text? | — | `notes` |
+| `pages` | int? | — | `pages` |
 
 ## `journal_entries`  (TS: `JournalEntry`, Dart: `JournalEntry`)
 | column | type | default | Dart field |
@@ -156,6 +161,8 @@ Conventions: `day_of_week` is ISO (1=Mon … 7=Sun). Times of day are `'HH:MM'` 
 | `remind_prayer` | enum:prayer_name? | — | `remindPrayer` |
 | `remind_offset_min` | int | 0 | `remindOffsetMin` |
 | `remind_date` | date? | — | `remindDate` |
+| `remind_before_min` | int[] | '{}' | `remindBeforeMin` |
+| `group_name` | text? | — | `groupName` |
 
 ## `prayer_cache`  (TS: `PrayerDay`, Dart: `PrayerDay`)
 | column | type | default | Dart field |

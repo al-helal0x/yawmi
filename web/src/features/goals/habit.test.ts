@@ -11,13 +11,13 @@ describe('habit_counts.json', () => {
 });
 
 const base = { user_id: 'u', created_at: '', updated_at: '', deleted_at: null };
-const goal = (id: string, domain: GoalDomain, target: number): Goal => ({ ...base, id, title: `هدف ${id}`, domain, weekly_target_min: target, color: null, active: true });
+const goal = (id: string, domain: GoalDomain, target: number): Goal => ({ ...base, id, title: `هدف ${id}`, domain, weekly_target_min: target, unit: 'minutes', weekly_target_pages: 0, color: null, active: true });
 const NOW = new Date(2026, 10, 18, 10, 0, 0); // Wed 18 Nov 2026, 10:00 local
 const WEEK = '2026-11-14';
 /** a done activity `daysAgo` days before NOW at hh:mm local, with a tiny duration so it does not change `remaining` much */
 const act = (goal_id: string, daysAgo: number, hh: number, mm = 0, over: Partial<Activity> = {}): Activity => ({
   ...base, id: `a${Math.random()}`, goal_id, title: 't', domain: 'other', started_at: new Date(2026, 10, 18 - daysAgo, hh, mm).toISOString(),
-  duration_min: 0, status: 'done', event_id: null, notes: null, ...over,
+  duration_min: 0, status: 'done', event_id: null, notes: null, pages: null, ...over,
 });
 const many = (g: string, n: number, hh: number) => Array.from({ length: n }, (_, k) => act(g, k + 1, hh));
 const ids = (r: { goalId: string | null }[]) => r.map((x) => x.goalId);

@@ -7,7 +7,7 @@ import { dueState, isOpenTask, isUrgent, newTaskRow, pressingCount, taskTier, TA
 const TODAY = '2026-12-05';
 const I = (o: Partial<Idea> & { id: string }): Idea => ({
   user_id: 'u', created_at: '2026-12-01T00:00:00Z', updated_at: '', deleted_at: null, title: o.id, body: null, kind: 'task', status: 'active', priority: 0, tags: [], source: 'typed',
-  remind_at: null, link_url: null, meta: {}, pinned: false, remind_prayer: null, remind_offset_min: 0, remind_date: null, ...o,
+  remind_at: null, link_url: null, meta: {}, pinned: false, remind_prayer: null, remind_offset_min: 0, remind_date: null, remind_before_min: [], group_name: null, ...o,
 });
 
 describe('which ideas are tasks of the panel', () => {

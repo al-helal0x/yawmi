@@ -44,4 +44,5 @@ int? parseIntBounded(String? raw, {required int min, required int max}) {
 /// section (`prayer_settings`) does not throw away what is being typed in the form.
 String settingsFormKey(UserSettings s) => jsonEncode(s.toJson()
   ..remove('prayer_settings')
+  ..remove('field_state')
   ..remove('updated_at'));

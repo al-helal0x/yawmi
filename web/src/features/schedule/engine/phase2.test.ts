@@ -14,7 +14,7 @@ const hm = (iso: string | Date) => {
 };
 const settings = (o: Partial<UserSettings> = {}): UserSettings => ({
   ...base, id: 's', display_name: null, locale: 'ar', timezone: 'UTC', city: null, latitude: 0, longitude: 0,
-  prayer_method: 3, theme: 'system', week_start_day: 6, bedtime_after_isha_min: 90, safety_margin_pct: 10, bedtime_prayer: null, bedtime_offset_min: 0, wake_prayer: null, wake_offset_min: 0, trip_margin_min: 0 /* pre-Phase-3 vectors have no trip margins */, prayer_settings: null, ...o,
+  prayer_method: 3, theme: 'system', week_start_day: 6, bedtime_after_isha_min: 90, safety_margin_pct: 10, bedtime_prayer: null, bedtime_offset_min: 0, wake_prayer: null, wake_offset_min: 0, trip_margin_min: 0 /* pre-Phase-3 vectors have no trip margins */, prayer_settings: null, field_mode: false, field_state: {}, ...o,
 });
 const prayerOf = (p: Record<string, string>, date: string): PrayerDay => ({ ...base, id: 'p', date, latitude: 0, longitude: 0, method: 3, ...p } as PrayerDay);
 const event = (o: Partial<CalEvent> & { id: string; starts_at: string; ends_at: string }): CalEvent => ({

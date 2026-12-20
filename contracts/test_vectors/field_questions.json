@@ -1,0 +1,465 @@
+{
+  "description": "Round E (field mode). pending_questions: which question the Now-and-next card shows. Minutes since local midnight of today (yesterday negative). Rules in contracts/phase4_field.md section 3. `now` is ordered, the first entry is the one shown; `missed` = up to 5 newest expired block questions.",
+  "constants": {
+    "block_ask_window_min": 360,
+    "prayer_ask_after_end_min": 120,
+    "wake_ask_window_min": 240,
+    "missed_limit": 5
+  },
+  "cases": [
+    {
+      "name": "field mode off asks nothing",
+      "field_mode": false,
+      "skipped": [],
+      "now_min": 800,
+      "items": [
+        {
+          "kind": "block",
+          "ref": "r1:d",
+          "block_kind": "university",
+          "end_min": 780,
+          "state": "open"
+        },
+        {
+          "kind": "prayer",
+          "ref": "p:dhuhr",
+          "start_min": 700,
+          "end_min": 740,
+          "state": "none"
+        },
+        {
+          "kind": "wake",
+          "ref": "w",
+          "wake_min": 300,
+          "state": "open"
+        }
+      ],
+      "now": [],
+      "missed": []
+    },
+    {
+      "name": "a block question appears when the block ends and stays 6 hours",
+      "field_mode": true,
+      "skipped": [],
+      "now_min": 780,
+      "items": [
+        {
+          "kind": "block",
+          "ref": "a",
+          "block_kind": "university",
+          "end_min": 780,
+          "state": "open"
+        },
+        {
+          "kind": "block",
+          "ref": "b",
+          "block_kind": "course",
+          "end_min": 781,
+          "state": "open"
+        }
+      ],
+      "now": [
+        {
+          "type": "block",
+          "ref": "a"
+        }
+      ],
+      "missed": []
+    },
+    {
+      "name": "last minute of the window and the minute after (then it is only in missed)",
+      "field_mode": true,
+      "skipped": [],
+      "now_min": 1140,
+      "items": [
+        {
+          "kind": "block",
+          "ref": "a",
+          "block_kind": "university",
+          "end_min": 780,
+          "state": "open"
+        },
+        {
+          "kind": "block",
+          "ref": "b",
+          "block_kind": "work",
+          "end_min": 781,
+          "state": "open"
+        }
+      ],
+      "now": [
+        {
+          "type": "block",
+          "ref": "b"
+        }
+      ],
+      "missed": [
+        {
+          "type": "block",
+          "ref": "a"
+        }
+      ]
+    },
+    {
+      "name": "commute, margin, prayer and sleep blocks are never asked; answered ones neither",
+      "field_mode": true,
+      "skipped": [],
+      "now_min": 900,
+      "items": [
+        {
+          "kind": "block",
+          "ref": "c",
+          "block_kind": "commute",
+          "end_min": 800,
+          "state": "open"
+        },
+        {
+          "kind": "block",
+          "ref": "m",
+          "block_kind": "free",
+          "end_min": 800,
+          "state": "open"
+        },
+        {
+          "kind": "block",
+          "ref": "p",
+          "block_kind": "prayer",
+          "end_min": 800,
+          "state": "open"
+        },
+        {
+          "kind": "block",
+          "ref": "s",
+          "block_kind": "sleep",
+          "end_min": 800,
+          "state": "open"
+        },
+        {
+          "kind": "block",
+          "ref": "d",
+          "block_kind": "other",
+          "end_min": 800,
+          "state": "answered"
+        }
+      ],
+      "now": [],
+      "missed": []
+    },
+    {
+      "name": "prayer: went? then finished? and nothing before the prayer block starts",
+      "field_mode": true,
+      "skipped": [],
+      "now_min": 735,
+      "items": [
+        {
+          "kind": "prayer",
+          "ref": "p:dhuhr",
+          "start_min": 740,
+          "end_min": 785,
+          "state": "none"
+        }
+      ],
+      "now": [],
+      "missed": []
+    },
+    {
+      "name": "prayer: asked from the block start",
+      "field_mode": true,
+      "skipped": [],
+      "now_min": 740,
+      "items": [
+        {
+          "kind": "prayer",
+          "ref": "p:dhuhr",
+          "start_min": 740,
+          "end_min": 785,
+          "state": "none"
+        }
+      ],
+      "now": [
+        {
+          "type": "prayer_depart",
+          "ref": "p:dhuhr"
+        }
+      ],
+      "missed": []
+    },
+    {
+      "name": "prayer: departed -> finished? (asked until 2 hours after the block)",
+      "field_mode": true,
+      "skipped": [],
+      "now_min": 904,
+      "items": [
+        {
+          "kind": "prayer",
+          "ref": "p:dhuhr",
+          "start_min": 740,
+          "end_min": 785,
+          "state": "departed"
+        }
+      ],
+      "now": [
+        {
+          "type": "prayer_done",
+          "ref": "p:dhuhr"
+        }
+      ],
+      "missed": []
+    },
+    {
+      "name": "prayer: two hours after the block ends it is no longer asked",
+      "field_mode": true,
+      "skipped": [],
+      "now_min": 905,
+      "items": [
+        {
+          "kind": "prayer",
+          "ref": "p:dhuhr",
+          "start_min": 740,
+          "end_min": 785,
+          "state": "none"
+        }
+      ],
+      "now": [],
+      "missed": []
+    },
+    {
+      "name": "prayer answered stops asking",
+      "field_mode": true,
+      "skipped": [],
+      "now_min": 750,
+      "items": [
+        {
+          "kind": "prayer",
+          "ref": "p:dhuhr",
+          "start_min": 740,
+          "end_min": 785,
+          "state": "answered"
+        }
+      ],
+      "now": [],
+      "missed": []
+    },
+    {
+      "name": "priority: finished? > went? > woke? > block; newest first inside a kind",
+      "field_mode": true,
+      "skipped": [],
+      "now_min": 800,
+      "items": [
+        {
+          "kind": "block",
+          "ref": "b1",
+          "block_kind": "university",
+          "end_min": 700,
+          "state": "open"
+        },
+        {
+          "kind": "block",
+          "ref": "b2",
+          "block_kind": "course",
+          "end_min": 760,
+          "state": "open"
+        },
+        {
+          "kind": "wake",
+          "ref": "w",
+          "wake_min": 650,
+          "state": "open"
+        },
+        {
+          "kind": "prayer",
+          "ref": "p:dhuhr",
+          "start_min": 740,
+          "end_min": 785,
+          "state": "none"
+        },
+        {
+          "kind": "prayer",
+          "ref": "p:asr",
+          "start_min": 780,
+          "end_min": 800,
+          "state": "departed"
+        }
+      ],
+      "now": [
+        {
+          "type": "prayer_done",
+          "ref": "p:asr"
+        },
+        {
+          "type": "prayer_depart",
+          "ref": "p:dhuhr"
+        },
+        {
+          "type": "wake",
+          "ref": "w"
+        },
+        {
+          "type": "block",
+          "ref": "b2"
+        },
+        {
+          "type": "block",
+          "ref": "b1"
+        }
+      ],
+      "missed": []
+    },
+    {
+      "name": "wake question: from the planned wake minute for 4 hours",
+      "field_mode": true,
+      "skipped": [],
+      "now_min": 520,
+      "items": [
+        {
+          "kind": "wake",
+          "ref": "w",
+          "wake_min": 300,
+          "state": "open"
+        }
+      ],
+      "now": [
+        {
+          "type": "wake",
+          "ref": "w"
+        }
+      ],
+      "missed": []
+    },
+    {
+      "name": "wake question stops after answered",
+      "field_mode": true,
+      "skipped": [],
+      "now_min": 320,
+      "items": [
+        {
+          "kind": "wake",
+          "ref": "w",
+          "wake_min": 300,
+          "state": "answered"
+        }
+      ],
+      "now": [],
+      "missed": []
+    },
+    {
+      "name": "skipped refs are never asked and never in missed",
+      "field_mode": true,
+      "skipped": [
+        "a",
+        "old"
+      ],
+      "now_min": 800,
+      "items": [
+        {
+          "kind": "block",
+          "ref": "a",
+          "block_kind": "university",
+          "end_min": 780,
+          "state": "open"
+        },
+        {
+          "kind": "block",
+          "ref": "old",
+          "block_kind": "course",
+          "end_min": 100,
+          "state": "open"
+        },
+        {
+          "kind": "block",
+          "ref": "b",
+          "block_kind": "work",
+          "end_min": 790,
+          "state": "open"
+        }
+      ],
+      "now": [
+        {
+          "type": "block",
+          "ref": "b"
+        }
+      ],
+      "missed": []
+    },
+    {
+      "name": "missed keeps the 5 newest; yesterday has negative minutes",
+      "field_mode": true,
+      "skipped": [],
+      "now_min": 1300,
+      "items": [
+        {
+          "kind": "block",
+          "ref": "y",
+          "block_kind": "university",
+          "end_min": -300,
+          "state": "open"
+        },
+        {
+          "kind": "block",
+          "ref": "t0",
+          "block_kind": "course",
+          "end_min": 100,
+          "state": "open"
+        },
+        {
+          "kind": "block",
+          "ref": "t1",
+          "block_kind": "course",
+          "end_min": 110,
+          "state": "open"
+        },
+        {
+          "kind": "block",
+          "ref": "t2",
+          "block_kind": "course",
+          "end_min": 120,
+          "state": "open"
+        },
+        {
+          "kind": "block",
+          "ref": "t3",
+          "block_kind": "course",
+          "end_min": 130,
+          "state": "open"
+        },
+        {
+          "kind": "block",
+          "ref": "t4",
+          "block_kind": "course",
+          "end_min": 140,
+          "state": "open"
+        },
+        {
+          "kind": "block",
+          "ref": "t5",
+          "block_kind": "course",
+          "end_min": 150,
+          "state": "open"
+        }
+      ],
+      "now": [],
+      "missed": [
+        {
+          "type": "block",
+          "ref": "t5"
+        },
+        {
+          "type": "block",
+          "ref": "t4"
+        },
+        {
+          "type": "block",
+          "ref": "t3"
+        },
+        {
+          "type": "block",
+          "ref": "t2"
+        },
+        {
+          "type": "block",
+          "ref": "t1"
+        }
+      ]
+    }
+  ]
+}

@@ -5,7 +5,7 @@ import { addDaysISO, computeWeeklyReport, delta, goalsProgress, hasAnyData, type
 const base = { user_id: 'u', created_at: '2026-11-16T09:00:00', updated_at: '', deleted_at: null };
 const empty: ReportData = { goals: [], activities: [], sleep: [], journal: [], ideas: [], trips: [], events: [] };
 const W = '2026-11-14';
-const act = (o: Partial<Activity>): Activity => ({ ...base, id: Math.random().toString(), goal_id: null, title: 't', domain: 'other', started_at: new Date('2026-11-15T10:00:00').toISOString(), duration_min: 30, status: 'done', event_id: null, notes: null, ...o });
+const act = (o: Partial<Activity>): Activity => ({ ...base, id: Math.random().toString(), goal_id: null, title: 't', domain: 'other', started_at: new Date('2026-11-15T10:00:00').toISOString(), duration_min: 30, status: 'done', event_id: null, notes: null, pages: null, ...o });
 
 describe('computeWeeklyReport', () => {
   it('has the contract shape for an empty week', () => {
@@ -17,7 +17,7 @@ describe('computeWeeklyReport', () => {
     expect(hasAnyData(r)).toBe(false);
   });
   it('sums only done activities inside the week, by domain / goal / day', () => {
-    const g: Goal = { ...base, id: 'g1', title: 'قراءة', domain: 'reading', weekly_target_min: 100, color: null, active: true };
+    const g: Goal = { ...base, id: 'g1', title: 'قراءة', domain: 'reading', weekly_target_min: 100, unit: 'minutes', weekly_target_pages: 0, color: null, active: true };
     const r = computeWeeklyReport({ ...empty, goals: [g], activities: [
       act({ goal_id: 'g1', domain: 'reading', duration_min: 40 }),
       act({ goal_id: 'g1', domain: 'reading', duration_min: 20, started_at: new Date('2026-11-16T08:00:00').toISOString() }),
@@ -238,7 +238,7 @@ import { strings as S } from './strings';
 const L = (s: string) => new Date(s); // naive ISO → local time, like Dart's DateTime(...)
 const WS = '2026-11-14';
 const tripOf = (started: string, min: number | null): Trip => ({ ...base, id: `t${started}${min}`, from_place_id: null, to_place_id: null, started_at: L(started).toISOString(), ended_at: null, duration_min: min, distance_m: null, source: 'manual', notes: null });
-const goalOf = (id: string, target: number, active = true): Goal => ({ ...base, id, title: `هدف ${id}`, domain: 'other', weekly_target_min: target, color: null, active });
+const goalOf = (id: string, target: number, active = true): Goal => ({ ...base, id, title: `هدف ${id}`, domain: 'other', weekly_target_min: target, unit: 'minutes', weekly_target_pages: 0, color: null, active });
 const actOf = (gid: string | null, min: number, at: string, over: Partial<Activity> = {}): Activity => act({ goal_id: gid, duration_min: min, started_at: L(at).toISOString(), ...over });
 const nightOf = (a: string, b: string): SleepLog => ({ ...base, id: a, sleep_start: a, sleep_end: b, source: 'manual', quality: null, notes: null });
 const settingsOf = (bed?: string) => ({ target_bedtime: bed ?? null, bedtime_tolerance_min: 30, target_wake_time: null, wake_tolerance_min: 30 });

@@ -46,6 +46,8 @@ create table user_settings (
   wake_offset_min integer not null default 0,
   trip_margin_min integer not null default 15,
   prayer_settings jsonb,
+  field_mode boolean not null default false,
+  field_state jsonb not null default '{}',
   unique (user_id)
 );
 create index user_settings_user_updated_idx on user_settings (user_id, updated_at);
@@ -88,7 +90,9 @@ create table goals (
   domain goal_domain not null default 'other',
   weekly_target_min integer not null default 0,
   color text,
-  active boolean not null default true
+  active boolean not null default true,
+  unit text not null default 'minutes',
+  weekly_target_pages integer not null default 0
 );
 create index goals_user_updated_idx on goals (user_id, updated_at);
 create trigger goals_set_updated before update on goals for each row execute function set_updated_at();
@@ -224,7 +228,8 @@ create table activities (
   duration_min integer not null default 0,
   status activity_status not null default 'done',
   event_id uuid references events(id) on delete set null,
-  notes text
+  notes text,
+  pages integer
 );
 create index activities_user_updated_idx on activities (user_id, updated_at);
 create trigger activities_set_updated before update on activities for each row execute function set_updated_at();
@@ -273,7 +278,9 @@ create table ideas (
   pinned boolean not null default false,
   remind_prayer prayer_name,
   remind_offset_min integer not null default 0,
-  remind_date date
+  remind_date date,
+  remind_before_min integer[] not null default '{}',
+  group_name text
 );
 create index ideas_user_updated_idx on ideas (user_id, updated_at);
 create trigger ideas_set_updated before update on ideas for each row execute function set_updated_at();

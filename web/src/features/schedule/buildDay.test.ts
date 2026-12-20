@@ -6,7 +6,7 @@ import type { PrayerDay, Routine, UserSettings } from '@/shared/types/entities';
 import type { Gap } from '@/shared/types/engine';
 
 const base = { user_id: 'u', created_at: '', updated_at: '', deleted_at: null };
-const settings: UserSettings = { ...base, id: 's', display_name: null, locale: 'ar', timezone: 'UTC', city: null, latitude: 0, longitude: 0, prayer_method: 3, theme: 'system', week_start_day: 6, bedtime_after_isha_min: 90, safety_margin_pct: 10, bedtime_prayer: null, bedtime_offset_min: 0, wake_prayer: null, wake_offset_min: 0, trip_margin_min: 0 /* pre-Phase-3 vectors have no trip margins */, prayer_settings: null };
+const settings: UserSettings = { ...base, id: 's', display_name: null, locale: 'ar', timezone: 'UTC', city: null, latitude: 0, longitude: 0, prayer_method: 3, theme: 'system', week_start_day: 6, bedtime_after_isha_min: 90, safety_margin_pct: 10, bedtime_prayer: null, bedtime_offset_min: 0, wake_prayer: null, wake_offset_min: 0, trip_margin_min: 0 /* pre-Phase-3 vectors have no trip margins */, prayer_settings: null, field_mode: false, field_state: {} };
 const prayer = { ...base, id: 'p', date: '2026-11-15', latitude: 0, longitude: 0, method: 3, fajr: '05:10', sunrise: '06:30', dhuhr: '11:40', asr: '14:30', maghrib: '16:55', isha: '18:20' } as PrayerDay;
 const r = (o: Partial<Routine> & { id: string }): Routine => ({
   ...base, title: o.id, kind: 'other', day_of_week: 7, sort_order: 0, start_mode: 'fixed', start_time: null, start_prayer: null, start_offset_min: 0,

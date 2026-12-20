@@ -1,0 +1,190 @@
+{
+  "description": "Round E. tasks_for_moment: the tasks of 'this moment' under the Now-and-next card. `tasks` are the OPEN tasks with remind_date = today; a task tied to a prayer shows from the end of that prayer's block until the day ends. Minutes since local midnight. See contracts/phase4_field.md section 8.",
+  "constants": {
+    "limit": 5
+  },
+  "cases": [
+    {
+      "name": "before the prayer block ends nothing is shown",
+      "now_min": 789,
+      "prayer_end": {
+        "dhuhr": 790,
+        "asr": 1010
+      },
+      "tasks": [
+        {
+          "id": "a",
+          "prayer": "dhuhr",
+          "priority": 0,
+          "group": null
+        }
+      ],
+      "ids": [],
+      "more": 0
+    },
+    {
+      "name": "from the end of the block",
+      "now_min": 790,
+      "prayer_end": {
+        "dhuhr": 790,
+        "asr": 1010
+      },
+      "tasks": [
+        {
+          "id": "a",
+          "prayer": "dhuhr",
+          "priority": 0,
+          "group": null
+        },
+        {
+          "id": "b",
+          "prayer": "asr",
+          "priority": 0,
+          "group": null
+        }
+      ],
+      "ids": [
+        "a"
+      ],
+      "more": 0
+    },
+    {
+      "name": "a prayer without a block today is never shown",
+      "now_min": 900,
+      "prayer_end": {
+        "dhuhr": 790,
+        "asr": 1010
+      },
+      "tasks": [
+        {
+          "id": "a",
+          "prayer": "maghrib",
+          "priority": 0,
+          "group": null
+        },
+        {
+          "id": "b",
+          "prayer": null,
+          "priority": 0,
+          "group": null
+        }
+      ],
+      "ids": [],
+      "more": 0
+    },
+    {
+      "name": "order: priority, then group, no group last, then id",
+      "now_min": 1100,
+      "prayer_end": {
+        "dhuhr": 790,
+        "asr": 1010
+      },
+      "tasks": [
+        {
+          "id": "t1",
+          "prayer": "dhuhr",
+          "priority": 0,
+          "group": null
+        },
+        {
+          "id": "t2",
+          "prayer": "asr",
+          "priority": 3,
+          "group": null
+        },
+        {
+          "id": "t3",
+          "prayer": "dhuhr",
+          "priority": 0,
+          "group": "مشتريات"
+        },
+        {
+          "id": "t4",
+          "prayer": "asr",
+          "priority": 0,
+          "group": "أ"
+        },
+        {
+          "id": "t5",
+          "prayer": "dhuhr",
+          "priority": 0,
+          "group": "مشتريات"
+        }
+      ],
+      "ids": [
+        "t2",
+        "t4",
+        "t3",
+        "t5",
+        "t1"
+      ],
+      "more": 0
+    },
+    {
+      "name": "at most 5, the rest counted",
+      "now_min": 1100,
+      "prayer_end": {
+        "dhuhr": 790,
+        "asr": 1010
+      },
+      "tasks": [
+        {
+          "id": "k0",
+          "prayer": "dhuhr",
+          "priority": 0,
+          "group": null
+        },
+        {
+          "id": "k1",
+          "prayer": "dhuhr",
+          "priority": 0,
+          "group": null
+        },
+        {
+          "id": "k2",
+          "prayer": "dhuhr",
+          "priority": 0,
+          "group": null
+        },
+        {
+          "id": "k3",
+          "prayer": "dhuhr",
+          "priority": 0,
+          "group": null
+        },
+        {
+          "id": "k4",
+          "prayer": "dhuhr",
+          "priority": 0,
+          "group": null
+        },
+        {
+          "id": "k5",
+          "prayer": "dhuhr",
+          "priority": 0,
+          "group": null
+        },
+        {
+          "id": "k6",
+          "prayer": "dhuhr",
+          "priority": 0,
+          "group": null
+        },
+        {
+          "id": "k7",
+          "prayer": "dhuhr",
+          "priority": 0,
+          "group": null
+        }
+      ],
+      "ids": [
+        "k0",
+        "k1",
+        "k2",
+        "k3",
+        "k4"
+      ],
+      "more": 3
+    }
+  ]
+}

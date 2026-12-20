@@ -151,6 +151,19 @@ P_PRAYER = {
 for _t, _f in P_PRAYER.items():
     E[_t] = E[_t] + _f
 
+# Phase 4, round E: field mode (the app asks what really happened) + goals in pages. NO new table: what the answers record
+# already has a home (explicit prayer events with actual times, occurrence events, sleep_logs, activities); see
+# contracts/phase4_field.md. Additive only. Units are text + CHECK (no new enum type).
+P_FIELD = {
+    "user_settings": [("field_mode", "bool", "false"), ("field_state", "jsonb", "'{}'")],
+    "goals": [("unit", "text", "'minutes'"), ("weekly_target_pages", "int", "0")],
+    "activities": [("pages", "int?", None)],
+    # tasks (ideas of kind task): extra reminders BEFORE the due moment (minutes) and a named batch of tasks
+    "ideas": [("remind_before_min", "int[]", "'{}'"), ("group_name", "text?", None)],
+}
+for _t, _f in P_FIELD.items():
+    E[_t] = E[_t] + _f
+
 COMMON = [("id", "uuid"), ("user_id", "uuid"), ("created_at", "timestamptz"),
           ("updated_at", "timestamptz"), ("deleted_at", "timestamptz?")]
 
@@ -192,7 +205,7 @@ def sql_type(t):
     if t.startswith("enum:"):
         return t[5:]
     return {"uuid": "uuid", "text": "text", "int": "integer", "float": "double precision", "bool": "boolean",
-            "timestamptz": "timestamptz", "date": "date", "jsonb": "jsonb", "text[]": "text[]"}[t]
+            "timestamptz": "timestamptz", "date": "date", "jsonb": "jsonb", "text[]": "text[]", "int[]": "integer[]"}[t]
 
 
 def gen_sql(base=False):
@@ -241,7 +254,7 @@ def ts_type(t):
         r = pascal(bt[5:])
     else:
         r = {"uuid": "string", "text": "string", "int": "number", "float": "number", "bool": "boolean",
-             "timestamptz": "string", "date": "string", "jsonb": "Record<string, unknown>", "text[]": "string[]"}[bt]
+             "timestamptz": "string", "date": "string", "jsonb": "Record<string, unknown>", "text[]": "string[]", "int[]": "number[]"}[bt]
     return r + (" | null" if nl else "")
 
 
@@ -267,9 +280,9 @@ def gen_ts_entities():
          "export type NewRow<T extends BaseRow> = Partial<Pick<T, 'id'>> & Omit<T, keyof BaseRow>;", ""]
     for tb in ORDER:
         o.append("export interface %s extends BaseRow {" % CLASS[tb])
-        p2names = {n for (n, _t, _d) in P2.get(tb, [])}
+        p2names = {n for (n, _t, _d) in P2.get(tb, []) + P_FIELD.get(tb, [])}
         for (n, t, d) in E[tb]:
-            if n in p2names:  # phase 2: optional in TS so existing code/fixtures keep compiling; undefined = default
+            if n in p2names:  # phase 2 and round E columns: optional in TS so existing code/fixtures keep compiling; undefined = default
                 o.append("  %s?: %s;" % (n, ts_type(t)))
             else:
                 o.append("  %s: %s;" % (n, ts_type(t)))
@@ -299,7 +312,7 @@ def dart_type(t):
         r = pascal(bt[5:])
     else:
         r = {"uuid": "String", "text": "String", "int": "int", "float": "double", "bool": "bool",
-             "timestamptz": "DateTime", "date": "String", "jsonb": "Map<String, dynamic>", "text[]": "List<String>"}[bt]
+             "timestamptz": "DateTime", "date": "String", "jsonb": "Map<String, dynamic>", "text[]": "List<String>", "int[]": "List<int>"}[bt]
     return r + ("?" if nl else "")
 
 
@@ -309,7 +322,7 @@ def dart_default(t, d):
         return None
     if bt.startswith("enum:"):
         return "%s.%s" % (pascal(bt[5:]), camel(d.strip("'")))
-    if bt == "text[]":
+    if bt in ("text[]", "int[]"):
         return "const []"
     if bt == "jsonb":
         return "const {}"
@@ -330,6 +343,8 @@ def from_json_expr(t, key):
         return "(%s as num?)?.toInt()" % v if nl else "(%s as num).toInt()" % v
     if bt == "text[]":
         return "((%s as List?) ?? const []).map((e) => e as String).toList()" % v
+    if bt == "int[]":
+        return "((%s as List?) ?? const []).map((e) => (e as num).toInt()).toList()" % v
     if bt == "jsonb":
         if nl:   # nullable jsonb keeps NULL (e.g. prayer_settings: NULL = feature off), it must not become {}
             return "%s == null ? null : Map<String, dynamic>.from(%s as Map)" % (v, v)
@@ -545,6 +560,33 @@ def gen_migration_prayer():
           "alter table places drop constraint if exists places_prayer_venue_check;",
           "alter table places add constraint places_prayer_venue_check check (",
           "  prayer_venue is null or prayer_venue in ('mosque_home', 'mosque_campus', 'mosque_travel'));", ""]
+    return "\n".join(o)
+
+
+def gen_migration_field():
+    o = ["-- GENERATED from build/spec.py (phase 4, round E: field mode, goals in pages, task reminders). DO NOT EDIT. Owner: Manager.",
+         "-- Additive only; every column is defaulted or nullable. No new table (see contracts/phase4_field.md). Safe to re-run.", ""]
+    for tb, fs in P_FIELD.items():
+        for (n, t, d) in fs:
+            bt, nl = split_type(t)
+            line = "alter table %s add column if not exists %s %s%s" % (tb, n, sql_type(bt), "" if nl else " not null")
+            if d is not None:
+                line += " default %s" % d
+            o.append(line + ";")
+    o += ["",
+          "alter table user_settings drop constraint if exists user_settings_field_state_check;",
+          "alter table user_settings add constraint user_settings_field_state_check check (jsonb_typeof(field_state) = 'object');",
+          "alter table goals drop constraint if exists goals_unit_check;",
+          "alter table goals add constraint goals_unit_check check (unit in ('minutes', 'pages', 'both'));",
+          "alter table goals drop constraint if exists goals_weekly_target_pages_check;",
+          "alter table goals add constraint goals_weekly_target_pages_check check (weekly_target_pages >= 0);",
+          "alter table activities drop constraint if exists activities_pages_check;",
+          "alter table activities add constraint activities_pages_check check (pages is null or pages >= 0);",
+          "alter table ideas drop constraint if exists ideas_remind_before_check;",
+          "alter table ideas add constraint ideas_remind_before_check check (",
+          "  cardinality(remind_before_min) <= 5 and 1 <= all(remind_before_min) and 43200 >= all(remind_before_min));",
+          "alter table ideas drop constraint if exists ideas_group_name_check;",
+          "alter table ideas add constraint ideas_group_name_check check (group_name is null or char_length(group_name) between 1 and 60);", ""]
     return "\n".join(o)
 
 

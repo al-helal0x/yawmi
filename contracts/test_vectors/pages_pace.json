@@ -1,0 +1,106 @@
+{
+  "description": "Round E (goals in pages). pace_tenths: tenths of a page per hour = floor((2*600*P + M)/(2*M)) from M total minutes and P total pages of DONE, non-deleted activities of one goal in the last 28 days that have both values > 0; None when M < 30 or P = 0. pages_for_gap = floor(gap_min * tenths / 600). See contracts/phase4_field.md section 6.",
+  "pace": [
+    {
+      "name": "two sessions",
+      "activities": [
+        {
+          "minutes": 30,
+          "pages": 10
+        },
+        {
+          "minutes": 30,
+          "pages": 11
+        }
+      ],
+      "tenths": 210
+    },
+    {
+      "name": "less than 30 minutes",
+      "activities": [
+        {
+          "minutes": 29,
+          "pages": 10
+        }
+      ],
+      "tenths": null
+    },
+    {
+      "name": "exactly 30 minutes",
+      "activities": [
+        {
+          "minutes": 30,
+          "pages": 7
+        }
+      ],
+      "tenths": 140
+    },
+    {
+      "name": "no pages",
+      "activities": [
+        {
+          "minutes": 60,
+          "pages": 0
+        }
+      ],
+      "tenths": null
+    },
+    {
+      "name": "empty",
+      "activities": [],
+      "tenths": null
+    },
+    {
+      "name": "fast reader",
+      "activities": [
+        {
+          "minutes": 45,
+          "pages": 60
+        }
+      ],
+      "tenths": 800
+    },
+    {
+      "name": "rounding half up",
+      "activities": [
+        {
+          "minutes": 40,
+          "pages": 1
+        }
+      ],
+      "tenths": 15
+    }
+  ],
+  "pages_for_gap": [
+    {
+      "gap_min": 60,
+      "tenths": 210,
+      "pages": 21
+    },
+    {
+      "gap_min": 45,
+      "tenths": 210,
+      "pages": 15
+    },
+    {
+      "gap_min": 15,
+      "tenths": 210,
+      "pages": 5
+    },
+    {
+      "gap_min": 90,
+      "tenths": 800,
+      "pages": 120
+    },
+    {
+      "gap_min": 30,
+      "tenths": 15,
+      "pages": 0
+    },
+    {
+      "gap_min": 120,
+      "tenths": 0,
+      "pages": 0
+    }
+  ]
+}

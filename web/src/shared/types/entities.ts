@@ -27,6 +27,8 @@ export interface UserSettings extends BaseRow {
   wake_offset_min: number;
   trip_margin_min: number;
   prayer_settings: Record<string, unknown> | null;
+  field_mode?: boolean;
+  field_state?: Record<string, unknown>;
 }
 
 export interface Place extends BaseRow {
@@ -45,6 +47,8 @@ export interface Goal extends BaseRow {
   weekly_target_min: number;
   color: string | null;
   active: boolean;
+  unit?: string;
+  weekly_target_pages?: number;
 }
 
 export interface Routine extends BaseRow {
@@ -121,6 +125,7 @@ export interface Activity extends BaseRow {
   status: ActivityStatus;
   event_id: string | null;
   notes: string | null;
+  pages?: number | null;
 }
 
 export interface JournalEntry extends BaseRow {
@@ -146,6 +151,8 @@ export interface Idea extends BaseRow {
   remind_prayer?: PrayerName | null;
   remind_offset_min?: number;
   remind_date?: string | null;
+  remind_before_min?: number[];
+  group_name?: string | null;
 }
 
 export interface PrayerDay extends BaseRow {

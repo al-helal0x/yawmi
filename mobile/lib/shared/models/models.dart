@@ -32,6 +32,8 @@ class UserSettings implements Entity {
   final int wakeOffsetMin;
   final int tripMarginMin;
   final Map<String, dynamic>? prayerSettings;
+  final bool fieldMode;
+  final Map<String, dynamic> fieldState;
   const UserSettings({required this.id, required this.userId, required this.createdAt, required this.updatedAt, this.deletedAt,
     this.displayName,
     this.locale = 'ar',
@@ -54,6 +56,8 @@ class UserSettings implements Entity {
     this.wakeOffsetMin = 0,
     this.tripMarginMin = 15,
     this.prayerSettings,
+    this.fieldMode = false,
+    this.fieldState = const {},
   });
   /// New local row: id generated here, userId empty (server fills it from auth.uid()).
   factory UserSettings.create({
@@ -78,10 +82,12 @@ class UserSettings implements Entity {
     int wakeOffsetMin = 0,
     int tripMarginMin = 15,
     Map<String, dynamic>? prayerSettings,
+    bool fieldMode = false,
+    Map<String, dynamic> fieldState = const {},
   }) {
     final now = DateTime.now().toUtc();
     return UserSettings(id: const Uuid().v4(), userId: '', createdAt: now, updatedAt: now,
-      displayName: displayName, locale: locale, timezone: timezone, city: city, latitude: latitude, longitude: longitude, prayerMethod: prayerMethod, theme: theme, weekStartDay: weekStartDay, bedtimeAfterIshaMin: bedtimeAfterIshaMin, safetyMarginPct: safetyMarginPct, targetBedtime: targetBedtime, bedtimeToleranceMin: bedtimeToleranceMin, targetWakeTime: targetWakeTime, wakeToleranceMin: wakeToleranceMin, bedtimePrayer: bedtimePrayer, bedtimeOffsetMin: bedtimeOffsetMin, wakePrayer: wakePrayer, wakeOffsetMin: wakeOffsetMin, tripMarginMin: tripMarginMin, prayerSettings: prayerSettings);
+      displayName: displayName, locale: locale, timezone: timezone, city: city, latitude: latitude, longitude: longitude, prayerMethod: prayerMethod, theme: theme, weekStartDay: weekStartDay, bedtimeAfterIshaMin: bedtimeAfterIshaMin, safetyMarginPct: safetyMarginPct, targetBedtime: targetBedtime, bedtimeToleranceMin: bedtimeToleranceMin, targetWakeTime: targetWakeTime, wakeToleranceMin: wakeToleranceMin, bedtimePrayer: bedtimePrayer, bedtimeOffsetMin: bedtimeOffsetMin, wakePrayer: wakePrayer, wakeOffsetMin: wakeOffsetMin, tripMarginMin: tripMarginMin, prayerSettings: prayerSettings, fieldMode: fieldMode, fieldState: fieldState);
   }
   factory UserSettings.fromJson(Map<String, dynamic> j) => UserSettings(
     id: j['id'] as String, userId: (j['user_id'] as String?) ?? '',
@@ -108,6 +114,8 @@ class UserSettings implements Entity {
     wakeOffsetMin: j['wake_offset_min'] == null ? 0 : (j['wake_offset_min'] as num).toInt(),
     tripMarginMin: j['trip_margin_min'] == null ? 15 : (j['trip_margin_min'] as num).toInt(),
     prayerSettings: j['prayer_settings'] == null ? null : Map<String, dynamic>.from(j['prayer_settings'] as Map),
+    fieldMode: j['field_mode'] == null ? false : j['field_mode'] as bool,
+    fieldState: j['field_state'] == null ? const {} : Map<String, dynamic>.from((j['field_state'] as Map?) ?? const {}),
   );
   @override
   Map<String, dynamic> toJson() => {
@@ -135,6 +143,8 @@ class UserSettings implements Entity {
     'wake_offset_min': wakeOffsetMin,
     'trip_margin_min': tripMarginMin,
     'prayer_settings': prayerSettings,
+    'field_mode': fieldMode,
+    'field_state': fieldState,
   };
   /// Patch with JSON keys (snake_case), e.g. item.copyWithJson({'status': 'done'}).
   UserSettings copyWithJson(Map<String, dynamic> patch) => UserSettings.fromJson({...toJson(), ...patch});
@@ -218,12 +228,16 @@ class Goal implements Entity {
   final int weeklyTargetMin;
   final String? color;
   final bool active;
+  final String unit;
+  final int weeklyTargetPages;
   const Goal({required this.id, required this.userId, required this.createdAt, required this.updatedAt, this.deletedAt,
     required this.title,
     this.domain = GoalDomain.other,
     this.weeklyTargetMin = 0,
     this.color,
     this.active = true,
+    this.unit = 'minutes',
+    this.weeklyTargetPages = 0,
   });
   /// New local row: id generated here, userId empty (server fills it from auth.uid()).
   factory Goal.create({
@@ -232,10 +246,12 @@ class Goal implements Entity {
     int weeklyTargetMin = 0,
     String? color,
     bool active = true,
+    String unit = 'minutes',
+    int weeklyTargetPages = 0,
   }) {
     final now = DateTime.now().toUtc();
     return Goal(id: const Uuid().v4(), userId: '', createdAt: now, updatedAt: now,
-      title: title, domain: domain, weeklyTargetMin: weeklyTargetMin, color: color, active: active);
+      title: title, domain: domain, weeklyTargetMin: weeklyTargetMin, color: color, active: active, unit: unit, weeklyTargetPages: weeklyTargetPages);
   }
   factory Goal.fromJson(Map<String, dynamic> j) => Goal(
     id: j['id'] as String, userId: (j['user_id'] as String?) ?? '',
@@ -246,6 +262,8 @@ class Goal implements Entity {
     weeklyTargetMin: j['weekly_target_min'] == null ? 0 : (j['weekly_target_min'] as num).toInt(),
     color: j['color'] as String?,
     active: j['active'] == null ? true : j['active'] as bool,
+    unit: j['unit'] == null ? 'minutes' : j['unit'] as String,
+    weeklyTargetPages: j['weekly_target_pages'] == null ? 0 : (j['weekly_target_pages'] as num).toInt(),
   );
   @override
   Map<String, dynamic> toJson() => {
@@ -257,6 +275,8 @@ class Goal implements Entity {
     'weekly_target_min': weeklyTargetMin,
     'color': color,
     'active': active,
+    'unit': unit,
+    'weekly_target_pages': weeklyTargetPages,
   };
   /// Patch with JSON keys (snake_case), e.g. item.copyWithJson({'status': 'done'}).
   Goal copyWithJson(Map<String, dynamic> patch) => Goal.fromJson({...toJson(), ...patch});
@@ -666,6 +686,7 @@ class Activity implements Entity {
   final ActivityStatus status;
   final String? eventId;
   final String? notes;
+  final int? pages;
   const Activity({required this.id, required this.userId, required this.createdAt, required this.updatedAt, this.deletedAt,
     this.goalId,
     required this.title,
@@ -675,6 +696,7 @@ class Activity implements Entity {
     this.status = ActivityStatus.done,
     this.eventId,
     this.notes,
+    this.pages,
   });
   /// New local row: id generated here, userId empty (server fills it from auth.uid()).
   factory Activity.create({
@@ -686,10 +708,11 @@ class Activity implements Entity {
     ActivityStatus status = ActivityStatus.done,
     String? eventId,
     String? notes,
+    int? pages,
   }) {
     final now = DateTime.now().toUtc();
     return Activity(id: const Uuid().v4(), userId: '', createdAt: now, updatedAt: now,
-      goalId: goalId, title: title, domain: domain, startedAt: startedAt, durationMin: durationMin, status: status, eventId: eventId, notes: notes);
+      goalId: goalId, title: title, domain: domain, startedAt: startedAt, durationMin: durationMin, status: status, eventId: eventId, notes: notes, pages: pages);
   }
   factory Activity.fromJson(Map<String, dynamic> j) => Activity(
     id: j['id'] as String, userId: (j['user_id'] as String?) ?? '',
@@ -703,6 +726,7 @@ class Activity implements Entity {
     status: j['status'] == null ? ActivityStatus.done : ActivityStatus.fromWire(j['status'] as String),
     eventId: j['event_id'] as String?,
     notes: j['notes'] as String?,
+    pages: (j['pages'] as num?)?.toInt(),
   );
   @override
   Map<String, dynamic> toJson() => {
@@ -717,6 +741,7 @@ class Activity implements Entity {
     'status': status.wire,
     'event_id': eventId,
     'notes': notes,
+    'pages': pages,
   };
   /// Patch with JSON keys (snake_case), e.g. item.copyWithJson({'status': 'done'}).
   Activity copyWithJson(Map<String, dynamic> patch) => Activity.fromJson({...toJson(), ...patch});
@@ -799,6 +824,8 @@ class Idea implements Entity {
   final PrayerName? remindPrayer;
   final int remindOffsetMin;
   final String? remindDate;
+  final List<int> remindBeforeMin;
+  final String? groupName;
   const Idea({required this.id, required this.userId, required this.createdAt, required this.updatedAt, this.deletedAt,
     required this.title,
     this.body,
@@ -814,6 +841,8 @@ class Idea implements Entity {
     this.remindPrayer,
     this.remindOffsetMin = 0,
     this.remindDate,
+    this.remindBeforeMin = const [],
+    this.groupName,
   });
   /// New local row: id generated here, userId empty (server fills it from auth.uid()).
   factory Idea.create({
@@ -831,10 +860,12 @@ class Idea implements Entity {
     PrayerName? remindPrayer,
     int remindOffsetMin = 0,
     String? remindDate,
+    List<int> remindBeforeMin = const [],
+    String? groupName,
   }) {
     final now = DateTime.now().toUtc();
     return Idea(id: const Uuid().v4(), userId: '', createdAt: now, updatedAt: now,
-      title: title, body: body, kind: kind, status: status, priority: priority, tags: tags, source: source, remindAt: remindAt, linkUrl: linkUrl, meta: meta, pinned: pinned, remindPrayer: remindPrayer, remindOffsetMin: remindOffsetMin, remindDate: remindDate);
+      title: title, body: body, kind: kind, status: status, priority: priority, tags: tags, source: source, remindAt: remindAt, linkUrl: linkUrl, meta: meta, pinned: pinned, remindPrayer: remindPrayer, remindOffsetMin: remindOffsetMin, remindDate: remindDate, remindBeforeMin: remindBeforeMin, groupName: groupName);
   }
   factory Idea.fromJson(Map<String, dynamic> j) => Idea(
     id: j['id'] as String, userId: (j['user_id'] as String?) ?? '',
@@ -854,6 +885,8 @@ class Idea implements Entity {
     remindPrayer: j['remind_prayer'] == null ? null : PrayerName.fromWire(j['remind_prayer'] as String),
     remindOffsetMin: j['remind_offset_min'] == null ? 0 : (j['remind_offset_min'] as num).toInt(),
     remindDate: j['remind_date'] as String?,
+    remindBeforeMin: j['remind_before_min'] == null ? const [] : ((j['remind_before_min'] as List?) ?? const []).map((e) => (e as num).toInt()).toList(),
+    groupName: j['group_name'] as String?,
   );
   @override
   Map<String, dynamic> toJson() => {
@@ -874,6 +907,8 @@ class Idea implements Entity {
     'remind_prayer': remindPrayer?.wire,
     'remind_offset_min': remindOffsetMin,
     'remind_date': remindDate,
+    'remind_before_min': remindBeforeMin,
+    'group_name': groupName,
   };
   /// Patch with JSON keys (snake_case), e.g. item.copyWithJson({'status': 'done'}).
   Idea copyWithJson(Map<String, dynamic> patch) => Idea.fromJson({...toJson(), ...patch});

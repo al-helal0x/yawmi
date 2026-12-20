@@ -1,0 +1,224 @@
+{
+  "description": "Round E. block_answer: what each answer to 'what did you do?' writes (minutes since midnight); split_prayer: the time away (depart..done) split by the current walk/prayer/return minutes as weights, integers half up, return = remainder (never negative), nothing when the total is not positive. See contracts/phase4_field.md sections 4 and 5.",
+  "block_answer": [
+    {
+      "name": "planned, ended at the planned end",
+      "answer": "planned",
+      "planned_start": 540,
+      "planned_end": 630,
+      "now": 700,
+      "end_choice": "planned_end",
+      "at_end": null,
+      "at_start": null,
+      "event": {
+        "status": "done",
+        "actual_start": 540,
+        "actual_end": 630
+      },
+      "activity": null
+    },
+    {
+      "name": "planned, ended now",
+      "answer": "planned",
+      "planned_start": 540,
+      "planned_end": 630,
+      "now": 615,
+      "end_choice": "now",
+      "at_end": null,
+      "at_start": null,
+      "event": {
+        "status": "done",
+        "actual_start": 540,
+        "actual_end": 615
+      },
+      "activity": null
+    },
+    {
+      "name": "planned, ended at a given time",
+      "answer": "planned",
+      "planned_start": 540,
+      "planned_end": 630,
+      "now": 700,
+      "end_choice": "at",
+      "at_end": 600,
+      "at_start": null,
+      "event": {
+        "status": "done",
+        "actual_start": 540,
+        "actual_end": 600
+      },
+      "activity": null
+    },
+    {
+      "name": "another thing, until now",
+      "answer": "other",
+      "planned_start": 540,
+      "planned_end": 630,
+      "now": 600,
+      "end_choice": "now",
+      "at_end": null,
+      "at_start": null,
+      "event": {
+        "status": "skipped",
+        "actual_start": null,
+        "actual_end": null
+      },
+      "activity": {
+        "start": 540,
+        "duration_min": 60
+      }
+    },
+    {
+      "name": "another thing, own start and end",
+      "answer": "other",
+      "planned_start": 540,
+      "planned_end": 630,
+      "now": 700,
+      "end_choice": "at",
+      "at_end": 660,
+      "at_start": 575,
+      "event": {
+        "status": "skipped",
+        "actual_start": null,
+        "actual_end": null
+      },
+      "activity": {
+        "start": 575,
+        "duration_min": 85
+      }
+    },
+    {
+      "name": "outside every routine, whole block",
+      "answer": "outside",
+      "planned_start": 540,
+      "planned_end": 630,
+      "now": 700,
+      "end_choice": "planned_end",
+      "at_end": null,
+      "at_start": null,
+      "event": {
+        "status": "skipped",
+        "actual_start": null,
+        "actual_end": null
+      },
+      "activity": {
+        "start": 540,
+        "duration_min": 90
+      }
+    },
+    {
+      "name": "another thing with an empty interval -> no activity",
+      "answer": "other",
+      "planned_start": 540,
+      "planned_end": 630,
+      "now": 540,
+      "end_choice": "now",
+      "at_end": null,
+      "at_start": null,
+      "event": {
+        "status": "skipped",
+        "actual_start": null,
+        "actual_end": null
+      },
+      "activity": null
+    }
+  ],
+  "split_prayer": [
+    {
+      "depart": 0,
+      "done": 40,
+      "walk_min": 8,
+      "prayer_min": 10,
+      "return_min": 8,
+      "split": {
+        "walk_min": 12,
+        "prayer_min": 15,
+        "return_min": 13
+      }
+    },
+    {
+      "depart": 0,
+      "done": 45,
+      "walk_min": 8,
+      "prayer_min": 10,
+      "return_min": 8,
+      "split": {
+        "walk_min": 14,
+        "prayer_min": 17,
+        "return_min": 14
+      }
+    },
+    {
+      "depart": 0,
+      "done": 1,
+      "walk_min": 8,
+      "prayer_min": 10,
+      "return_min": 8,
+      "split": {
+        "walk_min": 0,
+        "prayer_min": 0,
+        "return_min": 1
+      }
+    },
+    {
+      "depart": 0,
+      "done": 0,
+      "walk_min": 8,
+      "prayer_min": 10,
+      "return_min": 8,
+      "split": null
+    },
+    {
+      "depart": 10,
+      "done": 5,
+      "walk_min": 8,
+      "prayer_min": 10,
+      "return_min": 8,
+      "split": null
+    },
+    {
+      "depart": 0,
+      "done": 26,
+      "walk_min": 8,
+      "prayer_min": 10,
+      "return_min": 8,
+      "split": {
+        "walk_min": 8,
+        "prayer_min": 10,
+        "return_min": 8
+      }
+    },
+    {
+      "depart": 0,
+      "done": 7,
+      "walk_min": 8,
+      "prayer_min": 10,
+      "return_min": 8,
+      "split": {
+        "walk_min": 2,
+        "prayer_min": 3,
+        "return_min": 2
+      }
+    },
+    {
+      "depart": 0,
+      "done": 9,
+      "walk_min": 0,
+      "prayer_min": 10,
+      "return_min": 0,
+      "split": {
+        "walk_min": 0,
+        "prayer_min": 9,
+        "return_min": 0
+      }
+    },
+    {
+      "depart": 0,
+      "done": 30,
+      "walk_min": 0,
+      "prayer_min": 0,
+      "return_min": 0,
+      "split": null
+    }
+  ]
+}

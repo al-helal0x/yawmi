@@ -1,0 +1,266 @@
+{
+  "description": "Round E. reminder_instants: notification instants of a task (kind at|prayer|date; minute = local minute of the day; the due moment is always an instant with before_min 0; only instants strictly after now; ascending). normalize_group: group name cleanup. Rules in contracts/phase4_field.md section 8.",
+  "constants": {
+    "default_allday_reminder_min": 540,
+    "before_min": 1,
+    "before_max": 43200,
+    "before_count": 5
+  },
+  "reminders": [
+    {
+      "name": "prayer, no lead time: only the prayer moment",
+      "kind": "prayer",
+      "date": "2026-12-21",
+      "minute": 727,
+      "offset_min": 0,
+      "before_min": [],
+      "now_date": "2026-12-21",
+      "now_min": 480,
+      "instants": [
+        {
+          "at": "2026-12-21T12:07",
+          "before_min": 0
+        }
+      ]
+    },
+    {
+      "name": "prayer with offset and a lead time",
+      "kind": "prayer",
+      "date": "2026-12-21",
+      "minute": 727,
+      "offset_min": 15,
+      "before_min": [
+        60
+      ],
+      "now_date": "2026-12-21",
+      "now_min": 480,
+      "instants": [
+        {
+          "at": "2026-12-21T11:22",
+          "before_min": 60
+        },
+        {
+          "at": "2026-12-21T12:22",
+          "before_min": 0
+        }
+      ]
+    },
+    {
+      "name": "negative offset (before the prayer)",
+      "kind": "prayer",
+      "date": "2026-12-21",
+      "minute": 300,
+      "offset_min": -30,
+      "before_min": [
+        10
+      ],
+      "now_date": "2026-12-21",
+      "now_min": 0,
+      "instants": [
+        {
+          "at": "2026-12-21T04:20",
+          "before_min": 10
+        },
+        {
+          "at": "2026-12-21T04:30",
+          "before_min": 0
+        }
+      ]
+    },
+    {
+      "name": "date only: 09:00, a day before and an hour before",
+      "kind": "date",
+      "date": "2026-12-28",
+      "minute": 0,
+      "offset_min": 0,
+      "before_min": [
+        1440,
+        60
+      ],
+      "now_date": "2026-12-20",
+      "now_min": 600,
+      "instants": [
+        {
+          "at": "2026-12-27T09:00",
+          "before_min": 1440
+        },
+        {
+          "at": "2026-12-28T08:00",
+          "before_min": 60
+        },
+        {
+          "at": "2026-12-28T09:00",
+          "before_min": 0
+        }
+      ]
+    },
+    {
+      "name": "instants in the past are dropped",
+      "kind": "date",
+      "date": "2026-12-28",
+      "minute": 0,
+      "offset_min": 0,
+      "before_min": [
+        1440,
+        60
+      ],
+      "now_date": "2026-12-28",
+      "now_min": 510,
+      "instants": [
+        {
+          "at": "2026-12-28T09:00",
+          "before_min": 0
+        }
+      ]
+    },
+    {
+      "name": "an instant equal to now is dropped",
+      "kind": "at",
+      "date": "2026-12-21",
+      "minute": 900,
+      "offset_min": 0,
+      "before_min": [
+        30
+      ],
+      "now_date": "2026-12-21",
+      "now_min": 870,
+      "instants": [
+        {
+          "at": "2026-12-21T15:00",
+          "before_min": 0
+        }
+      ]
+    },
+    {
+      "name": "exact time with a lead time",
+      "kind": "at",
+      "date": "2026-12-21",
+      "minute": 900,
+      "offset_min": 0,
+      "before_min": [
+        10
+      ],
+      "now_date": "2026-12-21",
+      "now_min": 600,
+      "instants": [
+        {
+          "at": "2026-12-21T14:50",
+          "before_min": 10
+        },
+        {
+          "at": "2026-12-21T15:00",
+          "before_min": 0
+        }
+      ]
+    },
+    {
+      "name": "invalid and extra lead times are sanitized (5 largest valid, no duplicates)",
+      "kind": "at",
+      "date": "2026-12-30",
+      "minute": 600,
+      "offset_min": 0,
+      "before_min": [
+        0,
+        -5,
+        50000,
+        60,
+        60,
+        120,
+        240,
+        480,
+        960,
+        1440
+      ],
+      "now_date": "2026-12-20",
+      "now_min": 0,
+      "instants": [
+        {
+          "at": "2026-12-29T10:00",
+          "before_min": 1440
+        },
+        {
+          "at": "2026-12-29T18:00",
+          "before_min": 960
+        },
+        {
+          "at": "2026-12-30T02:00",
+          "before_min": 480
+        },
+        {
+          "at": "2026-12-30T06:00",
+          "before_min": 240
+        },
+        {
+          "at": "2026-12-30T08:00",
+          "before_min": 120
+        },
+        {
+          "at": "2026-12-30T10:00",
+          "before_min": 0
+        }
+      ]
+    },
+    {
+      "name": "lead time across midnight",
+      "kind": "at",
+      "date": "2026-12-21",
+      "minute": 30,
+      "offset_min": 0,
+      "before_min": [
+        60
+      ],
+      "now_date": "2026-12-20",
+      "now_min": 1200,
+      "instants": [
+        {
+          "at": "2026-12-20T23:30",
+          "before_min": 60
+        },
+        {
+          "at": "2026-12-21T00:30",
+          "before_min": 0
+        }
+      ]
+    },
+    {
+      "name": "everything already passed",
+      "kind": "at",
+      "date": "2026-12-20",
+      "minute": 600,
+      "offset_min": 0,
+      "before_min": [
+        60
+      ],
+      "now_date": "2026-12-20",
+      "now_min": 700,
+      "instants": []
+    }
+  ],
+  "groups": [
+    {
+      "name": "trimmed and collapsed",
+      "group": "  مشتريات   الظهر ",
+      "normalized": "مشتريات الظهر"
+    },
+    {
+      "name": "empty",
+      "group": "",
+      "normalized": null
+    },
+    {
+      "name": "only spaces",
+      "group": "   ",
+      "normalized": null
+    },
+    {
+      "name": "none",
+      "group": null,
+      "normalized": null
+    },
+    {
+      "name": "cut at 60",
+      "group": "بببببببببببببببببببببببببببببببببببببببببببببببببببببببببببببببببببببب",
+      "normalized": "بببببببببببببببببببببببببببببببببببببببببببببببببببببببببببب"
+    }
+  ]
+}

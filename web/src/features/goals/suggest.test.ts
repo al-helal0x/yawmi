@@ -5,8 +5,8 @@ import { suggestForGap } from './suggest';
 
 const WEEK = '2026-11-14'; // Saturday
 const base = { user_id: 'u', created_at: '', updated_at: '', deleted_at: null };
-const goal = (id: string, domain: GoalDomain, target: number, over: Partial<Goal> = {}): Goal => ({ ...base, id, title: `هدف ${id}`, domain, weekly_target_min: target, color: null, active: true, ...over });
-const act = (goal_id: string | null, min: number, started = '2026-11-15T10:00:00', over: Partial<Activity> = {}): Activity => ({ ...base, id: `a${Math.random()}`, goal_id, title: 't', domain: 'other', started_at: new Date(started).toISOString(), duration_min: min, status: 'done', event_id: null, notes: null, ...over });
+const goal = (id: string, domain: GoalDomain, target: number, over: Partial<Goal> = {}): Goal => ({ ...base, id, title: `هدف ${id}`, domain, weekly_target_min: target, unit: 'minutes', weekly_target_pages: 0, color: null, active: true, ...over });
+const act = (goal_id: string | null, min: number, started = '2026-11-15T10:00:00', over: Partial<Activity> = {}): Activity => ({ ...base, id: `a${Math.random()}`, goal_id, title: 't', domain: 'other', started_at: new Date(started).toISOString(), duration_min: min, status: 'done', event_id: null, notes: null, pages: null, ...over });
 const run = (gapMin: number, goals: Goal[], activities: Activity[] = []) => suggestForGap({ gapMin, goals, activities, weekStartISO: WEEK });
 
 describe('suggestForGap (algorithms.md §3)', () => {
