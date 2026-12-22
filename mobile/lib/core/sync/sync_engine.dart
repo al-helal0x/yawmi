@@ -361,20 +361,20 @@ class SyncEngine with WidgetsBindingObserver {
 void syncCallbackDispatcher() {
   Workmanager().executeTask((task, inputData) async {
     if (task == kGeofenceTask) return _runGeofenceTask();
-    LocalDatabase? db;
     try {
       WidgetsFlutterBinding.ensureInitialized();
       if (kIsDemo) return true;
       await Supabase.initialize(url: kSupabaseUrl, anonKey: kSupabaseAnonKey);
       final client = Supabase.instance.client;
       if (client.auth.currentSession == null) return true;
-      db = await LocalDatabase.open();
+      final db = await LocalDatabase.open();
       await SyncCore(store: db, remote: SupabaseSyncRemote(client)).run();
     } catch (e) {
       debugPrint('background sync failed: $e');
-    } finally {
-      await db?.close();
     }
+    // Do NOT close `db` here: the sqflite connection of `yawmi.db` is shared by path with the app (same native side), so closing it
+    // in this isolate closes it under the running app, and every later sync fails with DatabaseException(database_closed).
+    // The background process ends by itself and SQLite is crash-safe, so nothing leaks.
     return true;
   });
 }
