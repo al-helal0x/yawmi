@@ -4,6 +4,7 @@ import '../../shared/enums.dart';
 import '../../shared/models/models.dart';
 import '../../shared/phase4.dart' show kMinGapMin;
 import '../goals/goal_progress.dart' show isInWeek, weekEndOf;
+import '../goals/pace.dart' show goalUsesMinutes, goalUsesPages;
 import '../sleep/sleep_adherence.dart';
 import 'stats_prayer_strings.dart';
 import 'stats_strings.dart';
@@ -264,15 +265,32 @@ List<DailyBar> dailyAchievement(List<Activity> activities, DateTime weekStart) {
 // ---------------------------------------------------------------- goals
 
 class GoalBar {
-  const GoalBar({required this.goal, required this.doneMin, required this.expectedMin});
+  const GoalBar({required this.goal, required this.doneMin, required this.expectedMin, this.donePages = 0, this.expectedPages = 0});
   final Goal goal;
   final int doneMin;
-  /// "Expected so far": target × elapsed days / 7.
+  /// \"Expected so far\": target × elapsed days / 7.
   final int expectedMin;
-  int get target => goal.weeklyTargetMin;
-  double get fraction => target <= 0 ? 0 : (doneMin / target).clamp(0.0, 1.0).toDouble();
-  double get expectedFraction => target <= 0 ? 0 : (expectedMin / target).clamp(0.0, 1.0).toDouble();
-  int get pct => target <= 0 ? 0 : _roundHalfUp(100 * doneMin / target);
+  /// Pages done this week and the pages \"expected so far\" (0 for a goal counted only in minutes).
+  final int donePages;
+  final int expectedPages;
+
+  /// Minutes target (0 for a goal counted only in pages).
+  int get target => goalUsesMinutes(goal) ? goal.weeklyTargetMin : 0;
+
+  /// Pages target (0 for a goal counted only in minutes).
+  int get targetPages => goalUsesPages(goal) ? goal.weeklyTargetPages : 0;
+  bool get hasPages => targetPages > 0;
+
+  double get _pagesFraction => targetPages <= 0 ? 0 : (donePages / targetPages).clamp(0.0, 1.0).toDouble();
+  double get _expectedPagesFraction => targetPages <= 0 ? 0 : (expectedPages / targetPages).clamp(0.0, 1.0).toDouble();
+
+  /// The minutes fraction (exactly the old value for a minutes goal); the pages fraction for a goal without a minutes target.
+  double get fraction => target <= 0 ? _pagesFraction : (doneMin / target).clamp(0.0, 1.0).toDouble();
+  double get expectedFraction => target <= 0 ? _expectedPagesFraction : (expectedMin / target).clamp(0.0, 1.0).toDouble();
+  int get pct => target <= 0 ? (targetPages <= 0 ? 0 : (200 * donePages + targetPages) ~/ (2 * targetPages)) : _roundHalfUp(100 * doneMin / target);
+
+  /// Sort key "how far along": the same expression as before for goals with a minutes target.
+  double get _ratio => target > 0 ? doneMin / target : (targetPages > 0 ? donePages / targetPages : 0.0);
 }
 
 /// Days of the week that have started by [today] (1..7). A past week is fully elapsed; a future week is 0.
@@ -283,18 +301,28 @@ int elapsedDays(DateTime weekStart, DateTime today) {
 }
 
 /// Active goals that have a weekly target, most behind first (by done/target, then by title).
+/// A goal counted in pages also has its pages of the week; a goal with only a pages target is listed too.
 List<GoalBar> goalBars(List<Goal> goals, List<Activity> activities, DateTime weekStart, DateTime today) {
   final elapsed = elapsedDays(weekStart, today);
   final out = <GoalBar>[];
   for (final g in goals) {
-    if (g.deletedAt != null || !g.active || g.weeklyTargetMin <= 0) continue;
-    final done = activities
-        .where((a) => _countsAsInvested(a) && a.goalId == g.id && isInWeek(a.startedAt, weekStart))
-        .fold<int>(0, (s, a) => s + a.durationMin);
-    out.add(GoalBar(goal: g, doneMin: done, expectedMin: _roundHalfUp(g.weeklyTargetMin * elapsed / 7)));
+    if (g.deletedAt != null || !g.active) continue;
+    final minutesTarget = goalUsesMinutes(g) ? g.weeklyTargetMin : 0;
+    final pagesTarget = goalUsesPages(g) ? g.weeklyTargetPages : 0;
+    if (minutesTarget <= 0 && pagesTarget <= 0) continue;
+    final mine = activities.where((a) => _countsAsInvested(a) && a.goalId == g.id && isInWeek(a.startedAt, weekStart));
+    final done = mine.fold<int>(0, (s, a) => s + a.durationMin);
+    final donePages = pagesTarget > 0 ? mine.fold<int>(0, (s, a) => s + (a.pages ?? 0)) : 0;
+    out.add(GoalBar(
+      goal: g,
+      doneMin: done,
+      expectedMin: _roundHalfUp(minutesTarget * elapsed / 7),
+      donePages: donePages,
+      expectedPages: (2 * pagesTarget * elapsed + 7) ~/ 14, // half up, integers only: floor((2S+n)/(2n)), n = 7
+    ));
   }
   out.sort((a, b) {
-    final c = (a.doneMin / a.target).compareTo(b.doneMin / b.target);
+    final c = a._ratio.compareTo(b._ratio);
     return c != 0 ? c : a.goal.title.compareTo(b.goal.title);
   });
   return out;

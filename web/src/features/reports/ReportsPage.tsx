@@ -11,6 +11,7 @@ import { Link } from 'react-router-dom';
 import DailyStack from './charts/DailyStack';
 import Gantt from './charts/Gantt';
 import GoalsBars from './charts/GoalsBars';
+import GoalsPages from './charts/GoalsPages';
 import IdeasDonut from './charts/IdeasDonut';
 import Insights from './charts/Insights';
 import KpiCards from './charts/KpiCards';
@@ -50,6 +51,7 @@ export default function ReportsPage() {
           <TimeDonut byKind={d.byKind} className="md:col-span-5" />
           <DailyStack rows={d.stack} className="md:col-span-7" />
           <GoalsBars goals={d.bars} className="md:col-span-5" />
+          <GoalsPages goals={r.goals} className="md:col-span-12" />
           <Widget title={ad.title} desc={ad.chartDesc} className="md:col-span-7"
             value={d.adherence.bedtime_rate_pct != null ? `${d.adherence.bedtime_rate_pct}%` : undefined}
             empty={!d.hasBedtimeTarget ? null : d.last14.nights.length ? null : s.adherenceEmpty}>

@@ -5,10 +5,14 @@ import type { GoalDomain } from '@/shared/types/enums';
 import { hhmmOn } from '@/shared/lib/time';
 import { HABIT_REASON_MIN_COUNT, habitCount, habitFactor, habitItemOf, minuteOfDay, type HabitItem } from './habit';
 import { habitStrings } from './strings.habit';
+import { goalPaceTenths, pagesForGap, usesPages } from './pace';
+import { pagesStrings } from './strings.pages';
 
 export interface GapSuggestionInput { gapMin: number; goals: Goal[]; activities: Activity[]; weekStartISO: string;
   /** Optional (round D): when given, each goal's score is boosted by its habit_count around this time. Without it the result is exactly the old one. */
   now?: Date;
+  /** Optional (round E): the usable part of the gap, for the «≈ N صفحة» hint of pages goals (default: gapMin). */
+  usableMin?: number;
 }
 
 import { MIN_GAP_MIN } from '@/shared/constants/phase4';
@@ -74,11 +78,22 @@ export function suggestForGap(i: GapSuggestionInput): Suggestion[] {
     // highest score first; on a tie the goal whose last activity is the oldest (never done = oldest) goes first
     .sort((a, b) => b.score - a.score || a.last - b.last || a.g.id.localeCompare(b.g.id));
 
+  // pages hint (round E): only for goals counted in pages, only when a pace exists (no invented number); never changes the order
+  const hintNow = i.now ?? new Date();
+  const usable = i.usableMin ?? i.gapMin;
+  const pagesHint = (g: Goal): string => {
+    if (!usesPages(g)) return '';
+    const tenths = goalPaceTenths(g.id, i.activities, hintNow);
+    if (tenths == null) return '';
+    const n = pagesForGap(usable, tenths);
+    return n >= 1 ? ` — ${pagesStrings.approxPages(n)}` : '';
+  };
+
   return ranked.slice(0, MAX_RESULTS).map(({ g, remaining, count }) => ({
     goalId: g.id,
     title: g.title,
     domain: g.domain,
     minutes: Math.max(5, roundTo5(Math.min(remaining, i.gapMin, MAX_SUGGESTION_MIN))),
-    reason: count >= HABIT_REASON_MIN_COUNT ? `${reasonFor(g, remaining)} — ${habitStrings.habitReason}` : reasonFor(g, remaining),
+    reason: (count >= HABIT_REASON_MIN_COUNT ? `${reasonFor(g, remaining)} — ${habitStrings.habitReason}` : reasonFor(g, remaining)) + pagesHint(g),
   }));
 }

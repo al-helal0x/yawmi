@@ -4,6 +4,8 @@ import '../../shared/enums.dart';
 import '../../shared/models/models.dart';
 import '../../shared/repo.dart';
 import 'goals_strings.dart';
+import 'pace.dart';
+import 'pages_strings.dart';
 
 Future<void> showGoalForm(BuildContext context, {Goal? goal}) async {
   await showModalBottomSheet<void>(
@@ -26,34 +28,54 @@ class _GoalFormState extends State<_GoalForm> {
   late final TextEditingController _title = TextEditingController(text: widget.goal?.title ?? '');
   late final TextEditingController _target =
       TextEditingController(text: '${widget.goal?.weeklyTargetMin ?? 60}');
+  late final TextEditingController _targetPages =
+      TextEditingController(text: '${(widget.goal?.weeklyTargetPages ?? 0) > 0 ? widget.goal!.weeklyTargetPages : 100}');
+  late String _unit = kGoalUnits.contains(widget.goal?.unit) ? widget.goal!.unit : kGoalUnitMinutes;
   late GoalDomain _domain = widget.goal?.domain ?? GoalDomain.other;
   late bool _active = widget.goal?.active ?? true;
   String? _titleErr;
   String? _targetErr;
+  String? _pagesErr;
 
   @override
   void dispose() {
     _title.dispose();
     _target.dispose();
+    _targetPages.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
     final title = _title.text.trim();
-    final target = int.tryParse(_target.text.trim());
+    final usesMin = _unit != kGoalUnitPages;
+    final usesPg = _unit != kGoalUnitMinutes;
+    final target = usesMin ? int.tryParse(_target.text.trim()) : 0;
+    final pages = usesPg ? int.tryParse(_targetPages.text.trim()) : 0;
     setState(() {
       _titleErr = title.isEmpty ? GoalsStrings.titleRequired : null;
       _targetErr = (target == null || target < 0) ? GoalsStrings.targetInvalid : null;
+      _pagesErr = (pages == null || pages < 0) ? GoalsStrings.targetInvalid : null;
     });
-    if (_titleErr != null || _targetErr != null) return;
+    if (_titleErr != null || _targetErr != null || _pagesErr != null) return;
     final g = widget.goal;
     if (g == null) {
-      await repoOf<Goal>().upsert(Goal.create(title: title, domain: _domain, weeklyTargetMin: target!, active: _active));
+      await repoOf<Goal>().upsert(Goal.create(
+          title: title, domain: _domain, weeklyTargetMin: target!, active: _active, unit: _unit, weeklyTargetPages: pages!));
+    } else if (_unit == kGoalUnitMinutes && g.unit == kGoalUnitMinutes) {
+      // an existing minutes goal stays exactly as it was (the pages fields are not touched)
+      await repoOf<Goal>().upsert(g.copyWithJson({
+        'title': title,
+        'domain': _domain.wire,
+        'weekly_target_min': target,
+        'active': _active,
+      }));
     } else {
       await repoOf<Goal>().upsert(g.copyWithJson({
         'title': title,
         'domain': _domain.wire,
         'weekly_target_min': target,
+        'weekly_target_pages': pages,
+        'unit': _unit,
         'active': _active,
       }));
     }
@@ -105,15 +127,35 @@ class _GoalFormState extends State<_GoalForm> {
                 ChoiceChip(label: Text(d.labelAr), selected: _domain == d, onSelected: (_) => setState(() => _domain = d)),
             ]),
             const SizedBox(height: 12),
-            TextField(
-              controller: _target,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                labelText: GoalsStrings.fieldTarget,
-                errorText: _targetErr,
-                border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
+            const Text(PagesStrings.fieldUnit),
+            Wrap(spacing: 6, children: [
+              for (final u in kGoalUnits)
+                ChoiceChip(label: Text(PagesStrings.unitLabel(u)), selected: _unit == u, onSelected: (_) => setState(() => _unit = u)),
+            ]),
+            if (_unit != kGoalUnitPages) ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _target,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: GoalsStrings.fieldTarget,
+                  errorText: _targetErr,
+                  border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
+                ),
               ),
-            ),
+            ],
+            if (_unit != kGoalUnitMinutes) ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _targetPages,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: PagesStrings.fieldTargetPages,
+                  errorText: _pagesErr,
+                  border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
+                ),
+              ),
+            ],
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text(GoalsStrings.fieldActive),

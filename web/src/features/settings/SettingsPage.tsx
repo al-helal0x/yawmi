@@ -10,6 +10,8 @@ import { draftFromSettings, draftToPatch, validateSettings, type SettingsDraft, 
 import { useSaveSettings, useUserSettings } from './useSettings';
 import BackupSection from './backup/BackupSection';
 import PrayerSettingsSection from './PrayerSettingsSection';
+import ConnectionSection from './ConnectionSection';
+import FieldModeSection from './FieldModeSection';
 import { PRAYER_UI } from './strings.prayer';
 import { strings } from './strings';
 
@@ -58,7 +60,11 @@ export default function SettingsPage() {
 
       <PrayerSettingsSection />
 
+      <FieldModeSection />
+
       <BackupSection />
+
+      <ConnectionSection />
 
       <Card className="space-y-2">
         <h2 className="font-bold">{S.sections.account}</h2>

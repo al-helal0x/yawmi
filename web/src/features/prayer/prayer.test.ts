@@ -58,12 +58,14 @@ describe('fetchPrayerDay', () => {
     expect(row.fajr).toBe('05:11');
   });
 
-  it('falls back to Aladhan when the edge function throws or returns junk', async () => {
+  // Round E (contract phase4_field.md §7) replaced the old test «falls back to Aladhan when the edge function throws»:
+  // a function failure must never send the coordinates to Aladhan. See prayerApi.noFallback.test.ts for the new behaviour.
+  it('does not call Aladhan when the edge function throws or returns junk', async () => {
     const f = okFetch();
-    await fetchPrayerDay(Q, { fetchImpl: f as unknown as typeof fetch, invokeEdge: async () => { throw new Error('boom'); } });
+    await expect(fetchPrayerDay(Q, { fetchImpl: f as unknown as typeof fetch, invokeEdge: async () => { throw new Error('boom'); }, readSameDay: null })).rejects.toThrow();
     clearPrayerCache();
-    await fetchPrayerDay(Q, { fetchImpl: f as unknown as typeof fetch, invokeEdge: async () => ({ error: 'not_implemented' }) });
-    expect(f).toHaveBeenCalledTimes(2);
+    await expect(fetchPrayerDay(Q, { fetchImpl: f as unknown as typeof fetch, invokeEdge: async () => ({ error: 'not_implemented' }), readSameDay: null })).rejects.toThrow();
+    expect(f).not.toHaveBeenCalled();
   });
 
   it('caches per date/location/method', async () => {

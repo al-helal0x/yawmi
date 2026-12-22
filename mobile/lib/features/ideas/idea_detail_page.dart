@@ -176,6 +176,7 @@ class _IdeaDetailPageState extends ConsumerState<IdeaDetailPage> {
   }
 
   Future<void> _syncReminder(Idea i) async {
+    if (i.kind == IdeaKind.task) return; // a task's notifications are planned by syncTaskReminders
     try {
       await cancelReminder(i.id);
       final at = i.remindAt?.toLocal();
@@ -200,6 +201,7 @@ class _IdeaDetailPageState extends ConsumerState<IdeaDetailPage> {
     try {
       await cancelReminder(widget.id);
       await cancelReminder('${widget.id}:prayer');
+      await cancelTaskReminders(widget.id);
     } catch (_) {}
     await repoOf<Idea>().softDelete(widget.id);
     if (mounted) context.pop();

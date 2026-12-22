@@ -31,6 +31,8 @@ const PALETTE = ['#2563eb', '#7c3aed', '#0f766e', '#16a34a', '#f59e0b', '#ea580c
 
 export interface RoutineFormProps {
   routine?: Routine;
+  /** Pre-filled fields of a NEW routine (round E: the answer «something outside the routines» offers to add it). */
+  initial?: Partial<RoutineDraft>;
   /** Weekday preselected for a NEW routine (ISO 1..7). */
   defaultDay: number;
   onClose: () => void;
@@ -64,14 +66,14 @@ function PrayerOffset({ prefix, d, set, err }: { prefix: 'start' | 'end'; d: Rou
   );
 }
 
-export default function RoutineForm({ routine, defaultDay, onClose, mode = 'all', weekday, onSaved }: RoutineFormProps) {
+export default function RoutineForm({ routine, defaultDay, onClose, mode = 'all', weekday, onSaved, initial }: RoutineFormProps) {
   const { settings } = useUserSettings();
   const dow = weekday ?? defaultDay;
   // "this weekday only" needs an existing routine that runs on that weekday.
   const canDayOnly = !!routine && routineDays(routine).includes(dow);
   const [scope, setScope] = useState<'all' | 'dayOnly'>(mode === 'dayOnly' && canDayOnly ? 'dayOnly' : 'all');
   // One draft per scope, so switching back and forth never loses what was typed.
-  const [dAll, setDAll] = useState<RoutineDraft>(() => (routine ? draftFromRoutine(routine) : emptyDraft(defaultDay)));
+  const [dAll, setDAll] = useState<RoutineDraft>(() => (routine ? draftFromRoutine(routine) : { ...emptyDraft(defaultDay), ...initial }));
   const [dDay, setDDay] = useState<RoutineDraft>(() => (routine && canDayOnly ? draftForWeekday(routine, dow) : emptyDraft(dow)));
   const [errors, setErrors] = useState<ReturnType<typeof validateDraft>>({});
   const [failed, setFailed] = useState(false);

@@ -10,11 +10,13 @@ import { goalPayload, useActivities, useGoals, useSaveGoal, useWeeklyProgress } 
 import QuickLog from './QuickLogBar';
 import { doneToday } from './quickLog';
 import { strings as s } from './strings';
+import { pagesStrings as ps } from './strings.pages';
+import { isComplete, progressRows } from './progress';
 
 export default function GoalsPage() {
   const { data: goals = [], isLoading, error } = useGoals();
   const save = useSaveGoal();
-  const { done } = useWeeklyProgress();
+  const { done, pages: donePages } = useWeeklyProgress();
   const { data: activities = [] } = useActivities();
   const now = new Date();
   const todayAll = doneToday(activities, now);
@@ -51,7 +53,9 @@ export default function GoalsPage() {
                 <ul className="space-y-3">
                   {list.map((g) => {
                     const d = done.get(g.id) ?? 0;
-                    const complete = g.weekly_target_min > 0 && d >= g.weekly_target_min;
+                    const dp = donePages.get(g.id) ?? 0;
+                    const rows = progressRows(g, d, dp);
+                    const complete = isComplete(rows);
                     return (
                       <li key={g.id}>
                         <Card className={g.active ? '' : 'opacity-70'}>
@@ -70,12 +74,12 @@ export default function GoalsPage() {
                             </div>
                           </div>
                           <div className="mt-3 space-y-1">
-                            {g.weekly_target_min > 0 ? (
-                              <>
-                                <ProgressBar value={d} max={g.weekly_target_min} color={g.color ?? '#0f766e'} />
-                                <div className="text-xs text-muted">{s.weekProgress(d, g.weekly_target_min)}</div>
-                              </>
-                            ) : <div className="text-xs text-muted">{s.noTarget}</div>}
+                            {rows.length > 0 ? rows.map((r) => (
+                              <div key={r.kind} className="space-y-1">
+                                <ProgressBar value={r.done} max={r.target} color={g.color ?? '#0f766e'} />
+                                <div className="text-xs text-muted">{r.kind === 'minutes' ? s.weekProgress(r.done, r.target) : ps.weekProgressPages(r.done, r.target)}</div>
+                              </div>
+                            )) : <div className="text-xs text-muted">{s.noTarget}</div>}
                           </div>
                           {g.active && <QuickLog goal={g} todayMin={doneToday(activities, now, g.id)} />}
                         </Card>

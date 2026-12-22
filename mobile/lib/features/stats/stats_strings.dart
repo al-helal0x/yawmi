@@ -26,6 +26,9 @@ class StatsStrings {
   static const timeEmpty = 'أضف روتينك الأسبوعي ليظهر توزيع وقتك هنا.';
   static const hoursUnit = 'س';
 
+  // goals in pages
+  static String pagesOf(int done, int target) => '$done / $target صفحة';
+
   // load problem (neutral wording, always with a way to try again)
   static const loadProblem = 'لم نتمكن من عرض لوحة المعلومات الآن. جرّب مرة أخرى بعد قليل.';
   static const retry = 'إعادة المحاولة';

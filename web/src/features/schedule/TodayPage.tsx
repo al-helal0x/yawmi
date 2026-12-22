@@ -16,6 +16,8 @@ import StartPicker from './timer/StartPicker';
 import TimerCard from './timer/TimerCard';
 import { useTimer, type StopResult } from './timer/useTimer';
 import { TIMER } from './strings.timer';
+import FieldQuestionPanel from './field/FieldQuestionPanel';
+import { MomentTasks, UpcomingTasks } from './field/MomentTasks';
 import TodayTasks from './TodayTasksPanel';
 import { tk } from './strings.tasks';
 import { addDaysISO, isValidISODate, weekStartISOFor } from './dates';
@@ -134,7 +136,12 @@ export default function TodayPage() {
       <TimerCard timer={timer} onStopped={setStopped} />
       {!timer.session && stopped?.ok && stopped.minutes > 0 && <p role="status" className="rounded-xl bg-brand-light px-3 py-2 text-sm text-brand-dark">{TIMER.logged(formatDuration(stopped.minutes))}</p>}
 
-      {isToday && <NowAndNextCard day={day} now={now} settings={day.settings} />}
+      {isToday && (
+        <NowAndNextCard day={day} now={now} settings={day.settings}>
+          <FieldQuestionPanel todayISO={todayISO} day={day} now={now} />
+          <MomentTasks todayISO={todayISO} day={day} now={now} />
+        </NowAndNextCard>
+      )}
 
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1">
@@ -281,6 +288,7 @@ export default function TodayPage() {
         </ol>
       )}
 
+      {isToday && <UpcomingTasks todayISO={todayISO} now={now} />}
       {isToday && <TodayTasks todayISO={todayISO} />}
 
       {day.skipped.length > 0 && (

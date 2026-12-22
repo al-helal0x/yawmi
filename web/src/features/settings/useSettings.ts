@@ -68,3 +68,22 @@ export function useSavePrayerSettings() {
   );
   return { save, isPending: upsert.isPending || update.isPending };
 }
+
+/** Writes a patch of settings after reading the NEWEST row (never from a stale copy). Used by the field-mode switch. */
+export function useSaveSettingsPatch() {
+  const { refetch } = useUserSettings();
+  const upsert = useUpsertRow('user_settings');
+  const update = useUpdateRow('user_settings');
+  const save = useCallback(
+    async (patch: SettingsPatch) => {
+      const fresh = await refetch();
+      if (fresh.isError) throw fresh.error;
+      const row = fresh.data?.[0];
+      if (row) return update.mutateAsync({ id: row.id, patch });
+      const { id: _id, user_id: _u, created_at: _c, updated_at: _up, deleted_at: _d, ...defaults } = defaultSettings();
+      return upsert.mutateAsync({ ...defaults, ...patch });
+    },
+    [refetch, upsert, update],
+  );
+  return { save, isPending: upsert.isPending || update.isPending };
+}

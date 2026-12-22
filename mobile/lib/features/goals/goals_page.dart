@@ -7,6 +7,8 @@ import 'goal_form.dart';
 import 'goal_progress.dart';
 import 'goals_providers.dart';
 import 'goals_strings.dart';
+import 'pace.dart';
+import 'pages_strings.dart';
 import 'quick_log.dart';
 
 class GoalsPage extends ConsumerWidget {
@@ -82,20 +84,51 @@ class _GoalCard extends StatelessWidget {
               ),
             ]),
             const SizedBox(height: 6),
-            if (p.target > 0) ...[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: LinearProgressIndicator(value: p.fraction, minHeight: 8),
-              ),
-              const SizedBox(height: 6),
+            if (!p.usesPages) ...[
+              // minutes goal: exactly as before
+              if (p.target > 0) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(value: p.fraction, minHeight: 8),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  p.completed ? GoalsStrings.completed : '${GoalsStrings.progress(p.doneMin, p.target)} · ${GoalsStrings.remaining(p.remaining)}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ] else
+                Text(GoalsStrings.noTarget, style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 2),
+              Text(GoalsStrings.todayTotal(p.todayMin), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.primary)),
+            ] else ...[
+              if (p.target <= 0 && p.targetPages <= 0)
+                Text(GoalsStrings.noTarget, style: Theme.of(context).textTheme.bodySmall),
+              if (p.target > 0) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(value: p.minutesFraction, minHeight: 8),
+                ),
+                const SizedBox(height: 4),
+                Text('${GoalsStrings.progress(p.doneMin, p.target)} · ${GoalsStrings.remaining(p.remaining)}', style: Theme.of(context).textTheme.bodySmall),
+                const SizedBox(height: 6),
+              ],
+              if (p.targetPages > 0) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(value: p.pagesFraction, minHeight: 8),
+                ),
+                const SizedBox(height: 4),
+                Text('${PagesStrings.progressPages(p.donePages, p.targetPages)} · ${PagesStrings.remainingPages(p.remainingPages)}', style: Theme.of(context).textTheme.bodySmall),
+              ],
+              if (p.completed) Text(GoalsStrings.completed, style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 2),
               Text(
-                p.completed ? GoalsStrings.completed : '${GoalsStrings.progress(p.doneMin, p.target)} · ${GoalsStrings.remaining(p.remaining)}',
-                style: Theme.of(context).textTheme.bodySmall,
+                p.usesMinutes
+                    ? '${GoalsStrings.todayTotal(p.todayMin)} · ${PagesStrings.pagesOf(p.todayPages)}'
+                    : PagesStrings.todayPagesOnly(p.todayPages),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.primary),
               ),
-            ] else
-              Text(GoalsStrings.noTarget, style: Theme.of(context).textTheme.bodySmall),
-            const SizedBox(height: 2),
-            Text(GoalsStrings.todayTotal(p.todayMin), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.primary)),
+            ],
             const SizedBox(height: 8),
             _QuickLogRow(goal: g),
             Align(
@@ -123,20 +156,31 @@ class _QuickLogRow extends StatefulWidget {
 
 class _QuickLogRowState extends State<_QuickLogRow> {
   final _ctrl = TextEditingController();
+  final _pages = TextEditingController();
   String? _error;
 
   @override
   void dispose() {
     _ctrl.dispose();
+    _pages.dispose();
     super.dispose();
   }
 
   Future<void> _log(int minutes) async {
-    await logActivity(widget.goal, minutes);
+    if (!isPagesInputValid(_pages.text)) {
+      setState(() => _error = PagesStrings.pagesInvalid);
+      return;
+    }
+    final pages = goalUsesPages(widget.goal) ? parseQuickPages(_pages.text) : null;
+    await logActivity(widget.goal, minutes, pages: pages);
+    if (pages != null) _pages.clear();
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(GoalsStrings.loggedMinutes(minutes)), duration: const Duration(seconds: 2)));
+      ..showSnackBar(SnackBar(
+        content: Text(pages == null ? GoalsStrings.loggedMinutes(minutes) : '${GoalsStrings.loggedMinutes(minutes)} · ${PagesStrings.loggedPages(pages)}'),
+        duration: const Duration(seconds: 2),
+      ));
   }
 
   Future<void> _submitCustom() async {
@@ -154,6 +198,21 @@ class _QuickLogRowState extends State<_QuickLogRow> {
   @override
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (goalUsesPages(widget.goal)) ...[
+        SizedBox(
+          width: 200,
+          child: TextField(
+            controller: _pages,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              hintText: PagesStrings.logPagesHint,
+              isDense: true,
+              border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+      ],
       Wrap(spacing: 6, runSpacing: 4, children: [
         for (final m in kQuickLogPresets)
           ActionChip(label: Text(GoalsStrings.quickLabel(m)), onPressed: () => _log(m)),

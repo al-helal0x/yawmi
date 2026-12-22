@@ -7,6 +7,9 @@ import { Button, Card, EmptyState, Input, Spinner } from '@/shared/ui';
 import { ErrorNote, Modal, Select, Textarea, fmtDate, fmtMinutes, fmtTime, fromLocalInput, toLocalInput } from '../ideas/ui';
 import { activityPayload, useActivities, useDeleteActivity, useGoals, useSaveActivity } from './hooks';
 import { strings as s } from './strings';
+import { pagesStrings as ps } from './strings.pages';
+import { parseQuickPages } from './quickLog';
+import { usesPages } from './pace';
 
 export function groupByDay(acts: Activity[]): { day: string; items: Activity[]; doneMin: number }[] {
   const map = new Map<string, Activity[]>();
@@ -64,6 +67,9 @@ function ActivityForm({ activity, onClose }: { activity?: Activity; onClose: () 
   const [duration, setDuration] = useState(String(activity?.duration_min ?? 30));
   const [status, setStatus] = useState<ActivityStatus>(activity?.status ?? 'done');
   const [notes, setNotes] = useState(activity?.notes ?? '');
+  const [pages, setPages] = useState(activity?.pages ? String(activity.pages) : '');
+  const linked = goals.find((x) => x.id === goalId);
+  const showPages = !!linked && usesPages(linked);
   const [err, setErr] = useState('');
 
   const onGoal = (id: string) => {
@@ -78,8 +84,10 @@ function ActivityForm({ activity, onClose }: { activity?: Activity; onClose: () 
     if (!title.trim()) return setErr(s.titleRequired);
     if (!iso) return setErr(s.dateInvalid);
     if (!Number.isInteger(d) || d <= 0) return setErr(s.durationInvalid);
+    const pg = showPages ? parseQuickPages(pages) : { ok: true, pages: activity?.pages ?? null };
+    if (!pg.ok) return setErr(ps.pagesInvalid);
     const row = activity ? activityPayload(activity) : { event_id: null };
-    save.mutate({ ...row, title: title.trim(), goal_id: goalId || null, domain, started_at: iso, duration_min: d, status, notes: notes.trim() || null },
+    save.mutate({ ...row, title: title.trim(), goal_id: goalId || null, domain, started_at: iso, duration_min: d, status, notes: notes.trim() || null, pages: pg.pages },
       { onSuccess: onClose, onError: (e) => setErr(e instanceof Error ? e.message : String(e)) });
   };
 
@@ -101,6 +109,7 @@ function ActivityForm({ activity, onClose }: { activity?: Activity; onClose: () 
           <Input label={s.aStarted} type="datetime-local" value={started} onChange={(e) => setStarted(e.target.value)} />
           <Input label={s.aDuration} type="number" min={1} value={duration} onChange={(e) => setDuration(e.target.value)} />
         </div>
+        {showPages && <Input label={ps.aPages} type="number" min={0} inputMode="numeric" value={pages} onChange={(e) => setPages(e.target.value)} />}
         <Textarea label={s.aNotes} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
         <ErrorNote error={err || null} />
         <div className="flex justify-end gap-2">

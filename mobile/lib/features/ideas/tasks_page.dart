@@ -8,7 +8,10 @@ import '../../shared/repo.dart';
 import 'idea_reminders.dart' show syncIdeaPrayerReminder;
 import 'ideas_providers.dart';
 import 'ideas_strings.dart';
+import 'task_form.dart';
+import 'task_groups.dart';
 import 'task_logic.dart';
+import 'task_strings.dart';
 
 class TasksPage extends ConsumerStatefulWidget {
   const TasksPage({super.key});
@@ -59,7 +62,12 @@ class _TasksPageState extends ConsumerState<TasksPage> {
     final cs = Theme.of(context).colorScheme;
     final today = todayIsoOf(DateTime.now());
     return Scaffold(
-      appBar: AppBar(title: const Text(IdeasStrings.tasksTitle)),
+      appBar: AppBar(
+        title: const Text(IdeasStrings.tasksTitle),
+        actions: [
+          IconButton(tooltip: TaskStrings.addMany, icon: const Icon(Icons.playlist_add), onPressed: () => showBatchTasksForm(context)),
+        ],
+      ),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
@@ -103,7 +111,18 @@ class _TasksPageState extends ConsumerState<TasksPage> {
                 children: [
                   if (lists.open.isEmpty)
                     const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Center(child: Text(IdeasStrings.tasksNoneOpen))),
-                  for (final t in lists.open) _TaskTile(task: t, today: today, onApply: _apply, onPickDue: _pickDue),
+                  // tasks without a group first; each named group has a collapsible header (ticking a header ticks nothing)
+                  for (final g in groupTasks(lists.open))
+                    if (g.name == null)
+                      for (final t in g.tasks) _TaskTile(task: t, today: today, onApply: _apply, onPickDue: _pickDue)
+                    else
+                      ExpansionTile(
+                        key: PageStorageKey<String>('task-group:${g.name}'),
+                        initiallyExpanded: true,
+                        tilePadding: EdgeInsets.zero,
+                        title: Text('${g.name} ${TaskStrings.groupCount(g.tasks.length)}', style: Theme.of(context).textTheme.titleSmall),
+                        children: [for (final t in g.tasks) _TaskTile(task: t, today: today, onApply: _apply, onPickDue: _pickDue)],
+                      ),
                   if (lists.done.isNotEmpty)
                     ExpansionTile(
                       initiallyExpanded: false,
@@ -135,6 +154,8 @@ class _TaskTile extends StatelessWidget {
     final urgent = isUrgent(task);
     final overdue = !done && isOverdue(task, today);
     final due = task.remindDate;
+    final moment = taskMomentLabel(task);
+    final before = taskBeforeLabel(task);
     return Card(
       margin: const EdgeInsets.only(bottom: 6),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -151,19 +172,27 @@ class _TaskTile extends StatelessWidget {
             fontWeight: urgent && !done ? FontWeight.bold : null,
           ),
         ),
-        subtitle: due == null
+        subtitle: (due == null && moment == null)
             ? null
-            : Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: InputChip(
-                  visualDensity: VisualDensity.compact,
-                  avatar: Icon(Icons.event, size: 16, color: overdue ? cs.error : null),
-                  label: Text(dueLabel(due, today), style: TextStyle(color: overdue ? cs.error : null, fontSize: 12)),
-                  onPressed: done ? null : () => onPickDue(task),
-                  onDeleted: done ? null : () => onApply(task, setDuePatch(null)),
-                  deleteButtonTooltipMessage: IdeasStrings.taskClearDue,
-                ),
-              ),
+            : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (due != null)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: InputChip(
+                      visualDensity: VisualDensity.compact,
+                      avatar: Icon(Icons.event, size: 16, color: overdue ? cs.error : null),
+                      label: Text(dueLabel(due, today), style: TextStyle(color: overdue ? cs.error : null, fontSize: 12)),
+                      onPressed: done ? null : () => onPickDue(task),
+                      onDeleted: done ? null : () => onApply(task, setDuePatch(null)),
+                      deleteButtonTooltipMessage: IdeasStrings.taskClearDue,
+                    ),
+                  ),
+                if (moment != null || before != null)
+                  Text(
+                    [if (moment != null) moment, if (before != null) '${TaskStrings.remindBefore}: $before'].join(' · '),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+              ]),
         onTap: () => context.push('/ideas/${task.id}'),
         trailing: done
             ? null
@@ -175,6 +204,7 @@ class _TaskTile extends StatelessWidget {
                 ),
                 if (due == null)
                   IconButton(tooltip: IdeasStrings.taskSetDue, icon: const Icon(Icons.event_outlined), onPressed: () => onPickDue(task)),
+                IconButton(tooltip: TaskStrings.editMoment, icon: const Icon(Icons.alarm_add_outlined), onPressed: () => showTaskForm(context, task)),
               ]),
       ),
     );

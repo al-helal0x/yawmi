@@ -38,6 +38,7 @@ function valueOk(c: ColSpec, v: unknown): boolean {
     case 'ts': return !Number.isNaN(ts(v));
     case 'date': return typeof v === 'string' && DATE_RE.test(v) && !Number.isNaN(Date.parse(v));
     case 'tags': return Array.isArray(v) && v.every((x) => typeof x === 'string');
+    case 'ints': return Array.isArray(v) && v.length <= 5 && v.every((x) => typeof x === 'number' && Number.isInteger(x) && x >= 1 && x <= 43200);
     case 'json': return v !== null && typeof v === 'object' && !Array.isArray(v);
     case 'enum': return typeof v === 'string' && !!c.enumValues?.includes(v);
     default: return false;

@@ -30,6 +30,6 @@ final goalProgressProvider = Provider<AsyncValue<List<GoalProgress>>>((ref) {
 });
 
 /// Quick log for [goal]: `started_at` = [at] (default now), `status = done`, domain = the goal's, `duration_min` = [minutes].
-Future<Activity> logActivity(Goal goal, int minutes, {DateTime? at}) {
-  return repoOf<Activity>().upsert(quickLogActivity(goal, minutes, now: at));
+Future<Activity> logActivity(Goal goal, int minutes, {DateTime? at, int? pages}) {
+  return repoOf<Activity>().upsert(quickLogActivity(goal, minutes, now: at, pages: pages));
 }

@@ -5,6 +5,9 @@ import '../../shared/models/models.dart';
 import '../../shared/repo.dart';
 import 'goals_providers.dart';
 import 'goals_strings.dart';
+import 'pace.dart';
+import 'pages_strings.dart';
+import 'quick_log.dart';
 
 Future<void> showActivityLogSheet(BuildContext context, Goal goal) async {
   await showModalBottomSheet<void>(
@@ -25,18 +28,28 @@ class _ActivityLogSheet extends ConsumerStatefulWidget {
 
 class _ActivityLogSheetState extends ConsumerState<_ActivityLogSheet> {
   final _custom = TextEditingController();
+  final _pages = TextEditingController();
+  String? _pagesErr;
 
   @override
   void dispose() {
     _custom.dispose();
+    _pages.dispose();
     super.dispose();
   }
 
   Future<void> _addCustom() async {
     final m = int.tryParse(_custom.text.trim());
     if (m == null || m <= 0) return;
-    await logActivity(widget.goal, m);
+    if (!isPagesInputValid(_pages.text)) {
+      setState(() => _pagesErr = PagesStrings.pagesInvalid);
+      return;
+    }
+    final pages = goalUsesPages(widget.goal) ? parseQuickPages(_pages.text) : null;
+    setState(() => _pagesErr = null);
+    await logActivity(widget.goal, m, pages: pages);
     _custom.clear();
+    _pages.clear();
   }
 
   String _fmt(DateTime d) {
@@ -80,6 +93,20 @@ class _ActivityLogSheetState extends ConsumerState<_ActivityLogSheet> {
                 FilledButton(onPressed: _addCustom, child: const Text(GoalsStrings.logAdd)),
               ]),
             ),
+            if (goalUsesPages(widget.goal))
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: TextField(
+                  controller: _pages,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: PagesStrings.fieldPagesOptional,
+                    errorText: _pagesErr,
+                    isDense: true,
+                    border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
+                  ),
+                ),
+              ),
             Expanded(
               child: mine.isEmpty
                   ? const Center(child: Text(GoalsStrings.logEmpty))
@@ -88,7 +115,7 @@ class _ActivityLogSheetState extends ConsumerState<_ActivityLogSheet> {
                       itemBuilder: (_, i) {
                         final a = mine[i];
                         return ListTile(
-                          title: Text('${a.durationMin} ${GoalsStrings.minutesShort}'),
+                          title: Text(a.pages == null ? '${a.durationMin} ${GoalsStrings.minutesShort}' : '${a.durationMin} ${GoalsStrings.minutesShort} · ${PagesStrings.pagesOf(a.pages!)}'),
                           subtitle: Text(_fmt(a.startedAt)),
                           trailing: IconButton(
                             tooltip: GoalsStrings.logDelete,

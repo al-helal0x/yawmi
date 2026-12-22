@@ -1,5 +1,7 @@
 // OWNER: Member 2 — prayer-times fetching (pure-ish, injectable for tests).
-//   1) in-memory cache  2) Edge Function `prayer-times` (signed-in)  3) Aladhan directly (Demo, or edge failure)
+//   1) in-memory cache  2) Edge Function `prayer-times` (signed-in)  3) Demo only: Aladhan directly (there is no server in Demo).
+// Round E, contract phase4_field.md §7: a failure of the function NEVER makes the app call Aladhan (it would send the coordinates to a third party).
+// On failure: the `prayer_cache` row of the SAME date if there is one, otherwise an error (no prayer blocks for that date, nothing extrapolated).
 import { supabase } from '@/shared/lib/supabase';
 import { isDemo } from '@/shared/lib/env';
 import type { PrayerDay } from '@/shared/types/entities';
@@ -61,12 +63,20 @@ export interface PrayerDeps {
   fetchImpl?: typeof fetch;
   /** Calls the `prayer-times` Edge Function; return null/throw to fall back. Defaults to supabase when not in Demo. */
   invokeEdge?: ((body: { date: string; latitude: number; longitude: number; method: number }) => Promise<unknown>) | null;
+  /** Reads the `prayer_cache` row of the same date (any location) after a function failure; null = none. Defaults to supabase when not in Demo. */
+  readSameDay?: ((dateISO: string) => Promise<unknown>) | null;
 }
 
 const defaultInvoke: NonNullable<PrayerDeps['invokeEdge']> = async (body) => {
   const { data, error } = await supabase.functions.invoke('prayer-times', { body });
   if (error) throw error;
   return data;
+};
+
+const defaultReadSameDay: NonNullable<PrayerDeps['readSameDay']> = async (dateISO) => {
+  const { data, error } = await supabase.from('prayer_cache').select('*').eq('date', dateISO).order('updated_at', { ascending: false }).limit(1);
+  if (error) throw error;
+  return data?.[0] ?? null;
 };
 
 export async function fetchAladhan(q: PrayerQuery, fetchImpl: typeof fetch = fetch): Promise<PrayerDay> {
@@ -90,9 +100,20 @@ export async function fetchPrayerDay(q: PrayerQuery, deps: PrayerDeps = {}): Pro
       const data = await invoke({ date: q.dateISO, latitude: q.latitude, longitude: q.longitude, method: q.method });
       const t = parseEdgeRow(data);
       if (t) row = toRow(q, t, typeof (data as { id?: unknown }).id === 'string' ? (data as { id: string }).id : undefined);
-    } catch { /* fall through to Aladhan */ }
+    } catch { /* handled below: same-day stored row or nothing */ }
   }
-  if (!row) row = await fetchAladhan(q, deps.fetchImpl);
+  if (invoke) {
+    if (row) { cache.set(key, row); return row; }
+    // The function failed: only the stored row of the same date may be used, and it is not memoised (the next call tries the function again).
+    const read = deps.readSameDay === undefined ? defaultReadSameDay : deps.readSameDay;
+    try {
+      const stored = read ? await read(q.dateISO) : null;
+      const t = parseEdgeRow(stored);
+      if (t) return toRow(q, t, typeof (stored as { id?: unknown }).id === 'string' ? (stored as { id: string }).id : undefined);
+    } catch { /* no stored row either */ }
+    throw new Error('prayer-times unavailable');
+  }
+  row = await fetchAladhan(q, deps.fetchImpl);
   cache.set(key, row);
   return row;
 }

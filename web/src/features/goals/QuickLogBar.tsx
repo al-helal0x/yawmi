@@ -2,19 +2,25 @@
 import { useState } from 'react';
 import type { Goal } from '@/shared/types/entities';
 import { useSaveActivity } from './hooks';
-import { parseQuickMinutes, QUICK_MINUTES, quickLogPayload } from './quickLog';
+import { parseQuickMinutes, parseQuickPages, QUICK_MINUTES, quickLogPayload } from './quickLog';
+import { usesPages } from './pace';
+import { pagesStrings as ps } from './strings.pages';
 import { strings as s } from './strings';
 
 export default function QuickLog({ goal, todayMin }: { goal: Goal; todayMin: number }) {
   const save = useSaveActivity();
   const [custom, setCustom] = useState('');
+  const [pages, setPages] = useState('');
   const [err, setErr] = useState('');
   const [saved, setSaved] = useState<number | null>(null);
+  const [savedPages, setSavedPages] = useState<number | null>(null);
 
   const log = (m: number) => {
     setErr('');
-    save.mutate(quickLogPayload(goal, m), {
-      onSuccess: () => { setSaved(m); setCustom(''); },
+    const p = usesPages(goal) ? parseQuickPages(pages) : { ok: true, pages: null };
+    if (!p.ok) return setErr(ps.quickPagesInvalid);
+    save.mutate(quickLogPayload(goal, m, new Date(), p.pages), {
+      onSuccess: () => { setSaved(m); setSavedPages(p.pages); setCustom(''); setPages(''); },
       onError: (e) => setErr(e instanceof Error ? e.message : String(e)),
     });
   };
@@ -35,10 +41,14 @@ export default function QuickLog({ goal, todayMin }: { goal: Goal; todayMin: num
             className="w-16 rounded-lg border border-slate-200 px-2 py-1 text-xs outline-none focus:border-brand" />
           <button type="submit" className={chip} disabled={save.isPending || !custom.trim()}>{s.quickAdd}</button>
         </form>
+        {usesPages(goal) && (
+          <input value={pages} onChange={(e) => { setPages(e.target.value); setErr(''); }} inputMode="numeric" placeholder={ps.quickPages} aria-label={ps.quickPages} dir="ltr"
+            className="w-28 rounded-lg border border-slate-200 px-2 py-1 text-xs outline-none focus:border-brand" />
+        )}
       </div>
       <div className="mt-1 flex flex-wrap gap-3 text-xs">
         {todayMin > 0 && <span className="text-muted" data-testid="goal-today">{s.quickToday(todayMin)}</span>}
-        {saved != null && !err && <span className="text-green-700" role="status">{s.quickSaved(saved)}</span>}
+        {saved != null && !err && <span className="text-green-700" role="status">{savedPages != null ? ps.quickSavedPages(saved, savedPages) : s.quickSaved(saved)}</span>}
         {err && <span className="text-red-600" role="alert">{err}</span>}
       </div>
     </div>

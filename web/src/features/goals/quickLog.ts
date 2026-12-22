@@ -13,10 +13,12 @@ export function parseQuickMinutes(raw: string): number | null {
 }
 
 /** The activity a quick log creates: started_at = now, done, domain = the goal's domain. Every column explicit (Demo applies no DB defaults). */
-export function quickLogPayload(goal: Pick<Goal, 'id' | 'title' | 'domain'>, minutes: number, now: Date = new Date()) {
+export function quickLogPayload(goal: Pick<Goal, 'id' | 'title' | 'domain'>, minutes: number, now: Date = new Date(), pages: number | null = null) {
   return {
     goal_id: goal.id, title: goal.title, domain: goal.domain, started_at: now.toISOString(),
     duration_min: minutes, status: 'done' as const, event_id: null, notes: null,
+    // `pages` only when given: a goal counted in minutes writes exactly the old payload
+    ...(pages != null && pages > 0 ? { pages } : {}),
   };
 }
 
@@ -31,4 +33,15 @@ export function doneToday(activities: Activity[], now: Date, goalId?: string): n
     if (t.getFullYear() === y && t.getMonth() === m && t.getDate() === d) sum += a.duration_min;
   }
   return sum;
+}
+
+export const MAX_QUICK_PAGES = 100000;
+/** optional pages field: empty → { ok, pages: null } (nothing recorded); a whole number 1..100000 → pages; 0 → nothing; anything else → not ok */
+export function parseQuickPages(raw: string): { ok: boolean; pages: number | null } {
+  const t = raw.trim().replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+  if (t === '') return { ok: true, pages: null };
+  if (!/^\d+$/.test(t)) return { ok: false, pages: null };
+  const n = Number(t);
+  if (n > MAX_QUICK_PAGES) return { ok: false, pages: null };
+  return { ok: true, pages: n === 0 ? null : n };
 }

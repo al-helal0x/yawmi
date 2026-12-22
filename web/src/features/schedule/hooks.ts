@@ -24,6 +24,9 @@ export interface UseDay {
   skipped: CalEvent[];
   blocks: EngineBlock[];
   gaps: Gap[];
+  /** Rule P output (round B): generated prayers and the prayers an explicit block replaced. */
+  prayers: import('./engine/prayerBlocks').PrayerBlock[];
+  suppressed: import('@/shared/constants/phase4').PrayerKey[];
   prayer: PrayerDay | undefined;
   dayStart: Date;
   dayEnd: Date;

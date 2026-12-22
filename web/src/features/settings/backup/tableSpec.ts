@@ -1,6 +1,6 @@
 // OWNER: Member 2 — column specs for the 11 synced tables, transcribed from contracts/schema.sql (+ 0007).
 // Column DSL:  type + flag.   '!' = NOT NULL without a default (required)   '?' = nullable   '' = NOT NULL with a default.
-//   types: uuid text int float bool ts date tags json, or  e:<enum>
+//   types: uuid text int float bool ts date tags ints json, or  e:<enum>   (ints = integer[] such as ideas.remind_before_min)
 import { ActivityStatusValues, BlockKindValues, EndModeValues, EventStatusValues, GoalDomainValues, IdeaKindValues, IdeaSourceValues, IdeaStatusValues, PlaceKindValues, PrayerNameValues, SleepSourceValues, StartModeValues, ThemePrefValues, TripSourceValues } from '@/shared/types/enums';
 import { TABLES, type TableName } from '@/shared/types/entities';
 
@@ -10,6 +10,7 @@ export const ENUMS: Record<string, readonly string[]> = {
   idea_status: IdeaStatusValues, idea_source: IdeaSourceValues, trip_source: TripSourceValues, sleep_source: SleepSourceValues, theme_pref: ThemePrefValues,
   anchor_side: ['before', 'after'],
   prayer_venue: ['mosque_home', 'mosque_campus', 'mosque_travel'],
+  goal_unit: ['minutes', 'pages', 'both'],
 };
 
 /** Columns every table has. `user_id` is deliberately absent: it is always stripped (the owner is the current user). */
@@ -23,9 +24,15 @@ const T: Record<TableName, Record<string, string>> = {
     bedtime_prayer: 'e:prayer_name?', bedtime_offset_min: 'int', wake_prayer: 'e:prayer_name?', wake_offset_min: 'int', trip_margin_min: 'int',
     // Phase 4 (optional; null = generated prayer blocks are off)
     prayer_settings: 'json?',
+    // Phase 4 round E (optional; the DB defaults apply when absent: field mode off, no skipped questions)
+    field_mode: 'bool', field_state: 'json',
   },
   places: { name: 'text!', kind: 'e:place_kind', latitude: 'float!', longitude: 'float!', radius_m: 'int', note: 'text?', prayer_venue: 'e:prayer_venue?' },
-  goals: { title: 'text!', domain: 'e:goal_domain', weekly_target_min: 'int', color: 'text?', active: 'bool' },
+  goals: {
+    title: 'text!', domain: 'e:goal_domain', weekly_target_min: 'int', color: 'text?', active: 'bool',
+    // Phase 4 round E (optional): goals in pages
+    unit: 'e:goal_unit', weekly_target_pages: 'int',
+  },
   routines: {
     title: 'text!', kind: 'e:block_kind', day_of_week: 'int!', sort_order: 'int', start_mode: 'e:start_mode', start_time: 'text?', start_prayer: 'e:prayer_name?', start_offset_min: 'int',
     end_mode: 'e:end_mode', end_time: 'text?', end_prayer: 'e:prayer_name?', end_offset_min: 'int', duration_min: 'int?', place_id: 'uuid?', companion_goal_id: 'uuid?', color: 'text?', active: 'bool',
@@ -42,11 +49,15 @@ const T: Record<TableName, Record<string, string>> = {
   },
   trips: { from_place_id: 'uuid?', to_place_id: 'uuid?', started_at: 'ts!', ended_at: 'ts?', duration_min: 'int?', distance_m: 'int?', source: 'e:trip_source', notes: 'text?' },
   sleep_logs: { sleep_start: 'ts!', sleep_end: 'ts!', source: 'e:sleep_source', quality: 'int?', notes: 'text?' },
-  activities: { goal_id: 'uuid?', title: 'text!', domain: 'e:goal_domain', started_at: 'ts!', duration_min: 'int', status: 'e:activity_status', event_id: 'uuid?', notes: 'text?' },
+  activities: { goal_id: 'uuid?', title: 'text!', domain: 'e:goal_domain', started_at: 'ts!', duration_min: 'int', status: 'e:activity_status', event_id: 'uuid?', notes: 'text?',
+    pages: 'int?',   // Phase 4 round E (optional)
+  },
   journal_entries: { entry_date: 'date!', body: 'text', mood: 'int?', energy: 'int?', audio_path: 'text?' },
   ideas: {
     title: 'text!', body: 'text?', kind: 'e:idea_kind', status: 'e:idea_status', priority: 'int', tags: 'tags', source: 'e:idea_source', remind_at: 'ts?', link_url: 'text?', meta: 'json',
     pinned: 'bool', remind_prayer: 'e:prayer_name?', remind_offset_min: 'int', remind_date: 'date?',
+    // Phase 4 round E (optional): reminders before the due moment (at most 5, 1..43200 minutes) and the batch name
+    remind_before_min: 'ints', group_name: 'text?',
   },
   prayer_cache: { date: 'date!', latitude: 'float!', longitude: 'float!', method: 'int!', fajr: 'text!', sunrise: 'text!', dhuhr: 'text!', asr: 'text!', maghrib: 'text!', isha: 'text!' },
 };

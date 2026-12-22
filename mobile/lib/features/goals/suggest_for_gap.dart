@@ -5,6 +5,8 @@ import '../../shared/models/models.dart';
 import '../../shared/phase4.dart' show kMinGapMin;
 import 'habit.dart';
 import 'habit_strings.dart';
+import 'pace.dart';
+import 'pages_strings.dart';
 
 const int _kMaxSuggestionMin = 120;
 const int _kMaxResults = 3;
@@ -30,19 +32,23 @@ const Map<GoalDomain, String> _domainWithArticle = {
   GoalDomain.other: '',
 };
 
-String _reasonAr(Goal g, int remaining) {
+String _whatOf(Goal g) {
   final art = _domainWithArticle[g.domain] ?? '';
-  final what = art.isNotEmpty ? 'هدف $art' : 'هدف «${g.title}»';
-  return 'متبقي لك $remaining دقيقة من $what هذا الأسبوع';
+  return art.isNotEmpty ? 'هدف $art' : 'هدف «${g.title}»';
 }
 
+String _reasonAr(Goal g, int remaining) => 'متبقي لك $remaining دقيقة من ${_whatOf(g)} هذا الأسبوع';
+
 class _Scored {
-  _Scored(this.goal, this.remaining, this.score, this.lastActivity, this.habit);
+  _Scored(this.goal, this.remaining, this.score, this.lastActivity, this.habit, this.pagesOnly, this.paceTenths);
   final Goal goal;
+  /// Minutes left (pages left when [pagesOnly]).
   final int remaining;
   final double score;
   final DateTime? lastActivity; // null = never => treated as oldest
   final int habit; // habit_count (0 when [now] is not given)
+  final bool pagesOnly; // goal counted only in pages (no minutes target to use)
+  final int? paceTenths; // reading pace of a pages/both goal, null = unknown
 }
 
 /// Top-3 suggestions for a free gap of [gapMin] minutes.
@@ -67,13 +73,17 @@ List<Suggestion> suggestForGap({
 
   final scored = <_Scored>[];
   for (final g in goals) {
-    if (!g.active || g.deletedAt != null || g.weeklyTargetMin <= 0) continue;
+    if (!g.active || g.deletedAt != null) continue;
+    // A goal counted in pages without a usable minutes target is measured in pages; every other goal exactly as before.
+    final pagesOnly = goalUsesPages(g) && g.weeklyTargetPages > 0 && (!goalUsesMinutes(g) || g.weeklyTargetMin <= 0);
+    if (!pagesOnly && (!goalUsesMinutes(g) || g.weeklyTargetMin <= 0)) continue;
     final mine = done.where((a) => a.goalId == g.id).toList();
     final doneMin = mine.where(inWeek).fold<int>(0, (s, a) => s + a.durationMin);
-    final remaining = g.weeklyTargetMin - doneMin;
+    final donePages = pagesOnly ? mine.where(inWeek).fold<int>(0, (s, a) => s + (a.pages ?? 0)) : 0;
+    final remaining = pagesOnly ? g.weeklyTargetPages - donePages : g.weeklyTargetMin - doneMin;
     if (remaining <= 0) continue;
 
-    var score = remaining / g.weeklyTargetMin;
+    var score = remaining / (pagesOnly ? g.weeklyTargetPages : g.weeklyTargetMin);
     var habit = 0;
     if (now != null) {
       habit = habitCountOfGoal(activities, g.id, now);
@@ -89,7 +99,8 @@ List<Suggestion> suggestForGap({
     for (final a in mine) {
       if (last == null || a.startedAt.isAfter(last)) last = a.startedAt;
     }
-    scored.add(_Scored(g, remaining, score, last, habit));
+    final tenths = goalUsesPages(g) ? paceTenthsOfGoal(activities, g.id, now ?? DateTime.now()) : null;
+    scored.add(_Scored(g, remaining, score, last, habit, pagesOnly, tenths));
   }
 
   scored.sort((a, b) {
@@ -107,13 +118,22 @@ List<Suggestion> suggestForGap({
   });
 
   return scored.take(_kMaxResults).map((s) {
-    final raw = [s.remaining, gapMin, _kMaxSuggestionMin].reduce((a, b) => a < b ? a : b);
+    final raw = s.pagesOnly
+        ? (gapMin < _kMaxSuggestionMin ? gapMin : _kMaxSuggestionMin)
+        : [s.remaining, gapMin, _kMaxSuggestionMin].reduce((a, b) => a < b ? a : b);
+    var reason = s.pagesOnly ? PagesStrings.reasonPages(s.remaining, _whatOf(s.goal)) : _reasonAr(s.goal, s.remaining);
+    if (s.habit >= 2) reason = HabitStrings.withHabit(reason);
+    final t = s.paceTenths;
+    if (t != null) {
+      final pages = pagesForGap(gapMin, t);
+      if (pages > 0) reason = PagesStrings.withApprox(reason, pages);
+    }
     return Suggestion(
       goalId: s.goal.id,
       title: s.goal.title,
       domain: s.goal.domain,
       minutes: _roundTo5(raw),
-      reason: s.habit >= 2 ? HabitStrings.withHabit(_reasonAr(s.goal, s.remaining)) : _reasonAr(s.goal, s.remaining),
+      reason: reason,
     );
   }).toList();
 }

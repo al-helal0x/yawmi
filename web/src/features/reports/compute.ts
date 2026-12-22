@@ -15,12 +15,13 @@ import { DEFAULT_TRIP_MARGIN_MIN } from '@/shared/constants/phase3';
 import { routeStats, type RouteStat } from '../places/tripStats';
 import type { PrayerDay } from '@/shared/types/entities';
 import type { PrayerName } from '@/shared/types/enums';
+import { usesPages } from '../goals/pace';
 
 export interface WeeklyReport {
   week_start: string; week_end: string;
   commute_min: number; free_min: number; invested_min: number;
   activities_count: number; ideas_captured: number; avg_sleep_min: number;
-  goals: { goal_id: string; title: string; domain: GoalDomain; target_min: number; done_min: number }[];
+  goals: { goal_id: string; title: string; domain: GoalDomain; target_min: number; done_min: number; /** only for goals counted in pages (unit pages|both) */ pages?: { target: number; done: number } }[];
   by_domain: Record<GoalDomain, number>;
   daily: { date: string; invested_min: number; sleep_min: number; mood: number | null; energy: number | null }[];
 }
@@ -59,9 +60,11 @@ export function computeWeeklyReport(data: ReportData, weekStart: string, commute
   const done = live(data.activities).filter((a) => a.status === 'done' && inWeek(a.started_at));
   const by_domain = Object.fromEntries(GoalDomainValues.map((d) => [d, 0])) as Record<GoalDomain, number>;
   const perGoal = new Map<string, number>();
+  const perGoalPages = new Map<string, number>();
   for (const a of done) {
     by_domain[a.domain] += a.duration_min;
     if (a.goal_id) perGoal.set(a.goal_id, (perGoal.get(a.goal_id) ?? 0) + a.duration_min);
+    if (a.goal_id && a.pages) perGoalPages.set(a.goal_id, (perGoalPages.get(a.goal_id) ?? 0) + a.pages);
   }
 
   const sleepByDay = new Map<string, number>(); // keyed by wake-up date
@@ -94,7 +97,8 @@ export function computeWeeklyReport(data: ReportData, weekStart: string, commute
     activities_count: done.length,
     ideas_captured: live(data.ideas).filter((i) => inWeek(i.created_at)).length,
     avg_sleep_min: sleepDays.length ? Math.round(sleepDays.reduce((a, b) => a + b, 0) / sleepDays.length) : 0,
-    goals: live(data.goals).filter((g) => g.active).map((g) => ({ goal_id: g.id, title: g.title, domain: g.domain, target_min: g.weekly_target_min, done_min: perGoal.get(g.id) ?? 0 })),
+    goals: live(data.goals).filter((g) => g.active).map((g) => ({ goal_id: g.id, title: g.title, domain: g.domain, target_min: g.weekly_target_min, done_min: perGoal.get(g.id) ?? 0,
+      ...(usesPages(g) ? { pages: { target: g.weekly_target_pages ?? 0, done: perGoalPages.get(g.id) ?? 0 } } : {}) })),
     by_domain, daily,
   };
 }
@@ -156,7 +160,7 @@ export function elapsedDays(weekStart: string, today: string): number {
   return Math.round((hhmmOn(today, '12:00').getTime() - hhmmOn(weekStart, '12:00').getTime()) / 86400000) + 1;
 }
 
-export interface GoalBar { goal_id: string; title: string; domain: GoalDomain; target_min: number; done_min: number; expected_min: number; pct: number }
+export interface GoalBar { goal_id: string; title: string; domain: GoalDomain; target_min: number; done_min: number; expected_min: number; pct: number; pages?: { target: number; done: number } }
 /** Widget 4: goals with a target, most behind first (lowest done/target), with the “expected by today” mark. */
 export function goalBars(goals: WeeklyReport['goals'], weekStart: string, today: string): GoalBar[] {
   const el = elapsedDays(weekStart, today);

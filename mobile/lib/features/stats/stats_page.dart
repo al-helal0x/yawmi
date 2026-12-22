@@ -430,7 +430,14 @@ class _GoalsCard extends StatelessWidget {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
                       Expanded(child: Text(g.goal.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                      Text('${g.doneMin} / ${g.target} ${StatsStrings.minutesUnit}', style: Theme.of(context).textTheme.bodySmall),
+                      Text(
+                        g.target > 0
+                            ? (g.hasPages
+                                ? '${g.doneMin} / ${g.target} ${StatsStrings.minutesUnit} · ${StatsStrings.pagesOf(g.donePages, g.targetPages)}'
+                                : '${g.doneMin} / ${g.target} ${StatsStrings.minutesUnit}')
+                            : StatsStrings.pagesOf(g.donePages, g.targetPages),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
                     ]),
                     const SizedBox(height: 4),
                     SizedBox(
