@@ -1,5 +1,6 @@
 // OWNER: Member 4. /settings — profile, location, prayer method, reminders, trip tracking, export, sign-out, sync.
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -171,6 +172,22 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     subtitle: Text('${SettingsStrings.lastSync}: ${SyncEngine.instance.lastSyncedAt?.toLocal().toString().split('.').first ?? SettingsStrings.never}'),
                     trailing: TextButton(onPressed: status == SyncStatus.syncing ? null : () => syncNow(), child: const Text('مزامنة الآن')),
                   ),
+                  Builder(builder: (_) {
+                    final reason = syncReasonText(SyncEngine.instance.lastError);
+                    if (reason == null || status == SyncStatus.idle || status == SyncStatus.syncing) return const SizedBox.shrink();
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('السبب التقني:', style: theme.textTheme.bodySmall),
+                        SelectableText(reason, textDirection: TextDirection.ltr, style: theme.textTheme.bodySmall),
+                        TextButton.icon(
+                          onPressed: () => Clipboard.setData(ClipboardData(text: reason)),
+                          icon: const Icon(Icons.copy, size: 16),
+                          label: const Text('نسخ السبب'),
+                        ),
+                      ]),
+                    );
+                  }),
                   title(SettingsStrings.account),
                   if (email != null) Text('${SettingsStrings.signedInAs}: $email', textDirection: TextDirection.ltr),
                   const SizedBox(height: 8),

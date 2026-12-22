@@ -46,3 +46,18 @@ String settingsFormKey(UserSettings s) => jsonEncode(s.toJson()
   ..remove('prayer_settings')
   ..remove('field_state')
   ..remove('updated_at'));
+
+
+/// The sync failure reason shown in Settings (so a failure is never a bare "sync failed"). Pure: masks UUIDs and long token-like strings,
+/// collapses whitespace and cuts to 400 characters. Never includes row content by itself (the engine only keeps the exception text).
+String? syncReasonText(String? raw) {
+  if (raw == null) return null;
+  var t = raw
+      .replaceAll(RegExp(r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'), '<id>')
+      .replaceAll(RegExp(r'eyJ[A-Za-z0-9_\-]{10,}(\.[A-Za-z0-9_\-]{5,}){0,2}'), '<token>')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+  if (t.isEmpty) return null;
+  if (t.length > 400) t = '${t.substring(0, 400)}…';
+  return t;
+}
