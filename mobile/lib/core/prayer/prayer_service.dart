@@ -1,5 +1,7 @@
-// OWNER: Member 4. Prayer times: local cache -> Edge Function `prayer-times` (signed-in) -> Aladhan directly
-// (Demo / Edge failure) -> static fallback. Never throws: the UI always gets a PrayerDay.
+// OWNER: Member 4. Prayer times: local cache -> Edge Function `prayer-times` (signed-in) -> any cached row of the same date.
+// Aladhan is called directly ONLY in the Demo (it has no backend); a real build never sends coordinates to a third party
+// (contracts/phase4_field.md §7). With no times at all the UI gets the flagged approximate day (no blocks, a neutral note).
+// Never throws: the UI always gets a PrayerDay.
 import 'dart:async';
 import 'dart:convert';
 
@@ -12,6 +14,7 @@ import '../../shared/models/models.dart';
 import '../../shared/repo.dart';
 import '../../shared/time_utils.dart';
 import '../db/repo_bootstrap.dart' show localDatabase;
+import 'prayer_load_logic.dart';
 import 'prayer_logic.dart';
 
 export 'prayer_logic.dart';
@@ -49,28 +52,31 @@ class PrayerService {
   }
 
   Future<PrayerDay> _load(String iso, double lat, double lng, int method, String key) async {
-    final cached = _memory[key] ?? await _fromRepo(iso, lat, lng, method);
-    if (cached != null) return cached;
+    final load = await resolvePrayerDay(
+      cached: () async => _memory[key] ?? await _fromRepo(iso, lat, lng, method),
+      edge: () => kIsDemo ? Future<PrayerDay?>.value(null) : _fetchEdge(iso, lat, lng, method),
+      sameDate: () => _anyOfDate(iso),
+      direct: kIsDemo ? () => _fetchAladhan(iso, lat, lng, method) : null, // never in a real build
+    );
+    final day = load.day;
+    if (day == null) return fallbackPrayerDay(iso, latitude: lat, longitude: lng, method: method); // flagged: no blocks, a note
+    if (load.source == PrayerSource.direct) {
+      // Demo repos are in memory: safe to keep and reuse.
+      try {
+        await repoOf<PrayerDay>().upsert(day);
+      } catch (_) {}
+    }
+    return day;
+  }
 
-    if (!kIsDemo) {
-      final viaEdge = await _fetchEdge(iso, lat, lng, method);
-      if (viaEdge != null) return viaEdge;
+  /// Any cached row of [iso] (whatever method or place it was fetched for): better than no times at all.
+  Future<PrayerDay?> _anyOfDate(String iso) async {
+    final all = await repoOf<PrayerDay>().list();
+    PrayerDay? best;
+    for (final d in all) {
+      if (d.deletedAt == null && d.date == iso && !isFallbackPrayer(d) && (best == null || d.updatedAt.isAfter(best.updatedAt))) best = d;
     }
-    final direct = await _fetchAladhan(iso, lat, lng, method);
-    if (direct != null) {
-      if (kIsDemo) {
-        // Demo repos are in memory: safe to keep and reuse.
-        try {
-          await repoOf<PrayerDay>().upsert(direct);
-        } catch (_) {}
-      } else {
-        // Signed-in: prayer_cache has unique(user_id,date,method); the Edge Function owns those rows, so
-        // directly fetched times are only kept in memory to avoid a unique-violation when syncing.
-        _memory[key] = direct;
-      }
-      return direct;
-    }
-    return fallbackPrayerDay(iso, latitude: lat, longitude: lng, method: method);
+    return best;
   }
 
   Future<PrayerDay?> _fromRepo(String iso, double lat, double lng, int method) async {

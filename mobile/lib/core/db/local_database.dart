@@ -148,6 +148,17 @@ class LocalDatabase implements SyncStore {
     return [for (final x in r) _decode(x)];
   }
 
+  /// Rows waiting to be sent, per table (only tables with at least one).
+  Future<Map<String, int>> dirtyCounts() async {
+    final out = <String, int>{};
+    for (final t in kSyncTables) {
+      final r = await _db.rawQuery('SELECT COUNT(*) AS n FROM "$t" WHERE dirty = 1');
+      final n = (r.first['n'] as int?) ?? 0;
+      if (n > 0) out[t] = n;
+    }
+    return out;
+  }
+
   @override
   Future<bool> markPushed(String table, String id, String pushedUpdatedAt, Map<String, dynamic> serverRow) async {
     final server = {...serverRow, 'updated_at': normalizeTs(serverRow['updated_at'] as String)};

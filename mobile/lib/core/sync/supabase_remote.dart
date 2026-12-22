@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'sync_core.dart';
+import 'sync_reliability.dart';
 
 class SupabaseSyncRemote implements SyncRemote {
   SupabaseSyncRemote(this._client, {this.timeout = const Duration(seconds: 30)});
@@ -38,9 +39,11 @@ class SupabaseSyncRemote implements SyncRemote {
     } on AuthRetryableFetchException catch (e) {
       throw SyncOfflineException(e);
     } on PostgrestException catch (e) {
+      if (isAuthFailure(code: e.code, message: e.message, status: int.tryParse(e.code ?? ''))) throw SyncAuthException(table, e.message);
       throw SyncRemoteException(table, '${e.code ?? ''} ${e.message}'.trim());
     } on AuthException catch (e) {
-      throw SyncRemoteException(table, e.message);
+      if (isInvalidRefreshToken(message: e.message)) throw SyncSignInAgainException();
+      throw SyncAuthException(table, e.message);
     }
   }
 }

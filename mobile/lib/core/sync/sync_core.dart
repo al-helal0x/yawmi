@@ -13,6 +13,15 @@ class SyncOfflineException implements Exception {
   String toString() => 'SyncOfflineException($cause)';
 }
 
+/// The server did not accept the session (expired / invalid JWT, 401). The engine refreshes the session once and retries once.
+class SyncAuthException implements Exception {
+  SyncAuthException(this.table, [this.message = '']);
+  final String table;
+  final String message;
+  @override
+  String toString() => 'SyncAuthException($table)';
+}
+
 /// Any other remote failure (RLS, constraint, server error...).
 class SyncRemoteException implements Exception {
   SyncRemoteException(this.table, this.message);
@@ -153,6 +162,8 @@ class SyncCore {
       await f();
     } on SyncOfflineException {
       rethrow;
+    } on SyncAuthException {
+      rethrow; // the whole run is repeated after one session refresh
     } on SyncRemoteException catch (e) {
       r.errors.add(e.toString());
     }

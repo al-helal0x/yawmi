@@ -11,6 +11,7 @@ import '../../shared/time_utils.dart';
 import '../settings/settings_providers.dart';
 import 'day_blocks.dart';
 import 'engine/now_and_next.dart';
+import 'field/field_panel.dart';
 import 'now_and_next_view.dart';
 import 'schedule_providers.dart';
 
@@ -89,6 +90,7 @@ class _NowAndNextCardState extends ConsumerState<NowAndNextCard> with WidgetsBin
               if (line1 != null) Text(line1, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
               if (line2 != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(line2)),
               if (line3 != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(line3, style: theme.textTheme.bodySmall)),
+              FieldSection(plan: plan, now: now),
             ]),
           ),
         ]),

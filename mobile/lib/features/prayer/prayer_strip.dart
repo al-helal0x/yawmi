@@ -59,8 +59,22 @@ class _PrayerStripState extends State<PrayerStrip> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final isToday = widget.day.date == '${_now.year.toString().padLeft(4, '0')}-${_now.month.toString().padLeft(2, '0')}-${_now.day.toString().padLeft(2, '0')}';
-    final next = isToday ? nextPrayer(widget.day, _now, tomorrow: widget.tomorrow) : null;
     final approx = isFallbackPrayer(widget.day);
+    // No real times for the day: nothing is shown or extrapolated, only a neutral note (contract phase4_field §7).
+    if (approx) {
+      return Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(children: [
+            Icon(Icons.mosque_outlined, color: scheme.onSurfaceVariant, size: 20),
+            const SizedBox(width: 8),
+            Expanded(child: Text(PrayerStrings.unavailable, style: TextStyle(color: scheme.onSurfaceVariant))),
+          ]),
+        ),
+      );
+    }
+    final next = isToday ? nextPrayer(widget.day, _now, tomorrow: widget.tomorrow) : null;
 
     return Card(
       margin: EdgeInsets.zero,
@@ -110,11 +124,6 @@ class _PrayerStripState extends State<PrayerStrip> {
                   ),
               ],
             ),
-            if (approx)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(PrayerStrings.approximate, style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant)),
-              ),
           ],
         ),
       ),

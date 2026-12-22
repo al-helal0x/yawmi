@@ -2,6 +2,7 @@
 // (conflicts, soft delete, no dirty-row loss, FK table order, offline, pagination).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yawmi/core/sync/sync_core.dart';
+import 'package:yawmi/core/sync/sync_reliability.dart';
 import 'package:yawmi/shared/models/models.dart';
 import 'package:yawmi/shared/registry.dart';
 
@@ -59,6 +60,9 @@ class FakeServer implements SyncRemote {
   final List<String> upsertOrder = [];
   final Set<String> rejectIds = {};
   bool offline = false;
+
+  /// The server does not accept the session (expired JWT): every call raises [SyncAuthException].
+  bool authFails = false;
   int fetchCalls = 0;
   Future<void> Function(String table, List<Map<String, dynamic>> rows)? onUpsert;
   DateTime clock = DateTime.utc(2026, 11, 13, 12);
@@ -74,6 +78,7 @@ class FakeServer implements SyncRemote {
   @override
   Future<List<Map<String, dynamic>>> upsertRows(String table, List<Map<String, dynamic>> rows) async {
     if (offline) throw SyncOfflineException('no network');
+    if (authFails) throw SyncAuthException(table);
     upsertOrder.add(table);
     if (onUpsert != null) await onUpsert!(table, rows);
     for (final r in rows) {
@@ -99,6 +104,7 @@ class FakeServer implements SyncRemote {
   @override
   Future<List<Map<String, dynamic>>> fetchSince(String table, String? since, {required int limit}) async {
     if (offline) throw SyncOfflineException('no network');
+    if (authFails) throw SyncAuthException(table);
     fetchCalls++;
     final rows = tables[table]!.values.where((r) => since == null || !DateTime.parse(r['updated_at'] as String).isBefore(DateTime.parse(since))).toList()
       ..sort((a, b) {
@@ -375,6 +381,38 @@ void main() {
       expect(decideRemote(local: {...row, 'new_column': null}, localDirty: false, remote: row), RemoteDecision.write);
       expect(decideRemote(local: {...row}, localDirty: true, remote: row), RemoteDecision.write);
       expect(decideRemote(local: {...row, 'updated_at': '2026-11-13T13:00:00.000Z'}, localDirty: true, remote: row), RemoteDecision.keepLocal);
+    });
+  });
+
+  group('auth failures (round E)', () {
+    test('an auth failure aborts the run (it is not a per-table error) and keeps every row dirty', () async {
+      fresh();
+      store.putLocal('goals', _goal('قراءة', id: 'g1', updatedAt: local0));
+      server.authFails = true;
+      await expectLater(core.run(), throwsA(isA<SyncAuthException>()));
+      expect(await store.dirtyRows('goals'), isNotEmpty);
+    });
+
+    test('refresh once, retry once: the second run succeeds and nothing is lost', () async {
+      fresh();
+      store.putLocal('goals', _goal('قراءة', id: 'g1', updatedAt: local0));
+      server.authFails = true;
+      var refreshed = 0;
+      final report = await withAuthRetry(() => core.run(), () async {
+        refreshed++;
+        server.authFails = false; // the new session is accepted
+      });
+      expect(refreshed, 1);
+      expect(report.pushed, 1);
+      expect(server.tables['goals']!['g1'], isNotNull);
+    });
+
+    test('the retry is made ONCE: a second auth failure is raised, never a loop', () async {
+      fresh();
+      server.authFails = true;
+      var refreshed = 0;
+      await expectLater(withAuthRetry(() => core.run(), () async => refreshed++), throwsA(isA<SyncAuthException>()));
+      expect(refreshed, 1);
     });
   });
 }

@@ -5,11 +5,12 @@
 //    (foreground timer + Android workmanager), Supabase Realtime events, retry with back-off when offline;
 //  * Demo mode (`kIsDemo`) or no SQLite: nothing runs.
 import 'dart:async';
-import 'dart:io' show Platform;
+import 'dart:io' show Platform, SocketException;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:workmanager/workmanager.dart';
 
@@ -21,8 +22,10 @@ import '../../features/trips/trip_tracker.dart' show initTripTracking, isTripTra
 import '../db/repo_bootstrap.dart' show bootstrapRepos, localDatabase;
 import 'supabase_remote.dart';
 import 'sync_core.dart';
+import 'sync_reliability.dart';
 
 export 'sync_core.dart' show SyncStatus;
+export 'sync_reliability.dart' show SyncEvent, SyncEventLog;
 
 const _kBackgroundTask = 'yawmiSync';
 
@@ -85,9 +88,20 @@ class SyncEngine with WidgetsBindingObserver {
   SyncStatus get status => _status;
   Stream<SyncStatus> get statusStream => _statusCtrl.stream;
 
-  /// Last error message (for a debug/status screen); null when the last run succeeded.
+  /// Last error message (for a debug screen only: it may carry server text, so it is never copied into the diagnostics).
   String? lastError;
   DateTime? lastSyncedAt;
+
+  /// The last 20 events (time, kind, table, code, duration: never row content, e-mail, tokens or coordinates).
+  final SyncEventLog eventLog = SyncEventLog();
+
+  /// True while the refresh token is no longer valid: the person has to sign in again (nothing is deleted).
+  bool needsSignIn = false;
+
+  void _log(SyncEvent e) => eventLog.add(e);
+
+  /// Rows waiting to be sent, per table (only tables with something).
+  Future<Map<String, int>> unsentCounts() async => await localDatabase?.dirtyCounts() ?? const <String, int>{};
 
   SyncCore? _core;
   bool _started = false;
@@ -101,7 +115,7 @@ class SyncEngine with WidgetsBindingObserver {
   int _retryStep = 0;
   StreamSubscription<String>? _writesSub;
   StreamSubscription<AuthState>? _authSub;
-  RealtimeChannel? _channel;
+  RealtimeSupervisor? _realtime;
   final Map<String, Timer> _pullDebounce = {};
 
   bool get _signedIn {
@@ -171,17 +185,36 @@ class SyncEngine with WidgetsBindingObserver {
     if (_foreground) unawaited(syncNow());
   }
 
-  /// Serialises every access to the database/remote (full runs and single-table pulls).
+  /// Serialises every access to the database/remote (full runs and single-table pulls). A job that lasts more than the
+  /// watchdog limit (3 minutes) is left behind: the error goes to the caller and the NEXT job is not blocked.
   Future<T> _exclusive<T>(Future<T> Function() f) {
     final c = Completer<T>();
     _lock = _lock.then((_) async {
       try {
-        c.complete(await f());
+        c.complete(await withWatchdog(f));
       } catch (e, st) {
         c.completeError(e, st);
       }
     });
     return c.future;
+  }
+
+  /// Refreshes the session once (the auth policy). No network = offline (not an error); an invalid refresh token = sign in again.
+  Future<void> _refreshSession() async {
+    try {
+      await Supabase.instance.client.auth.refreshSession();
+    } on AuthRetryableFetchException catch (e) {
+      throw SyncOfflineException(e);
+    } on SocketException catch (e) {
+      throw SyncOfflineException(e);
+    } on TimeoutException catch (e) {
+      throw SyncOfflineException(e);
+    } on http.ClientException catch (e) {
+      throw SyncOfflineException(e);
+    } on AuthException catch (e) {
+      if (isInvalidRefreshToken(message: e.message)) throw SyncSignInAgainException();
+      throw SyncAuthException('auth', e.message);
+    }
   }
 
   Future<void>? _currentRun;
@@ -202,28 +235,39 @@ class SyncEngine with WidgetsBindingObserver {
   Future<void> _runLoop(SyncCore core) async {
     _retry?.cancel();
     _set(SyncStatus.syncing);
+    final watch = Stopwatch()..start();
     try {
+      final changed = <String>{};
       do {
         _runAgain = false;
-        await _exclusive(() => core.run());
+        final report = await _exclusive(() => withAuthRetry(() => core.run(), _refreshSession));
+        changed.addAll(report.changedTables);
       } while (_runAgain);
       lastError = null;
       lastSyncedAt = DateTime.now();
+      needsSignIn = false;
       _retryStep = 0;
+      // a quiet run (nothing moved) is not an event: the log would fill with "ok" lines every minute
+      if (changed.isNotEmpty) _log(SyncEvent(at: lastSyncedAt!, kind: kEvOk, table: changed.length == 1 ? changed.first : null, durationMs: watch.elapsedMilliseconds));
       _set(SyncStatus.idle);
     } on SyncOfflineException catch (e) {
-      lastError = e.toString();
-      _set(SyncStatus.offline);
-      _scheduleRetry();
-    } on SyncPartialFailure catch (e) {
-      lastError = e.toString();
-      _set(SyncStatus.error);
-      _scheduleRetry();
+      _failed(e, watch, SyncStatus.offline);
+    } on SyncSignInAgainException catch (e) {
+      needsSignIn = true;
+      _failed(e, watch, SyncStatus.error, retry: false);
     } catch (e) {
-      lastError = e.toString();
-      _set(SyncStatus.error);
-      _scheduleRetry();
+      // SyncPartialFailure, SyncWatchdogException (left behind, repeated after the usual delay), anything else
+      _failed(e, watch, SyncStatus.error);
     }
+  }
+
+  void _failed(Object e, Stopwatch watch, SyncStatus status, {bool retry = true}) {
+    lastError = e.toString();
+    for (final ev in eventsForError(e, at: DateTime.now(), durationMs: watch.elapsedMilliseconds)) {
+      _log(ev);
+    }
+    _set(status);
+    if (retry) _scheduleRetry();
   }
 
   void _scheduleRetry() {
@@ -237,32 +281,32 @@ class SyncEngine with WidgetsBindingObserver {
   // ---- Realtime (changes made on the web arrive within seconds while the app is open) ----
 
   void _subscribeRealtime() {
-    if (_channel != null) return;
-    try {
-      final ch = Supabase.instance.client.channel('yawmi-sync');
-      for (final t in kSyncTables) {
-        ch.onPostgresChanges(
-          event: PostgresChangeEvent.all,
-          schema: 'public',
-          table: t,
-          callback: (_) => _pullSoon(t),
-        );
-      }
-      ch.subscribe();
-      _channel = ch;
-    } catch (e) {
-      debugPrint('sync: realtime unavailable ($e)');
-    }
+    if (_realtime != null) return;
+    final client = Supabase.instance.client;
+    // The supervisor re-subscribes (5 s, 15 s, then 60 s) when the channel drops, and pulls everything once it is back.
+    _realtime = RealtimeSupervisor(
+      subscribe: (onStatus) {
+        final ch = client.channel('yawmi-sync');
+        for (final t in kSyncTables) {
+          ch.onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: t,
+            callback: (_) => _pullSoon(t),
+          );
+        }
+        ch.subscribe((status, error) => onStatus(status.name, error));
+        return ch;
+      },
+      unsubscribe: (handle) => unawaited(client.removeChannel(handle as RealtimeChannel)),
+      fullPull: () => unawaited(syncNow()),
+      log: _log,
+    )..start();
   }
 
   void _unsubscribeRealtime() {
-    final ch = _channel;
-    _channel = null;
-    if (ch != null) {
-      try {
-        unawaited(Supabase.instance.client.removeChannel(ch));
-      } catch (_) {}
-    }
+    _realtime?.stop();
+    _realtime = null;
   }
 
   void _pullSoon(String table) {

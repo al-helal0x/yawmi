@@ -193,6 +193,12 @@ ImportPlan planImport(
         continue;
       }
 
+      // round E (optional columns): a value the server's CHECK would refuse makes only that row invalid
+      if (fieldColumnsInvalid(table, candidate)) {
+        counts.invalid++;
+        continue;
+      }
+
       Entity entity;
       try {
         entity = f[table]!(candidate);
@@ -354,4 +360,37 @@ String describeWarning(String code) {
       return 'ملف CSV بلا عمود «title» في السطر الأول، فلا شيء يُستورد';
   }
   return code;
+}
+
+bool _isInt(Object? v) => v is int || (v is num && v == v.truncate());
+
+/// The columns of round E (field_mode / field_state, goals.unit / weekly_target_pages, activities.pages,
+/// ideas.remind_before_min / group_name), checked like the server does (migration 0013). A column that is absent is fine:
+/// an old file imports with the defaults. True = the row must be counted as invalid.
+bool fieldColumnsInvalid(String table, Map<String, dynamic> row) {
+  switch (table) {
+    case 'user_settings':
+      final mode = row['field_mode'];
+      final state = row['field_state'];
+      return (mode != null && mode is! bool) || (state != null && state is! Map);
+    case 'goals':
+      final unit = row['unit'];
+      final pages = row['weekly_target_pages'];
+      return (unit != null && unit != 'minutes' && unit != 'pages' && unit != 'both') || (pages != null && (!_isInt(pages) || (pages as num) < 0));
+    case 'activities':
+      final pages = row['pages'];
+      return pages != null && (!_isInt(pages) || (pages as num) < 0);
+    case 'ideas':
+      final before = row['remind_before_min'];
+      final group = row['group_name'];
+      if (before != null) {
+        if (before is! List || before.length > 5) return true;
+        for (final v in before) {
+          if (!_isInt(v) || (v as num) < 1 || v > 43200) return true;
+        }
+      }
+      return group != null && (group is! String || group.isEmpty || group.length > 60);
+    default:
+      return false;
+  }
 }

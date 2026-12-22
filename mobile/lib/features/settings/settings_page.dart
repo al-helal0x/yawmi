@@ -13,6 +13,7 @@ import '../schedule/schedule_reminders.dart';
 import '../places/geofence_service.dart' show LocationAccess;
 import '../trips/trip_tracker.dart' show setTripTrackingEnabled;
 import 'backup/backup_section.dart';
+import 'field_mode_section.dart';
 import 'prayer_settings_section.dart';
 import 'settings_form.dart';
 import 'settings_logic.dart';
@@ -124,6 +125,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 // key: rebuild the form when what it shows changes (e.g. arrives from sync)
                 SettingsForm(key: ValueKey(settingsFormKey(settings)), initial: settings, onboarding: false, onSaved: () {}),
                 const PrayerSettingsSection(),
+                const FieldModeSection(),
                 title(SettingsStrings.reminders),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
@@ -171,6 +173,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     }),
                     subtitle: Text('${SettingsStrings.lastSync}: ${SyncEngine.instance.lastSyncedAt?.toLocal().toString().split('.').first ?? SettingsStrings.never}'),
                     trailing: TextButton(onPressed: status == SyncStatus.syncing ? null : () => syncNow(), child: const Text('مزامنة الآن')),
+                    onTap: () => context.push('/settings/sync-status'),
                   ),
                   Builder(builder: (_) {
                     final reason = syncReasonText(SyncEngine.instance.lastError);
