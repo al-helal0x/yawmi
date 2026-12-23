@@ -1,0 +1,38 @@
+# OWNER: Manager. Run ONCE: creates the permanent Android signing key and hands it over as an artifact (kept 1 day).
+# Then add the 3 values of SECRETS.txt as repository secrets and keep a private backup of the artifact (a lost key = one more uninstall).
+# Running it again creates a DIFFERENT key, which breaks updates again: do not.
+name: Make signing key
+
+on:
+  workflow_dispatch:
+
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Create the key
+        run: |
+          set -e
+          PASS=$(openssl rand -hex 16)
+          keytool -genkeypair -keystore yawmi.jks -storetype PKCS12 -alias yawmi -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass "$PASS" -keypass "$PASS" -dname "CN=Yawmi, O=Yawmi, C=SY"
+          {
+            echo "ANDROID_KEY_ALIAS=yawmi"
+            echo "ANDROID_KEYSTORE_PASSWORD=$PASS"
+            echo "ANDROID_KEYSTORE_BASE64=$(base64 -w0 yawmi.jks)"
+          } > SECRETS.txt
+          keytool -list -keystore yawmi.jks -storepass "$PASS" | head -5
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yawmi-signing-key
+          path: |
+            SECRETS.txt
+            yawmi.jks
+          retention-days: 1

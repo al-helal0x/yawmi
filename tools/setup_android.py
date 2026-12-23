@@ -166,6 +166,52 @@ if "desugar_jdk_libs" not in g:
 if g != go:
     write(gradle, g, f"{gradle.name} (minSdk 26, core library desugaring)")
 
+# ---------------------------------------------------------------- fixed signing key
+# `flutter create` runs on a fresh CI machine, so the default debug key is NEW on every build and Android refuses to update the installed app
+# (package conflicts with the existing package). When android/key.properties exists (the workflow writes it from the repository secrets) the
+# debug signing config (also used by the release build type of the Flutter template) uses OUR key. Without it nothing changes.
+KTS_SIGNING = """    signingConfigs {
+        getByName("debug") {
+            val keyProps = java.util.Properties()
+            val keyFile = rootProject.file("key.properties")
+            if (keyFile.exists()) {
+                java.io.FileInputStream(keyFile).use { keyProps.load(it) }
+                storeFile = rootProject.file(keyProps.getProperty("storeFile"))
+                storePassword = keyProps.getProperty("storePassword")
+                keyAlias = keyProps.getProperty("keyAlias")
+                keyPassword = keyProps.getProperty("keyPassword")
+            }
+        }
+    }
+"""
+GROOVY_SIGNING = """    signingConfigs {
+        debug {
+            def keyProps = new Properties()
+            def keyFile = rootProject.file("key.properties")
+            if (keyFile.exists()) {
+                keyFile.withInputStream { keyProps.load(it) }
+                storeFile rootProject.file(keyProps['storeFile'])
+                storePassword keyProps['storePassword']
+                keyAlias keyProps['keyAlias']
+                keyPassword keyProps['keyPassword']
+            }
+        }
+    }
+"""
+
+
+def signing_patch(text, is_kts):
+    if "key.properties" in text:
+        return text
+    add = KTS_SIGNING if is_kts else GROOVY_SIGNING
+    return re.sub(r"^android\s*\{\n", lambda x: x.group(0) + add, text, count=1, flags=re.M)
+
+
+g2 = signing_patch(g, kts)
+need("key.properties" in g2, "could not add the signing config (android block not found) in " + gradle.name)
+if g2 != g:
+    write(gradle, g2, f"{gradle.name} (fixed signing key from android/key.properties when present)")
+
 # ---------------------------------------------------------------- gradle.properties: old plugins (e.g. receive_sharing_intent 1.8) compile Java 1.8 next to Kotlin 17;
 # Gradle >= 8 turns that mismatch into an error. Downgrade it to a warning (the bytecode is compatible).
 props = android / "gradle.properties"

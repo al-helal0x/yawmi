@@ -3,6 +3,8 @@
 #   SUPABASE_URL        e.g. https://xxxx.supabase.co
 #   SUPABASE_ANON_KEY   the public anon/publishable key ONLY (never service_role / secret keys)
 # If both are missing the APK is built in DEMO mode (in-memory data, no login).
+# Signing (each APK then installs OVER the previous one; docs/deploy/ANDROID_SIGNING.md): ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
+# ANDROID_KEY_ALIAS, created once by the workflow Make signing key. Without them the APK builds but cannot update an installed one.
 # Run: Actions → "Android APK" → Run workflow. The APK is the artifact `yawmi-apk` of the run.
 name: Android APK
 
@@ -48,6 +50,21 @@ jobs:
 
       - name: Apply the manager Android setup (permissions, Health Connect, desugaring, minSdk)
         run: python tools/setup_android.py mobile
+
+      - name: Signing key (keeps every APK installable over the previous one)
+        working-directory: mobile/android
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ] || [ -z "$KS_ALIAS" ]; then
+            echo "::warning::No signing key in the repository secrets: this APK is signed with a throw-away key and cannot update the installed app (uninstall it first). See docs/deploy/ANDROID_SIGNING.md"
+            exit 0
+          fi
+          echo "$KS_B64" | base64 -d > yawmi.jks
+          printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=yawmi.jks\n' "$KS_PASS" "$KS_PASS" "$KS_ALIAS" > key.properties
+          echo "Signing key restored."
 
       - name: Packages
         working-directory: mobile
