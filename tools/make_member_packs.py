@@ -16,8 +16,15 @@ ROLES = {
     "3": "الويب: الأماكن والأهداف والتقارير",
     "4": "الهاتف: الجدول والصلاة والإعدادات",
     "5": "الهاتف: الأماكن والأهداف والإحصاءات",
+    "6": "قاعدة البيانات: الاختبارات وفحص السحابة",
+    "7": "التكامل المستمر والنشر (GitHub Actions)",
+    "8": "الدوال السحابية وأدلة النشر والتشخيص",
 }
 ROUND_TITLES = {"B": "المحركات", "C": "الواجهات", "D": "المؤقت واقتراحات العادة وتصحيحات", "E": "الوضع الميداني والأهداف بالصفحات"}
+NEW_MEMBER_NOTE = ("**أنت عضو جديد في المشروع**: لم تعمل فيه من قبل، فلا تفترض معرفة سابقة ولا ترجع لأي رسالة أو حزمة قبل هذه. "
+                   "عمل «الخلفية» في الجولة هـ تأخر، فقُسِّم على ثلاثة أعضاء جدد (6 و7 و8) بمسارات منفصلة لا تتقاطع. الحزمة هي **المشروع كاملاً بآخر حالة** "
+                   "(الوضع الميداني والأهداف بالصفحات والمهام والمزامنة مدمجة ومعمول بها على هاتف المالك)، وليست الحالة القديمة. "
+                   "اقرأ `README.md` أولاً ثم `contracts/phase4_field.md` (الأقسام 1 و9) ثم مهمتك. ابنِ فقط ما في مهمتك أدناه.")
 ROUND_NOTES = {
     "B": "**ابدأ من الصفر.** هذه الرسالة جديدة كلياً وتُلغي كل ما وصلك سابقاً عن المرحلة 4 (رسائل أو حزماً أو عقوداً أو مهاماً أو رقعاً). لا تُسلِّم ولا تبنِ على أي شيء من ذلك. الحزمة المرفقة هي **المشروع كاملاً** بعد دمج المراحل السابقة كلها (فيها عملك السابق)، وكل عمل المرحلة 4 يبدأ منها.",
     "D": "**جولة جديدة مستقلة.** جولاتك السابقة قُبلت ودُمجت وعملك فيها داخل الحزمة، وهذه الرسالة تُلغي رسائل الجولات السابقة وحزمها فلا تعد إليها. الحزمة هي **المشروع كاملاً** كما يعمل الآن على هاتف المالك (نسخة APK مثبَّتة عنده). ابنِ فقط ما في مهمتك أدناه.",
@@ -61,6 +68,7 @@ def main():
     ap.add_argument("--round", default="B")
     ap.add_argument("--deadline", default="الأربعاء 23 ديسمبر 2026")
     ap.add_argument("--out", default=None)
+    ap.add_argument("--members", default="12345", help="member numbers to build, e.g. 678 (default 12345)")
     ap.add_argument("--allow-dirty", action="store_true", help="skip the clean working tree check (not recommended)")
     a = ap.parse_args()
     rnd, rnd_lc = a.round.upper(), a.round.lower()
@@ -80,7 +88,7 @@ def main():
         base_zip = pathlib.Path(tmp) / "base.zip"
         git("archive", "--format=zip", "-o", str(base_zip), a.tag)
         manifest = [f"tag={a.tag}", f"commit={commit}", f"tree={tree}", f"round={rnd}", f"deadline={a.deadline}"]
-        for n in "12345":
+        for n in a.members:
             task_path = f"docs/phase4/round-{rnd_lc}/member-{n}.md"
             try:
                 task = show(task_path)
@@ -88,7 +96,7 @@ def main():
                 sys.exit(f"missing {task_path} in tag {a.tag}")
             msg = common
             for k, v in {"{{N}}": n, "{{ROLE}}": ROLES[n], "{{ROUND}}": rnd, "{{ROUND_LC}}": rnd_lc,
-                         "{{ROUND_TITLE}}": ROUND_TITLES.get(rnd, ""), "{{ROUND_NOTE}}": ROUND_NOTES.get(rnd, ROUND_NOTES["B"]), "{{TAG}}": a.tag, "{{COMMIT}}": commit,
+                         "{{ROUND_TITLE}}": ROUND_TITLES.get(rnd, ""), "{{ROUND_NOTE}}": NEW_MEMBER_NOTE if int(n) > 5 else ROUND_NOTES.get(rnd, ROUND_NOTES["B"]), "{{TAG}}": a.tag, "{{COMMIT}}": commit,
                          "{{TREE}}": tree, "{{DEADLINE}}": a.deadline, "{{OWNED}}": owned_block(own, n), "{{TASK}}": task}.items():
                 msg = msg.replace(k, v)
             if "{{" in msg:

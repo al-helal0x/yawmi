@@ -4,7 +4,7 @@ usage: python tools/check_ownership.py N path/to/yawmi-member-N-phase4-delivery.
 Exit code 1 if any file is outside the member's prefixes or is read-only (OWNERSHIP.json)."""
 import sys, json, zipfile, pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
-if len(sys.argv) != 3 or sys.argv[1] not in list("12345"):
+if len(sys.argv) != 3 or sys.argv[1] not in list("12345678"):
     sys.exit("usage: python tools/check_ownership.py N delivery.zip")
 n, zp = sys.argv[1], sys.argv[2]
 own = json.loads((root / "OWNERSHIP.json").read_text(encoding="utf-8"))

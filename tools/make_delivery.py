@@ -5,7 +5,7 @@ Includes: every file under your writable prefixes (OWNERSHIP.json) + DELIVERY_NO
 Skips: read-only files, node_modules, .dart_tool, build outputs, caches."""
 import sys, json, zipfile, pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
-if len(sys.argv) != 2 or sys.argv[1] not in "12345":
+if len(sys.argv) != 2 or sys.argv[1] not in "12345678":
     sys.exit("usage: python tools/make_delivery.py N   (N = your member number 1..5)")
 n = sys.argv[1]
 own = json.loads((root / "OWNERSHIP.json").read_text(encoding="utf-8"))
