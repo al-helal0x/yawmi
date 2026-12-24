@@ -221,3 +221,41 @@ Deno.test('المعالج: 401 و 405 و 500 و OPTIONS و GET', async () => {
   const get = await handlerWith(empty())(new Request(`http://x/?week_start=${WEEK}`, { method: 'GET' }));
   assert.equal(get.status, 200);
 });
+
+Deno.test('الجولة هـ: صفحات الأسبوع لأهداف pages و both فقط، وأهداف الدقائق كما هي', () => {
+  const act = (goal_id: string, pages: number | null, started_at = '2026-11-15T10:00:00Z', status = 'done') =>
+    ({ goal_id, domain: 'reading', started_at, duration_min: 25, status, pages });
+  const goal = (id: string, unit: string, weekly_target_pages: number, active = true) =>
+    ({ id, title: id, domain: 'reading', weekly_target_min: 100, active, unit, weekly_target_pages });
+  const r = buildReport(WEEK, {
+    ...empty(),
+    goals: [goal('m', 'minutes', 0), goal('p', 'pages', 70), goal('b', 'both', 30), goal('off', 'pages', 5, false)],
+    activities: [
+      act('m', 9), act('p', 10), act('p', 4), act('p', null), act('b', 3),
+      act('p', 50, '2026-11-21T10:00:00Z'), act('p', 50, '2026-11-15T10:00:00Z', 'planned'),
+    ],
+  });
+  assert.deepEqual(r.goals.map((g) => [g.goal_id, g.pages]), [
+    ['m', undefined], ['p', { target: 70, done: 14 }], ['b', { target: 30, done: 3 }],
+  ]);
+  assert.ok(!('pages' in r.goals[0]));
+});
+
+Deno.test('الجولة هـ: المخزن يطلب أعمدة الصفحات بأسمائها', async () => {
+  const { supabaseReportStore } = await import('./store.ts');
+  const selected: Record<string, string> = {};
+  const query = (table: string) => {
+    const q: Record<string, unknown> = {
+      select: (columns: string) => { selected[table] = columns; return q; },
+      maybeSingle: () => Promise.resolve({ data: null, error: null }),
+      then: (resolve: (v: unknown) => void) => resolve({ data: [], error: null }),
+    };
+    for (const m of ['eq', 'is', 'gte', 'lt', 'lte', 'order']) q[m] = () => q;
+    return q;
+  };
+  const client = { from: query } as unknown as Parameters<typeof supabaseReportStore>[0];
+  await supabaseReportStore(client).load(USER, fetchWindow(WEEK), WEEK);
+  assert.match(selected.activities, /\bpages\b/);
+  assert.match(selected.goals, /\bunit\b/);
+  assert.match(selected.goals, /\bweekly_target_pages\b/);
+});

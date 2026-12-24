@@ -55,6 +55,10 @@ jobs:
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/seed/seed.sql
       - name: Migration 0012 (API grants) is re-runnable
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0012_api_grants.sql
+      - name: Migration 0013 is re-runnable
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0013_phase4_field.sql
+      - name: Phase 4e tests
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase4e_test.sql
       - name: Grants come only from 0012 (as on a new cloud project) and the cloud smoke check passes
         run: |
           psql "$DB_URL" -v ON_ERROR_STOP=1 -c "revoke all on public.user_settings, public.places, public.goals, public.routines, public.events, public.trips, public.sleep_logs, public.activities, public.journal_entries, public.ideas, public.prayer_cache from anon, authenticated;"
@@ -81,10 +85,12 @@ jobs:
         run: |
           # --ignore-cr-at-eol: ملفات المشروع قد تُحفَظ بنهايات CRLF بينما المولّدات تكتب LF؛ المحتوى هو الحَكَم لا نهايات الأسطر.
           paths="contracts/ supabase/migrations web/src/shared mobile/lib/shared"
+          # shellcheck disable=SC2086  # تقسيم $paths إلى عدة مسارات مقصود
           if ! git diff --exit-code --ignore-cr-at-eol -- $paths; then
             echo "::error::ملف مولَّد يختلف عن المحفوظ. لا تعدّل الملفات المولَّدة يدوياً: التعديل في build/spec.py (المدير) ثم أعد التوليد وارفع الناتج."
             exit 1
           fi
+          # shellcheck disable=SC2086
           untracked="$(git ls-files --others --exclude-standard -- $paths)"
           if [ -n "$untracked" ]; then
             echo "::error::المولّدات أنتجت ملفات جديدة غير مرفوعة:"
@@ -152,3 +158,22 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos   # same bar as tools/check_all.bat: no error or warning (infos do not fail)
       - run: flutter test
+
+  workflow-lint:
+    name: Lint workflows (actionlint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true   # تقريري في هذا التسليم: لا يُسقط السير
+    env:
+      ACTIONLINT_VERSION: '1.7.12'   # صدر 2026-03-30
+      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8   # linux_amd64
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download actionlint (pinned version, verified checksum)
+        run: |
+          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$archive" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${archive}"
+          echo "${ACTIONLINT_SHA256}  $RUNNER_TEMP/$archive" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" actionlint
+      - name: Run actionlint
+        run: '"$RUNNER_TEMP/actionlint" -color .github/workflows/*.yml'

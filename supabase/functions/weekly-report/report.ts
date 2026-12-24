@@ -6,11 +6,11 @@ export type Domain = (typeof DOMAINS)[number];
 
 export interface TripRow { started_at: string; ended_at: string | null; duration_min: number | null }
 export interface EventRow { kind: string; status: string; starts_at: string; ends_at: string }
-export interface ActivityRow { goal_id: string | null; domain: string; started_at: string; duration_min: number; status: string }
+export interface ActivityRow { goal_id: string | null; domain: string; started_at: string; duration_min: number; status: string; pages?: number | null }
 export interface SleepRow { sleep_start: string; sleep_end: string }
 export interface JournalRow { entry_date: string; mood: number | null; energy: number | null }
 export interface IdeaRow { created_at: string }
-export interface GoalRow { id: string; title: string; domain: string; weekly_target_min: number; active: boolean }
+export interface GoalRow { id: string; title: string; domain: string; weekly_target_min: number; active: boolean; unit?: string; weekly_target_pages?: number }
 
 /** صفوف غير محذوفة ناعماً، ضمن نافذة مبسّطة حول الأسبوع (التصفية الدقيقة تتم هنا بمنطقة المستخدم). */
 export interface ReportData {
@@ -33,7 +33,8 @@ export interface WeeklyReport {
   activities_count: number;
   ideas_captured: number;
   avg_sleep_min: number;
-  goals: { goal_id: string; title: string; domain: string; target_min: number; done_min: number }[];
+  /** `pages` لأهداف الصفحات فقط (unit = pages | both)، بالشكل نفسه في حساب الويب المحلي. */
+  goals: { goal_id: string; title: string; domain: string; target_min: number; done_min: number; pages?: { target: number; done: number } }[];
   by_domain: Record<Domain, number>;
   daily: { date: string; invested_min: number; sleep_min: number; mood: number | null; energy: number | null }[];
 }
@@ -99,6 +100,7 @@ export function buildReport(weekStart: string, data: ReportData): WeeklyReport {
   const investedByDay = new Map<string, number>();
   const byDomain = Object.fromEntries(DOMAINS.map((d) => [d, 0])) as Record<Domain, number>;
   const doneByGoal = new Map<string, number>();
+  const pagesByGoal = new Map<string, number>();
   for (const a of done) {
     const mins = Math.max(0, a.duration_min || 0);
     const d = localDate(a.started_at, tz);
@@ -106,6 +108,7 @@ export function buildReport(weekStart: string, data: ReportData): WeeklyReport {
     const dom = (DOMAINS as readonly string[]).includes(a.domain) ? (a.domain as Domain) : 'other';
     byDomain[dom] += mins;
     if (a.goal_id) doneByGoal.set(a.goal_id, (doneByGoal.get(a.goal_id) ?? 0) + mins);
+    if (a.goal_id && a.pages) pagesByGoal.set(a.goal_id, (pagesByGoal.get(a.goal_id) ?? 0) + a.pages);
   }
   const invested = sum(done.map((a) => Math.max(0, a.duration_min || 0)));
 
@@ -166,13 +169,16 @@ export function buildReport(weekStart: string, data: ReportData): WeeklyReport {
 
   // ── الأهداف: النشطة، أو أي هدف له إنجاز هذا الأسبوع ──
   const goals = data.goals
-    .filter((g) => g.active || (doneByGoal.get(g.id) ?? 0) > 0)
+    .filter((g) => g.active || (doneByGoal.get(g.id) ?? 0) > 0 || (pagesByGoal.get(g.id) ?? 0) > 0)
     .map((g) => ({
       goal_id: g.id,
       title: g.title,
       domain: g.domain,
       target_min: g.weekly_target_min,
       done_min: doneByGoal.get(g.id) ?? 0,
+      ...(g.unit === 'pages' || g.unit === 'both'
+        ? { pages: { target: g.weekly_target_pages ?? 0, done: pagesByGoal.get(g.id) ?? 0 } }
+        : {}),
     }));
 
   return {

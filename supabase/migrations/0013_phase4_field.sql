@@ -19,6 +19,7 @@ alter table activities drop constraint if exists activities_pages_check;
 alter table activities add constraint activities_pages_check check (pages is null or pages >= 0);
 alter table ideas drop constraint if exists ideas_remind_before_check;
 alter table ideas add constraint ideas_remind_before_check check (
-  cardinality(remind_before_min) <= 5 and 1 <= all(remind_before_min) and 43200 >= all(remind_before_min));
+  cardinality(remind_before_min) <= 5 and array_position(remind_before_min, null) is null
+  and 1 <= all(remind_before_min) and 43200 >= all(remind_before_min));
 alter table ideas drop constraint if exists ideas_group_name_check;
 alter table ideas add constraint ideas_group_name_check check (group_name is null or char_length(group_name) between 1 and 60);

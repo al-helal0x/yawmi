@@ -1,6 +1,7 @@
 // prayer-times: منطق الدالة (نقي، بلا Supabase) كي يُختبر بمحاكاة Aladhan والمخزن.
 // العقد: contracts/edge_functions.md
 import { errorResponse, json, preflight, type Authenticator } from '../_shared/http.ts';
+import { logFailure } from '../_shared/log.ts';
 
 export const PRAYER_KEYS = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'] as const;
 export type PrayerKey = (typeof PRAYER_KEYS)[number];
@@ -119,7 +120,7 @@ export function createHandler<C>(deps: PrayerDeps<C>): (req: Request) => Promise
   const fetchFn = deps.fetchFn ?? fetch;
   const timeoutMs = deps.timeoutMs ?? UPSTREAM_TIMEOUT_MS;
 
-  return async (req: Request): Promise<Response> => {
+  const handle = async (req: Request): Promise<Response> => {
     const pre = preflight(req);
     if (pre) return pre;
     if (req.method !== 'POST') return errorResponse(405, 'method_not_allowed', 'استخدم POST');
@@ -146,7 +147,7 @@ export function createHandler<C>(deps: PrayerDeps<C>): (req: Request) => Promise
         return json(cached, 200, { 'x-cache': 'hit' });
       }
     } catch (e) {
-      console.error('prayer-times: cache lookup failed', e);
+      logFailure('prayer-times', 'cache_lookup_failed', null, e);
       // فشل الكاش لا يمنع الجلب من المصدر
     }
 
@@ -156,25 +157,41 @@ export function createHandler<C>(deps: PrayerDeps<C>): (req: Request) => Promise
     let times: PrayerTimes | null;
     try {
       const res = await fetchFn(aladhanUrl(date, latitude, longitude, method), { signal: controller.signal });
-      if (!res.ok) return errorResponse(502, 'upstream_error', `فشل مصدر المواقيت (HTTP ${res.status})`);
+      if (!res.ok) {
+        logFailure('prayer-times', `upstream_error upstream_status=${res.status}`, 502);
+        return errorResponse(502, 'upstream_error', `تعذّر جلب المواقيت من المصدر (HTTP ${res.status})`);
+      }
       times = parseAladhan(await res.json());
     } catch (e) {
       const timedOut = controller.signal.aborted;
-      console.error('prayer-times: upstream failed', e);
+      logFailure('prayer-times', timedOut ? 'upstream_timeout' : 'upstream_error', 502);
       return errorResponse(502, timedOut ? 'upstream_timeout' : 'upstream_error',
         timedOut ? 'انتهت مهلة مصدر المواقيت' : 'تعذّر الاتصال بمصدر المواقيت');
     } finally {
       clearTimeout(timer);
     }
-    if (!times) return errorResponse(502, 'upstream_invalid', 'استجابة غير متوقعة من مصدر المواقيت');
+    if (!times) {
+      logFailure('prayer-times', 'upstream_invalid', 502);
+      return errorResponse(502, 'upstream_invalid', 'استجابة غير متوقعة من مصدر المواقيت');
+    }
 
     // 3) الحفظ ثم الإعادة
     try {
       const row = await store.save(auth.userId, { date, latitude, longitude, method, ...times });
       return json(row, 200, { 'x-cache': 'miss' });
     } catch (e) {
-      console.error('prayer-times: save failed', e);
+      logFailure('prayer-times', 'save_failed', 500, e);
       return errorResponse(500, 'internal', 'تعذّر حفظ المواقيت');
+    }
+  };
+
+  // أي خطأ غير متوقع (مثلاً أثناء التحقق من الدخول) يبقى رداً بصيغة JSON، لا صفحة نصية من المنصة.
+  return async (req: Request): Promise<Response> => {
+    try {
+      return await handle(req);
+    } catch (e) {
+      logFailure('prayer-times', 'unexpected', 500, e);
+      return errorResponse(500, 'internal', 'تعذّر إكمال الطلب');
     }
   };
 }

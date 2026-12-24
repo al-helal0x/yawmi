@@ -21,6 +21,7 @@ declare
   problems text[] := array[]::text[];
   checks int := 0;
   missing_priv text[];
+  missing_0013 text[];
   fix_hint constant text := E'\n    الإصلاح: طبّق الهجرة 0012_api_grants.sql (الخطوة 5 في SUPABASE_CLOUD_QUICKSTART.md؛ بـ db push --remote أو بلصقها في SQL Editor) ثم أعد هذا السكربت.';
 begin
   ---------------------------------------------------------------- 1) الجداول الـ11 (أساسية، في public)
@@ -164,6 +165,40 @@ begin
   exception when insufficient_privilege or undefined_table or invalid_schema_name then
     raise notice 'CLOUD SMOKE: تُخطّي فحص حاوية journal-audio (لا صلاحية قراءة storage.buckets) — تحقق منها يدوياً في Storage';
   end;
+
+  ---------------------------------------------------------------- 9) أعمدة الهجرة 0013 وقيودها الستة (الوضع الميداني، الصفحات، تذكير المهام)
+  missing_0013 := array[]::text[];
+  for rec in select * from (values
+      ('user_settings', 'field_mode'), ('user_settings', 'field_state'),
+      ('goals', 'unit'), ('goals', 'weekly_target_pages'),
+      ('activities', 'pages'),
+      ('ideas', 'remind_before_min'), ('ideas', 'group_name')
+    ) as v(tbl, col) loop
+    checks := checks + 1;
+    if not exists (select 1 from information_schema.columns
+                    where table_schema = 'public' and table_name = rec.tbl and column_name = rec.col) then
+      missing_0013 := array_append(missing_0013, format('العمود %s.%s', rec.tbl, rec.col));
+    end if;
+  end loop;
+
+  for rec in select * from (values
+      ('user_settings', 'user_settings_field_state_check'),
+      ('goals', 'goals_unit_check'), ('goals', 'goals_weekly_target_pages_check'),
+      ('activities', 'activities_pages_check'),
+      ('ideas', 'ideas_remind_before_check'), ('ideas', 'ideas_group_name_check')
+    ) as v(tbl, con) loop
+    checks := checks + 1;
+    if not exists (select 1 from pg_constraint
+                    where conname = rec.con and conrelid = to_regclass(format('public.%I', rec.tbl))
+                      and contype = 'c' and convalidated) then
+      missing_0013 := array_append(missing_0013, format('القيد %s', rec.con));
+    end if;
+  end loop;
+
+  if array_length(missing_0013, 1) > 0 then
+    problems := array_append(problems, format('الهجرة 0013 غير مطبَّقة أو ناقصة. الغائب: %s. الإصلاح: طبّق 0013_phase4_field.sql ثم أعد هذا السكربت.',
+                                              array_to_string(missing_0013, '، ')));
+  end if;
 
   ---------------------------------------------------------------- النتيجة
   if array_length(problems, 1) > 0 then

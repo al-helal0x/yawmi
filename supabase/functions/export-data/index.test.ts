@@ -200,3 +200,15 @@ Deno.test('المرحلة 4: لا جدول ولا حقل للقياس (prayer_ob
   assert.ok(!('prayer_observations' in j.tables));
   assert.ok(seen.every((s) => !s.includes('observation')));
 });
+
+Deno.test('المرحلة 4 (الجولة هـ): أعمدة 0013 تُصدَّر كما هي (select *)', async () => {
+  const rows = {
+    user_settings: [{ id: 's1', user_id: USER, field_mode: true, field_state: { skipped: { 'r1:2026-12-20': '2026-12-20T10:00:00Z' } } }],
+    goals: [{ id: 'g1', user_id: USER, unit: 'both', weekly_target_pages: 70 }],
+    activities: [{ id: 'a1', user_id: USER, pages: 10 }, { id: 'a2', user_id: USER, pages: null }],
+    ideas: [{ id: 'i1', user_id: USER, remind_before_min: [10, 1440], group_name: 'الامتحانات' }],
+  };
+  const { handler } = setup(rows);
+  const j = await (await handler(get())).json();
+  for (const [table, expected] of Object.entries(rows)) assert.deepEqual(j.tables[table], expected, table);
+});

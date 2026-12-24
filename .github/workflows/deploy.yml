@@ -95,4 +95,6 @@ jobs:
       - name: Apply migrations
         run: supabase db push --remote --yes
       - name: Deploy Edge Functions
-        run: supabase functions deploy --use-api
+        run: supabase functions deploy --use-api --yes   # --yes: بلا طرفية تفاعلية لا يستطيع CLI 3.x طلب التأكيد
+      - name: List Edge Functions (names and status)
+        run: supabase functions list

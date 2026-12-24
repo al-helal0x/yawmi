@@ -1,5 +1,6 @@
 // weekly-report: POST { week_start } → تقرير أسبوعي. العقد: contracts/edge_functions.md
 import { errorResponse, json, preflight, type Authenticator } from '../_shared/http.ts';
+import { logFailure } from '../_shared/log.ts';
 import { buildReport, fetchWindow, isRealDate, type ReportData } from './report.ts';
 
 export interface ReportStore {
@@ -41,7 +42,7 @@ export function createHandler<C>(deps: ReportDeps<C>): (req: Request) => Promise
       const data = await deps.storeFor(auth.ctx).load(auth.userId, fetchWindow(weekStart), weekStart);
       return json(buildReport(weekStart, data));
     } catch (e) {
-      console.error('weekly-report: failed', e);
+      logFailure('weekly-report', 'failed', 500, e);
       return errorResponse(500, 'internal', 'تعذّر إنشاء التقرير');
     }
   };

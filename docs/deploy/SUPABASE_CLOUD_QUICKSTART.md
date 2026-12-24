@@ -1,8 +1,8 @@
 # نقل «يومي» إلى Supabase السحابي — دليل البدء السريع
 
-لمستخدم واحد على ويندوز، مشروعه في `S:\trake\journy\yawmi`. كل الأوامر تُنسخ كما هي إلى **PowerShell** (ابحث في قائمة ابدأ عن «PowerShell»). ما بين `<…>` تستبدله بقيمتك.
+لمستخدم واحد على ويندوز، مشروعه في `S:\trake\journy\yawmi`. كل الأوامر تُنسخ كما هي إلى **PowerShell** (ابحث في قائمة ابدأ عن «PowerShell»). ما بين `<…>` تستبدله بقيمتك **وتحذف القوسين `<` و`>`** (PowerShell يفسّرهما ولا يقبل الأمر). ونفّذ **أمراً واحداً في كل مرة**.
 
-> **اقرأ هذا أولاً:** مشروع Supabase الجديد **لا يمنح تلقائياً** جداول `public` للتطبيق (القاعدة الافتراضية للمشاريع الجديدة منذ 30 مايو 2026). الهجرات `0001…0011` لا تمنحها، فبدون **الخطوة 5** سيفشل كل طلب من التطبيق بالخطأ `permission denied for table` رغم أن سياسات RLS سليمة. الخطوة 5 قصيرة ولا غنى عنها.
+> **اقرأ هذا أولاً:** مشروع Supabase الجديد **لا يمنح تلقائياً** جداول `public` للتطبيق (القاعدة الافتراضية للمشاريع الجديدة منذ 30 مايو 2026). الهجرات `0001…0011` لا تمنحها (تمنحها `0012`)، فبدون **الخطوة 5** سيفشل كل طلب من التطبيق بالخطأ `permission denied for table` رغم أن سياسات RLS سليمة. الخطوة 5 قصيرة ولا غنى عنها.
 >
 > **ما لم يُجرَّب:** كتبتُ هذا الدليل وفحصتُ كل SQL فيه على PostgreSQL محلي يحاكي Supabase (انظر `DELIVERY_NOTES.md`)، ولم يُنفَّذ شيء منه على مشروع Supabase حقيقي. أسماء الأزرار والقوائم في اللوحة قد تختلف قليلاً عمّا أذكره؛ إن اختلفت فابحث عن الاسم الأقرب. ابدأ بمشروع فارغ جديد؛ إن تعثّر شيء فاحذف المشروع (مجاني) وأعد المحاولة.
 
@@ -66,10 +66,10 @@ npx --yes supabase login
 يفتح المتصفح لتأكيد الدخول؛ الرمز يُحفظ على جهازك لدى الأداة (لا تنسخه إلى المشروع). ثم:
 
 ```powershell
-npx --yes supabase link --project-ref <PROJECT_REF>
+npx --yes supabase link --project-ref wgqxjfkgjvarczhzotlt
 ```
 
-يطلب **كلمة سر القاعدة**: ألصقها (لا تظهر أثناء الكتابة) ثم Enter. نجاحه ينتهي برسالة ربط دون أخطاء.
+(`wgqxjfkgjvarczhzotlt` معرّف المشروع: ضع معرّف مشروعك إن اختلف.) يطلب **كلمة سر القاعدة**: ألصقها (لا تظهر أثناء الكتابة) ثم Enter. نجاحه ينتهي برسالة ربط دون أخطاء.
 
 > ⚠️ **أداة Supabase 3.x تستهدف القاعدة المحلية افتراضياً.** كل أمر يمس قاعدتك السحابية (`db push` و`migration list` و`migration repair`) يحتاج الراية **`--remote`** (للمشروع الذي ربطتَه). نسيانها يعطي `Target: local stack` ثم خطأ يطلب Docker، وهذا يعني أن الأمر **لم يصل إلى السحابة**. الأمر `link` وحده سحابي دائماً. وجميع الأوامر هنا بصيغة `npx --yes supabase …` كي لا ينتظر `npx` سؤال التثبيت.
 > إن فشل `link` أو `db push` بخطأ اتصال (`failed to connect` أو ما يشبهه) فاستعمل **الطريقة ب** في الخطوة 4، فهي لا تحتاج اتصال الأداة بقاعدتك.
@@ -78,7 +78,7 @@ npx --yes supabase link --project-ref <PROJECT_REF>
 
 ## 4) تطبيق الهجرات بالترتيب
 
-الترتيب الإلزامي وبلا تخطٍّ: **`0001` ← `0002` ← `0003` ← `0004` ← `0005` ← `0006` ← `0007` ← `0008` ← `0009` ← `0010` ← `0011` ← `0012`** (اثنا عشر ملفاً في `supabase\migrations\`). `0002`–`0006` تخص الخلفية (حاوية الصوت، البحث في الأفكار، إنشاء الإعدادات تلقائياً، القيود، عرض التقارير) و`0007`–`0011` للمراحل 2–4 و`0012` صلاحيات التطبيق (الخطوة 5)؛ كلها لازمة. **اختر طريقة واحدة فقط**: أ أو ب.
+الترتيب الإلزامي وبلا تخطٍّ: **`0001` ← `0002` ← `0003` ← `0004` ← `0005` ← `0006` ← `0007` ← `0008` ← `0009` ← `0010` ← `0011` ← `0012` ← `0013`** (ثلاثة عشر ملفاً في `supabase\migrations\`). `0002`–`0006` تخص الخلفية (حاوية الصوت، البحث في الأفكار، إنشاء الإعدادات تلقائياً، القيود، عرض التقارير) و`0007`–`0011` للمراحل 2–4 و`0012` صلاحيات التطبيق (الخطوة 5) و`0013` الوضع الميداني وأهداف الصفحات وتذكيرات المهام؛ كلها لازمة. **اختر طريقة واحدة فقط**: أ أو ب.
 
 ### الطريقة أ — `supabase db push` (الأسهل)
 
@@ -86,7 +86,7 @@ npx --yes supabase link --project-ref <PROJECT_REF>
 npx --yes supabase db push --remote --dry-run
 ```
 
-يجب أن يبدأ بسطر الهدف (المشروع المربوط، **لا** `local stack`) ثم يسرد **12 ملفاً** بالترتيب أعلاه. ثم:
+يجب أن يبدأ بسطر الهدف (المشروع المربوط، **لا** `local stack`) ثم يسرد **13 ملفاً** (على قاعدة فارغة) بالترتيب أعلاه. ثم:
 
 ```powershell
 npx --yes supabase db push --remote
@@ -98,11 +98,11 @@ npx --yes supabase db push --remote
 npx --yes supabase migration list --remote
 ```
 
-يجب أن تظهر الهجرات الاثنتا عشرة في عمودي **Local** و**Remote** معاً.
+يجب أن تظهر الهجرات الثلاث عشرة في عمودي **Local** و**Remote** معاً.
 
 ### الطريقة ب — اللصق اليدوي في SQL Editor
 
-1. الصق **الملفات الاثني عشر دفعة واحدة** (الأضمن: لو فشل شيء يُتراجَع عن الكل في الغالب، فلا تبقى قاعدة نصف مبنية):
+1. الصق **الملفات الثلاثة عشر دفعة واحدة** (الأضمن: لو فشل شيء يُتراجَع عن الكل في الغالب، فلا تبقى قاعدة نصف مبنية):
 
 ```powershell
 Get-ChildItem supabase\migrations\*.sql | Sort-Object Name | ForEach-Object { Get-Content -Raw -Encoding UTF8 $_.FullName } | Set-Clipboard
@@ -117,7 +117,7 @@ select count(*) from pg_tables where schemaname = 'public';
 
 > ⚠️ **لا تلصق `0001` مرتين.** هي مخصصة لقاعدة فارغة ولا تُعاد (تفشل بـ `type … already exists`). إن حدث خطأ وتبيّن أن عدد الجداول بين 1 و10 (حالة جزئية) فأسهل علاج: **احذف المشروع وأنشئ غيره** (Project Settings ← General ← Delete project) وابدأ من الخطوة 1.
 > ⚠️ **لا تخلط الطريقتين.** إن طبّقتَ يدوياً ثم أردت `db push` لاحقاً فسجّل الهجرات كمطبّقة أولاً:
-> `npx --yes supabase migration repair --remote --status applied 0001 0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012`
+> `npx --yes supabase migration repair --remote --status applied 0001 0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012 0013`
 
 ---
 
@@ -136,7 +136,7 @@ select count(*) from pg_tables where schemaname = 'public';
 الدليل الكامل (يشمل `prayer-times` ويشرح التحقق): **`docs/deploy/EDGE_FUNCTIONS_DEPLOY.md`**. للتجربة السريعة بعد الربط (الخطوة 3):
 
 ```powershell
-npx --yes supabase functions deploy export-data --use-api
+npx --yes supabase functions deploy export-data --use-api --yes
 ```
 
 الأمر ينشر إلى **المشروع المربوط** (لا يلزم `--project-ref`). `--use-api` يجعل التجميع يتم على خوادم Supabase فلا تحتاج Docker.
@@ -166,7 +166,7 @@ notepad web\.env.local
 عبّئ السطرين ثم احفظ وأغلق:
 
 ```
-VITE_SUPABASE_URL=https://<PROJECT_REF>.supabase.co
+VITE_SUPABASE_URL=https://wgqxjfkgjvarczhzotlt.supabase.co
 VITE_SUPABASE_ANON_KEY=<المفتاح العام>
 ```
 
@@ -175,7 +175,7 @@ VITE_SUPABASE_ANON_KEY=<المفتاح العام>
 **الهاتف** (لا ملف؛ تُمرَّر عند التشغيل):
 
 ```powershell
-flutter run --dart-define=SUPABASE_URL=https://<PROJECT_REF>.supabase.co --dart-define=SUPABASE_ANON_KEY=<المفتاح العام>
+flutter run --dart-define=SUPABASE_URL=https://wgqxjfkgjvarczhzotlt.supabase.co --dart-define=SUPABASE_ANON_KEY=ضع-المفتاح-العام-هنا
 ```
 
 > إن لصقتَ `service_role` أو كلمة سر القاعدة في مكان ما خطأً فاعتبرها مكشوفة: **أعد توليدها** من Project Settings (API Keys / Database).
@@ -210,13 +210,15 @@ SQL Editor ← New query ← Ctrl+V ← Run.
 أسهلها من التطبيق: الإعدادات ← تصدير البيانات. أو من PowerShell (يسأل عن كلمة سر حسابك ولا يحفظها في ملف):
 
 ```powershell
-$URL = 'https://<PROJECT_REF>.supabase.co'
-$KEY = '<المفتاح العام>'
+& {
+$URL = 'https://wgqxjfkgjvarczhzotlt.supabase.co'
+$KEY = 'ضع-المفتاح-العام-هنا'
 $pw  = Read-Host 'كلمة سر حسابك' -AsSecureString
 $cred = [Net.NetworkCredential]::new('', $pw).Password
-$login = Invoke-RestMethod -Method Post -Uri "$URL/auth/v1/token?grant_type=password" -Headers @{ apikey = $KEY } -ContentType 'application/json' -Body (@{ email = '<بريدك>'; password = $cred } | ConvertTo-Json)
+$login = Invoke-RestMethod -Method Post -Uri "$URL/auth/v1/token?grant_type=password" -Headers @{ apikey = $KEY } -ContentType 'application/json' -Body (@{ email = 'ضع-بريدك-هنا'; password = $cred } | ConvertTo-Json)
 $out = Invoke-RestMethod -Uri "$URL/functions/v1/export-data" -Headers @{ apikey = $KEY; Authorization = "Bearer $($login.access_token)" }
 $out.version; $out.tables.PSObject.Properties.Name
+}
 ```
 
 المتوقع: `2` ثم أسماء الجداول الأحد عشر (`user_settings` و`places` … `prayer_cache`). صفوف مستخدمك فقط تظهر.
@@ -234,10 +236,48 @@ $out.version; $out.tables.PSObject.Properties.Name
 | قوائم فارغة بلا خطأ بعد تسجيل الدخول | الطلب يجري بدور `anon` (لم تُمرَّر جلسة) أو يقرأ صفوفاً لمستخدم آخر؛ RLS تُخفيها | تأكد أن المستخدم مسجَّل في التطبيق. تحقق في Table Editor أن `user_id` للصف هو معرّف مستخدمك. |
 | `new row violates row-level security policy` | الصف يحمل `user_id` غير مستخدمك | يجب أن يساوي `user_id` معرّف المستخدم المسجَّل (القيمة الافتراضية `auth.uid()` تكفي). لا تحاول إدراجاً باسم غيرك. |
 | بداية اليوم/الأسبوع في التقارير تبدو **منزاحة** ساعات أو يوماً | المنطقة الزمنية المحفوظة `user_settings.timezone` قيمتها الافتراضية **`UTC`**، وعرض التقرير الأسبوعي يحسب الأيام بها | اضبط المنطقة الزمنية في إعدادات التطبيق (مثل `Asia/Riyadh`). الأوقات نفسها تُخزَّن بـ `timestamptz` فلا تضيع. وساعة الخادم تضعها القاعدة (`updated_at`) فلا تتأثر بساعة جهازك، لكن اضبط ساعة جهازك تلقائياً مع ذلك. |
-| `export-data` يعيد **500** برمز `server_misconfigured` | `SUPABASE_ANON_KEY` (مفتاح *legacy*) غير محقون في الدالة، مثلاً إذا عُطّلت المفاتيح القديمة للمشروع | لا يمكنك ضبطه بنفسك (الأسماء `SUPABASE_*` محجوزة وترفضها اللوحة). أبلغ المدير: يلزم تعديل صغير في `_shared/auth.ts` ليقرأ `SUPABASE_PUBLISHABLE_KEYS` (مذكور في `CONTRACT_REQUEST.md`). وإلى ذلك الحين: أعد تفعيل المفاتيح القديمة إن كانت معطَّلة (Project Settings ← API Keys ← Legacy). |
+| `export-data` يعيد **500** برمز `server_misconfigured` | الدالة لا تجد `SUPABASE_URL` أو مفتاحاً عاماً (`SUPABASE_ANON_KEY` أو `SUPABASE_PUBLISHABLE_KEYS`) | أعد نشر الدالة. إن استمر فأبلغ المدير بنص الرد. لا يمكنك ضبطها كأسرار (الأسماء `SUPABASE_*` محجوزة). |
 | `export-data` يعيد **401** | أُرسل المفتاح العام كـ `Bearer` بدل **رمز جلسة المستخدم** | استعمل `access_token` من تسجيل الدخول (الخطوة 8ج)، وليس المفتاح العام. |
 | فشل تطبيق `0002` بخطأ صلاحيات على `storage.objects` | سياسات حاوية الصوت على جدول يملكه Storage | (الطريقة ب) نفّذ المحتوى نفسه في SQL Editor ثم أكمل الباقي؛ وإن رُفض فأنشئ السياسات الأربع من اللوحة: Storage ← Policies على `journal-audio` بالشرط ذاته المكتوب في `0002` (أول مجلد في المسار = `auth.uid()`). ثم أعد `cloud_smoke.sql`. |
 | `type "block_kind" already exists` | لُصقت `0001` مرتين | احذف المشروع وأنشئ غيره (الخطوة 4، التحذير). |
-| المشروع «Paused» بعد أسبوع بلا نشاط | الخطة المجانية توقف المشاريع قليلة النشاط | اللوحة ← **Restore project**. وتذكّر أن النسخ الاحتياطية للخطة المجانية **لا تُنزَّل**: خذ نسخة يدوية (`BACKEND_DEPLOY.md` §5) قبل أي تغيير كبير. |
+| المشروع «Paused» أو الرمز `540` | المشروع متوقف (قد تتوقف مشاريع الخطة المجانية لقلة النشاط؛ راجع صفحة خطتك الحالية في اللوحة) | أعد تشغيله من اللوحة. وراجع في صفحة خطتك ما تشمله من نسخ احتياطية، وخذ نسخة يدوية (`BACKEND_DEPLOY.md` §5) قبل أي تغيير كبير. |
+
+أعطال المزامنة في التطبيق: **`SYNC_TROUBLESHOOTING.md`**.
+
+---
+
+## 10) تطبيق هجرة يدوياً وفحصها
+
+استعمل هذا حين تضيف نسخة جديدة هجرة (مثل `0013_phase4_field.sql`) ومشروعك قائم.
+
+1. انسخ **ملف الهجرة الجديدة وحده** (هذا أمر واحد):
+
+```powershell
+Get-Content -Raw -Encoding UTF8 supabase\migrations\0013_phase4_field.sql | Set-Clipboard
+```
+
+2. اللوحة ← **SQL Editor ← New query** ← **Ctrl+V** ← **Run**. إن ظهر تحذير عن `drop constraint` فأكّد: القيود تُعاد إنشاؤها في الملف نفسه، و`0013` آمنة عند التكرار.
+3. افحص (الصق في استعلام جديد ← Run):
+
+```sql
+select table_name, column_name from information_schema.columns
+where table_schema = 'public' and (table_name, column_name) in (
+  ('user_settings','field_mode'), ('user_settings','field_state'), ('goals','unit'), ('goals','weekly_target_pages'),
+  ('activities','pages'), ('ideas','remind_before_min'), ('ideas','group_name'))
+order by 1, 2;
+```
+
+**النتيجة الصحيحة 7 صفوف.** أقل من ذلك يعني أن الهجرة لم تُطبَّق كاملة: أعد الخطوتين 1 و2. (`cloud_smoke.sql` لا يفحص أعمدة `0013`، فهذا الاستعلام هو فحصها.)
+
+إن صارت الأعمدة موجودة وبقي التطبيق يقول `PGRST204` فحدّث ذاكرة المخطط: نفّذ `notify pgrst, 'reload schema';` في SQL Editor.
+
+> إن استعملتَ `db push` لاحقاً فسجّل ما طبّقته يدوياً أولاً:
+> `npx --yes supabase migration repair --remote --status applied 0013`
+
+### النشر التلقائي لا يعمل بلا الأسرار
+
+سير العمل `deploy.yml` في GitHub يحتاج ثلاثة أسرار في **Repository secrets**: `SUPABASE_ACCESS_TOKEN` و`SUPABASE_PROJECT_ID` و`SUPABASE_DB_PASSWORD`. إن غاب **أيٌّ منها يُتخطّى النشر** ولا يحمرّ الرفع (يظهر إشعار `Deploy skipped`). معنى ذلك أن **الهجرات والدوال لا تصل إلى السحابة** حتى تطبّقها يدوياً: الهجرة كما أعلاه، والدوال كما في `EDGE_FUNCTIONS_DEPLOY.md`.
+
+---
 
 للاستفسار عن مشكلة غير مذكورة أرسل **نص رسالة الخطأ كاملاً ورقم الخطوة** (دون أي مفتاح أو كلمة سر).

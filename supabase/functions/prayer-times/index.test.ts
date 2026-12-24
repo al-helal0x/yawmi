@@ -240,3 +240,110 @@ Deno.test('فشل الحفظ => 500', async () => {
   });
   assert.equal((await handler(post(AMMAN))).status, 500);
 });
+
+// ── الجولة هـ: كل خطأ JSON واضح، والسجلات بلا إحداثيات ولا بريد ولا رموز ──
+
+/** يلتقط كل ما يُكتب في console أثناء التنفيذ. */
+async function captureLogs(run: () => Promise<void>): Promise<string> {
+  const lines: string[] = [];
+  const original = { log: console.log, info: console.info, warn: console.warn, error: console.error };
+  const push = (...args: unknown[]) => { lines.push(Deno.inspect(args)); };
+  console.log = console.info = console.warn = console.error = push;
+  try {
+    await run();
+  } finally {
+    Object.assign(console, original);
+  }
+  return lines.join('\n');
+}
+
+async function assertJsonError(res: Response, status: number, code: string) {
+  assert.equal(res.status, status);
+  assert.match(res.headers.get('content-type') ?? '', /^application\/json/);
+  assert.ok(res.headers.get('access-control-allow-origin'));
+  const body = await res.json();
+  assert.deepEqual(Object.keys(body), ['error', 'message']);
+  assert.equal(body.error, code);
+  assert.ok(body.message.length > 0 && body.message.length < 120);
+  assert.doesNotMatch(body.message, /فشل|تأخر|ضاع/);
+}
+
+const SECRET_EMAIL = 'owner@example.com';
+const SECRET_JWT = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl';
+const LEAKY = `31.95 35.93 ${SECRET_EMAIL} ${SECRET_JWT}`;
+
+function assertClean(logs: string) {
+  for (const secret of ['31.95', '35.93', SECRET_EMAIL, 'eyJ', USER, 'latitude']) {
+    assert.ok(!logs.includes(secret), `السجل يحوي: ${secret}`);
+  }
+}
+
+Deno.test('401 من المصادقة الحقيقية: JSON بلا ترويسة وبرمز غير صالح', async () => {
+  const { authenticate } = await import('../_shared/auth.ts');
+  const makeClient = (() => ({
+    auth: { getUser: () => Promise.resolve({ data: { user: null }, error: new Error('bad jwt') }) },
+  })) as unknown as NonNullable<Parameters<typeof authenticate>[1]>['makeClient'];
+  const handler = createHandler({
+    authenticate: (req) => authenticate(req, { getEnv: () => 'x', makeClient }),
+    storeFor: () => memoryStore(),
+  });
+  await assertJsonError(await handler(post(AMMAN, {})), 401, 'unauthorized');
+  await assertJsonError(await handler(post(AMMAN, { authorization: `Bearer ${SECRET_JWT}` })), 401, 'unauthorized');
+});
+
+Deno.test('خطأ غير متوقع في المصادقة يبقى JSON (500) وسجله بلا تفاصيل', async () => {
+  const handler = createHandler({
+    authenticate: () => Promise.reject(new Error(LEAKY)),
+    storeFor: () => memoryStore(),
+  });
+  const logs = await captureLogs(async () => {
+    await assertJsonError(await handler(post(AMMAN)), 500, 'internal');
+  });
+  assert.match(logs, /prayer-times: unexpected status=500/);
+  assertClean(logs);
+});
+
+Deno.test('502 بأنواعه: JSON، والسجل يذكر النتيجة والرمز دون رابط المصدر', async () => {
+  const cases: [string, typeof fetch][] = [
+    ['upstream_error', (input) => Promise.reject(new TypeError(`error sending request for url (${String(input)}) ${LEAKY}`))],
+    ['upstream_error', () => Promise.resolve(new Response(LEAKY, { status: 429 }))],
+    ['upstream_invalid', () => Promise.resolve(new Response(JSON.stringify({ data: {} }), { status: 200 }))],
+    ['upstream_error', () => Promise.resolve(new Response(LEAKY, { status: 200 }))],
+  ];
+  for (const [code, fetchFn] of cases) {
+    const { handler } = setup({ fetchFn });
+    const logs = await captureLogs(async () => {
+      await assertJsonError(await handler(post(AMMAN)), 502, code);
+    });
+    assert.match(logs, new RegExp(`prayer-times: ${code}.*status=502`));
+    assertClean(logs);
+  }
+});
+
+Deno.test('أخطاء القاعدة: السجل يحمل رمز الخطأ فقط (مثل 42501)', async () => {
+  const dbError = { code: '42501', message: LEAKY, details: `Failing row contains (${LEAKY})` };
+  const store = memoryStore();
+  store.findCached = () => Promise.reject(dbError);
+  store.save = () => Promise.reject(dbError);
+  const handler = createHandler({
+    authenticate: () => Promise.resolve({ userId: USER, ctx: null }),
+    storeFor: () => store,
+    fetchFn: () => Promise.resolve(new Response(JSON.stringify(ALADHAN_OK), { status: 200 })),
+  });
+  const logs = await captureLogs(async () => {
+    await assertJsonError(await handler(post(AMMAN)), 500, 'internal');
+  });
+  assert.match(logs, /cache_lookup_failed code=42501/);
+  assert.match(logs, /save_failed status=500 code=42501/);
+  assertClean(logs);
+});
+
+Deno.test('رمز خطأ لا يشبه SQLSTATE ولا PGRST لا يُسجَّل', async () => {
+  const { errorCode } = await import('../_shared/log.ts');
+  assert.equal(errorCode({ code: '42703' }), '42703');
+  assert.equal(errorCode({ code: 'PGRST204' }), 'PGRST204');
+  assert.equal(errorCode({ code: SECRET_EMAIL }), null);
+  assert.equal(errorCode({ code: '31.95' }), null);
+  assert.equal(errorCode(new Error(LEAKY)), null);
+  assert.equal(errorCode(null), null);
+});

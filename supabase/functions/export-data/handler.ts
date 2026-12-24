@@ -1,6 +1,7 @@
 // export-data: GET → { format, version, exported_at, tables: { <table>: rows[] } } لكل الجداول الـ11 (بما فيها المحذوف ناعماً).
 // الشكل هو ملف النسخ الاحتياطي نفسه (contracts/backup_format.md).
 import { errorResponse, json, preflight, type Authenticator } from '../_shared/http.ts';
+import { logFailure } from '../_shared/log.ts';
 
 export const EXPORT_TABLES = [
   'user_settings', 'places', 'goals', 'routines', 'events', 'trips',
@@ -55,7 +56,7 @@ export function createHandler<C>(deps: ExportDeps<C>): (req: Request) => Promise
         'content-disposition': `attachment; filename="yawmi-export-${now.toISOString().slice(0, 10)}.json"`,
       });
     } catch (e) {
-      console.error('export-data: failed', e);
+      logFailure('export-data', 'failed', 500, e);
       return errorResponse(500, 'internal', 'تعذّر تصدير البيانات');
     }
   };
