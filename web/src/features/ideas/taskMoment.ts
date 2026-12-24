@@ -40,12 +40,38 @@ export function patchOfDraft(d: MomentDraft): { ok: true; patch: MomentPatch } |
   if (d.choice === 'date') return d.date ? { ok: true, patch: { ...none, remind_date: d.date, remind_before_min: before } } : { ok: false, error: 'dateRequired' };
   if (d.choice === 'at') {
     const iso = fromLocalInput(d.at);
-    return iso ? { ok: true, patch: { ...none, remind_at: iso, remind_before_min: before } } : { ok: false, error: 'atInvalid' };
+    // exact time: remind_at is the reference of the reminder; remind_date (its local date) lets the task enter «مستحقة اليوم»
+    return iso ? { ok: true, patch: { ...none, remind_at: iso, remind_date: localDateOf(iso), remind_before_min: before } } : { ok: false, error: 'atInvalid' };
   }
   const off = Number(d.offset.trim() === '' ? 0 : d.offset);
   if (!Number.isInteger(off) || Math.abs(off) > OFFSET_LIMIT) return { ok: false, error: 'offsetInvalid' };
   if (!d.date) return { ok: false, error: 'dateRequired' };
   return { ok: true, patch: { ...none, remind_prayer: d.prayer, remind_offset_min: off, remind_date: d.date, remind_before_min: before } };
+}
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+/** local calendar date 'YYYY-MM-DD' of an ISO instant */
+export function localDateOf(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+/**
+ * The reminder columns saved by the idea DETAIL page (it has a datetime field and a prayer block, but no date-only field).
+ * - prayer: remind_prayer + offset + remind_date = the chosen date;
+ * - exact time: remind_date = its local date;
+ * - neither: a date-only task KEEPS its remind_date. Cleared only when it was derived from the old exact time, or the task had a prayer that is now removed.
+ */
+export function detailRemindColumns(
+  idea: Pick<Idea, 'remind_at' | 'remind_prayer' | 'remind_date'>,
+  f: { remindLocal: string; prayer: string; offset: number; date: string },
+): Pick<Idea, 'remind_at' | 'remind_prayer' | 'remind_offset_min' | 'remind_date'> {
+  const at = fromLocalInput(f.remindLocal);
+  if (f.prayer) return { remind_at: at, remind_prayer: f.prayer as Idea['remind_prayer'], remind_offset_min: f.offset, remind_date: f.date };
+  if (at) return { remind_at: at, remind_prayer: null, remind_offset_min: 0, remind_date: localDateOf(at) };
+  const derived = idea.remind_at ? localDateOf(idea.remind_at) : null;
+  const keep = !idea.remind_prayer && idea.remind_date && idea.remind_date !== derived ? idea.remind_date : null;
+  return { remind_at: null, remind_prayer: null, remind_offset_min: 0, remind_date: keep };
 }
 
 export const toggleBefore = (before: number[], b: number): number[] => (before.includes(b) ? before.filter((x) => x !== b) : sanitizeBefore([...before, b]));

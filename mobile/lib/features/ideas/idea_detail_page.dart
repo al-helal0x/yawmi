@@ -9,6 +9,7 @@ import '../../shared/repo.dart';
 import 'idea_reminders.dart';
 import 'idea_text.dart';
 import 'ideas_strings.dart';
+import 'task_logic.dart' show dueDateAfterRemindAt, remindDateOnSave;
 
 class IdeaDetailPage extends ConsumerStatefulWidget {
   const IdeaDetailPage({super.key, required this.id});
@@ -141,7 +142,11 @@ class _IdeaDetailPageState extends ConsumerState<IdeaDetailPage> {
       _snack(IdeasStrings.reminderPast);
       return;
     }
-    setState(() => _remindAt = at);
+    setState(() {
+      _remindAt = at;
+      // a fixed-time task also gets that day as its due date (remind_date) so it sorts as due on that day
+      if (_kind == IdeaKind.task) _remindDate = dueDateAfterRemindAt(at, _remindDate);
+    });
   }
 
   Future<Idea?> _save({bool quiet = false}) async {
@@ -164,7 +169,7 @@ class _IdeaDetailPageState extends ConsumerState<IdeaDetailPage> {
       'remind_prayer': _remindPrayer?.wire,
       'remind_offset_min': _remindPrayer == null ? 0 : _remindOffset,
       // a task keeps its due date even without a prayer reminder; other kinds only use a date with a prayer
-      'remind_date': (_remindPrayer == null && _kind != IdeaKind.task) ? null : _remindDate,
+      'remind_date': remindDateOnSave(isTaskKind: _kind == IdeaKind.task, hasPrayer: _remindPrayer != null, current: _remindDate),
     });
     final saved = await repoOf<Idea>().upsert(updated);
     await _syncReminder(saved);

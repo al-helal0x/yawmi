@@ -20,6 +20,16 @@ bool isDueOrOverdue(Idea i, String todayIso) => i.remindDate != null && i.remind
 
 bool isOverdue(Idea i, String todayIso) => i.remindDate != null && i.remindDate!.compareTo(todayIso) < 0;
 
+/// The due date (`remind_date`) of a task after its exact reminder time is set to [at]: the local date of [at], so a
+/// fixed-time task enters the "due today" sort. The reference at the reminder moment stays `remind_at`. Clearing the
+/// time ([at] null) keeps [current] (a task's due date outlives its reminder time).
+String? dueDateAfterRemindAt(DateTime? at, String? current) => at == null ? current : todayIsoOf(at.toLocal());
+
+/// The `remind_date` a save from the detail page writes: a task keeps its date (set from the tasks screen or from a
+/// prayer anchor), any other kind keeps it only with a prayer reminder. Never wipes a task's date.
+String? remindDateOnSave({required bool isTaskKind, required bool hasPrayer, required String? current}) =>
+    (hasPrayer || isTaskKind) ? current : null;
+
 String todayIsoOf(DateTime now) =>
     '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
 

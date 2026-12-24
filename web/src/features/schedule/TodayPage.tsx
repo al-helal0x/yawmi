@@ -116,7 +116,7 @@ export default function TodayPage() {
   };
 
   // `now` (round D, habit rule) is passed as a plain variable so this compiles before and after Member 3 adds it to the input type.
-  const suggestionInput = (gapMin: number) => ({ gapMin, goals, activities: weekDone, weekStartISO, now: new Date() });
+  const suggestionInput = (gapMin: number, usableMin: number) => ({ gapMin, usableMin, goals, activities: weekDone, weekStartISO, now: new Date() });
 
   if (day.isLoading) return <Spinner />;
 
@@ -177,7 +177,7 @@ export default function TodayPage() {
               const rem = isToday ? gapRemaining(g, now, day.settings.safety_margin_pct) : { minutes: g.minutes, usableMinutes: g.usableMinutes, inProgress: false };
               const past = isToday && rem === null;
               const suggestions = rem && isToday
-                ? safeSuggest(suggestionInput(rem.usableMinutes))
+                ? safeSuggest(suggestionInput(rem.usableMinutes, rem.usableMinutes))
                 : [];
               return (
                 <li key={`g-${g.start}`} className={`rounded-xl border border-dashed p-3 ${past ? 'border-slate-200 bg-slate-50 text-muted' : 'border-kind-free/60 bg-green-50/60'}`}>

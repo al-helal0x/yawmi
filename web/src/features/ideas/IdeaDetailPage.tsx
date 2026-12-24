@@ -9,7 +9,8 @@ import { usePrayerTimes } from '@/features/prayer/usePrayerTimes';
 import { addMinutes, hhmmOn, toISODate } from '@/shared/lib/time';
 import { ideaPayload, useDeleteIdea, useIdeas, useSaveIdea } from './hooks';
 import { parseTags } from './filter';
-import { ErrorNote, Select, Textarea, fromLocalInput, toLocalInput } from './ui';
+import { detailRemindColumns } from './taskMoment';
+import { ErrorNote, Select, Textarea, toLocalInput } from './ui';
 import { strings as s } from './strings';
 
 const isHttp = (v: string) => /^https?:\/\/\S+$/i.test(v);
@@ -76,8 +77,7 @@ function Editor({ idea, onGone }: { idea: Idea; onGone: () => void }) {
     if (rPrayer && (!Number.isInteger(off) || Math.abs(off) > 720)) return setErr(s.remindOffsetInvalid);
     save.mutate({
       ...ideaPayload(idea), title: title.trim(), body: body.trim() || null, kind, status, priority, tags: parseTags(tags),
-      link_url: link.trim() || null, remind_at: fromLocalInput(remind),
-      remind_prayer: rPrayer || null, remind_offset_min: rPrayer ? off : 0, remind_date: rPrayer ? rDate : null, meta: buildMeta(), pinned,
+      link_url: link.trim() || null, ...detailRemindColumns(idea, { remindLocal: remind, prayer: rPrayer, offset: off, date: rDate }), meta: buildMeta(), pinned,
     }, { onSuccess: () => setDone(true), onError: (e) => setErr(e instanceof Error ? e.message : String(e)) });
   };
 

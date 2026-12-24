@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Idea } from '@/shared/types/entities';
 import { tasksStrings } from './strings.tasks';
-import { batchPayloads, batchTitles, draftOf, emptyDraft, groupTasks, patchOfDraft, reminderInputOf, toggleBefore, upcomingTasks } from './taskMoment';
+import { dueState, openTasks } from './tasks';
+import { batchPayloads, batchTitles, detailRemindColumns, draftOf, emptyDraft, groupTasks, patchOfDraft, reminderInputOf, toggleBefore, upcomingTasks } from './taskMoment';
 import { reminderInstants } from './reminders';
 
 const mk = (o: Partial<Idea>): Idea => ({
@@ -30,6 +31,7 @@ describe('moment draft ⇄ columns', () => {
   it('exact time: a datetime-local value becomes remind_at; invalid is rejected', () => {
     const r = patchOfDraft({ ...emptyDraft(), choice: 'at', at: '2026-12-21T15:00' });
     expect(r.ok && r.patch.remind_at).toBe(new Date(2026, 11, 21, 15, 0).toISOString());
+    expect(r.ok && r.patch.remind_date).toBe('2026-12-21'); // its LOCAL date, so the task enters «مستحقة اليوم»
     expect(patchOfDraft({ ...emptyDraft(), choice: 'at', at: '' })).toEqual({ ok: false, error: 'atInvalid' });
   });
   it('draftOf reads the columns back (prayer wins over time, then date)', () => {
@@ -97,5 +99,55 @@ describe('language', () => {
     for (const w of banned) expect(all).not.toContain(w);
     expect(tasksStrings.webNote).toContain('الهاتف');
     expect(tasksStrings.webNote).toContain('قادم');
+  });
+});
+
+describe('exact-time task also writes remind_date (correction)', () => {
+  it('the local date follows the local time, not UTC (00:30 local stays on its own day)', () => {
+    const r = patchOfDraft({ ...emptyDraft(), choice: 'at', at: '2026-12-21T00:30' });
+    expect(r.ok && r.patch.remind_date).toBe('2026-12-21');
+    expect(r.ok && r.patch.remind_at).toBe(new Date(2026, 11, 21, 0, 30).toISOString());
+  });
+  it('such a task is due today by remind_date, and the reminder reference stays remind_at', () => {
+    const r = patchOfDraft({ ...emptyDraft(), choice: 'at', at: '2026-12-21T15:00', before: [60] });
+    if (!r.ok) throw new Error('unreachable');
+    const task = mk({ ...r.patch });
+    expect(dueState(task, '2026-12-21')).toBe('today');
+    expect(openTasks([task], '2026-12-21').map((x) => x.id)).toEqual(['x']);
+    expect(draftOf(task)).toMatchObject({ choice: 'at', at: '2026-12-21T15:00', before: [60] });
+    const inp = reminderInputOf(task, new Date(2026, 11, 21, 8, 0), pm)!;
+    expect(inp).toMatchObject({ kind: 'at', date: '2026-12-21', minute: 900 });
+    expect(reminderInstants(inp).map((i) => [i.at, i.before_min])).toEqual([['2026-12-21T14:00', 60], ['2026-12-21T15:00', 0]]);
+  });
+  it('a remind_date that disagrees with remind_at never moves the reference (remind_at wins)', () => {
+    const task = mk({ remind_at: new Date(2026, 11, 22, 9, 0).toISOString(), remind_date: '2026-12-21' });
+    expect(reminderInputOf(task, new Date(2026, 11, 20, 8, 0), pm)).toMatchObject({ kind: 'at', date: '2026-12-22', minute: 540 });
+  });
+});
+
+describe('detail page keeps a date-only task date (correction)', () => {
+  const none = { remindLocal: '', prayer: '', offset: 0, date: '' };
+  it('REGRESSION: saving a date-only task from the detail page keeps remind_date', () => {
+    const task = mk({ remind_date: '2026-12-28' });
+    expect(detailRemindColumns(task, none)).toEqual({ remind_at: null, remind_prayer: null, remind_offset_min: 0, remind_date: '2026-12-28' });
+  });
+  it('a task without any moment stays without one', () => {
+    expect(detailRemindColumns(mk({}), none).remind_date).toBeNull();
+  });
+  it('setting an exact time writes remind_at and its local date', () => {
+    expect(detailRemindColumns(mk({ remind_date: '2026-12-28' }), { ...none, remindLocal: '2026-12-30T08:15' })).toMatchObject({ remind_at: new Date(2026, 11, 30, 8, 15).toISOString(), remind_date: '2026-12-30', remind_prayer: null });
+  });
+  it('clearing an exact time clears the date derived from it', () => {
+    const task = mk({ remind_at: new Date(2026, 11, 21, 15, 0).toISOString(), remind_date: '2026-12-21' });
+    expect(detailRemindColumns(task, none)).toMatchObject({ remind_at: null, remind_date: null });
+  });
+  it('a prayer reminder writes its date; removing the prayer clears it (as before)', () => {
+    const withPrayer = detailRemindColumns(mk({}), { remindLocal: '', prayer: 'asr', offset: -10, date: '2026-12-22' });
+    expect(withPrayer).toEqual({ remind_at: null, remind_prayer: 'asr', remind_offset_min: -10, remind_date: '2026-12-22' });
+    expect(detailRemindColumns(mk({ remind_prayer: 'asr', remind_offset_min: -10, remind_date: '2026-12-22' }), none)).toEqual({ remind_at: null, remind_prayer: null, remind_offset_min: 0, remind_date: null });
+  });
+  it('an exact time with a prayer keeps both (prayer wins, as in phase 2)', () => {
+    const r = detailRemindColumns(mk({}), { remindLocal: '2026-12-21T10:00', prayer: 'fajr', offset: 0, date: '2026-12-23' });
+    expect(r).toMatchObject({ remind_prayer: 'fajr', remind_date: '2026-12-23', remind_at: new Date(2026, 11, 21, 10, 0).toISOString() });
   });
 });

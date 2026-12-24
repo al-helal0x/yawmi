@@ -20,7 +20,7 @@ def snapshot():
     return snap
 
 before = snapshot()
-for script in ("build/generate_contracts.py", "tools/phase3_reference.py"):
+for script in ("build/generate_contracts.py", "tools/phase3_reference.py", "tools/phase4_reference.py", "tools/quran_reference.py"):
     code, out = run(sys.executable, script)
     if code != 0:
         print(f"FAIL: {script} exited with {code}\n{out}")
