@@ -172,10 +172,10 @@ if g != go:
 # debug signing config (also used by the release build type of the Flutter template) uses OUR key. Without it nothing changes.
 KTS_SIGNING = """    signingConfigs {
         getByName("debug") {
-            val keyProps = java.util.Properties()
+            val keyProps = Properties()
             val keyFile = rootProject.file("key.properties")
             if (keyFile.exists()) {
-                java.io.FileInputStream(keyFile).use { keyProps.load(it) }
+                FileInputStream(keyFile).use { keyProps.load(it) }
                 storeFile = rootProject.file(keyProps.getProperty("storeFile"))
                 storePassword = keyProps.getProperty("storePassword")
                 keyAlias = keyProps.getProperty("keyAlias")
@@ -184,6 +184,8 @@ KTS_SIGNING = """    signingConfigs {
         }
     }
 """
+# Imports are required: inside build.gradle.kts the bare name `java` is Gradle's Java extension, so `java.util.Properties` does not compile.
+KTS_IMPORTS = "import java.io.FileInputStream\nimport java.util.Properties\n\n"
 GROOVY_SIGNING = """    signingConfigs {
         debug {
             def keyProps = new Properties()
@@ -204,7 +206,8 @@ def signing_patch(text, is_kts):
     if "key.properties" in text:
         return text
     add = KTS_SIGNING if is_kts else GROOVY_SIGNING
-    return re.sub(r"^android\s*\{\n", lambda x: x.group(0) + add, text, count=1, flags=re.M)
+    patched = re.sub(r"^android\s*\{\n", lambda x: x.group(0) + add, text, count=1, flags=re.M)
+    return KTS_IMPORTS + patched if is_kts and patched != text else patched
 
 
 g2 = signing_patch(g, kts)
