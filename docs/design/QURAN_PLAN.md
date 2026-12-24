@@ -1,3 +1,5 @@
+> **متروك (ديسمبر 2026):** حلّت محله خطة المالك في `contracts/quran_memory.md`.
+
 # تصميم: خطة حفظ القرآن (بالصفحات)
 
 المصدر: خطة المالك «بالقرآن نحيا» (`contracts/sources/quran_plan_source.md`)، محوَّلة آلياً إلى `contracts/quran_plan.json` (294 يوماً، لكل يوم: الحفظ والربط والمراجعة، ونطاقاتها مفككة إلى سورة:آية). الأداة `tools/parse_quran_plan.py`، ويفحصها `check_generated.py`.

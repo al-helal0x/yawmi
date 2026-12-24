@@ -1,0 +1,1903 @@
+{
+ "defaults": {
+  "sec_per_page": 120,
+  "near_min": 8,
+  "far_min": 12,
+  "ordered_pct": 70,
+  "prompts": 3,
+  "errors_minor_max": 2,
+  "errors_struggle_max": 5,
+  "rest_dow": [
+   5
+  ],
+  "focus": {},
+  "gap_days": 14,
+  "assess_days": 3,
+  "assess_prompts": 8,
+  "weak_below": 800,
+  "pause_factor": 3,
+  "new_passes": 3,
+  "week_days": 6
+ },
+ "cases": [
+  {
+   "name": "weakest block, contiguous",
+   "segments": [
+    {
+     "id": "n77",
+     "surah": 4,
+     "page": 77,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n78",
+     "surah": 4,
+     "page": 78,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n79",
+     "surah": 4,
+     "page": 79,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n80",
+     "surah": 4,
+     "page": 80,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n81",
+     "surah": 4,
+     "page": 81,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n82",
+     "surah": 4,
+     "page": 82,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m106",
+     "surah": 5,
+     "page": 106,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m107",
+     "surah": 5,
+     "page": 107,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m108",
+     "surah": 5,
+     "page": 108,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m109",
+     "surah": 5,
+     "page": 109,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m110",
+     "surah": 5,
+     "page": 110,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m111",
+     "surah": 5,
+     "page": 111,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j582",
+     "surah": 78,
+     "page": 582,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j583",
+     "surah": 78,
+     "page": 583,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j584",
+     "surah": 78,
+     "page": 584,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j585",
+     "surah": 78,
+     "page": 585,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    }
+   ],
+   "tests": [
+    {
+     "id": "r",
+     "segment": "n77",
+     "tested_on": "2026-12-22",
+     "at": "2026-12-22T06:00:00Z",
+     "errors": 0,
+     "start": null,
+     "other": false
+    }
+   ],
+   "today": "2026-12-23",
+   "settings": null,
+   "expected": {
+    "mode": "normal",
+    "near": [],
+    "block": [
+     "m106",
+     "m107",
+     "m108",
+     "m109"
+    ],
+    "prompts": [
+     "n82",
+     "j582",
+     "m111"
+    ],
+    "new_allowed": true,
+    "new_paused_reason": null
+   }
+  },
+  {
+   "name": "weekday focus is honoured",
+   "segments": [
+    {
+     "id": "n77",
+     "surah": 4,
+     "page": 77,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n78",
+     "surah": 4,
+     "page": 78,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n79",
+     "surah": 4,
+     "page": 79,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n80",
+     "surah": 4,
+     "page": 80,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n81",
+     "surah": 4,
+     "page": 81,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n82",
+     "surah": 4,
+     "page": 82,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m106",
+     "surah": 5,
+     "page": 106,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m107",
+     "surah": 5,
+     "page": 107,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m108",
+     "surah": 5,
+     "page": 108,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m109",
+     "surah": 5,
+     "page": 109,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m110",
+     "surah": 5,
+     "page": 110,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m111",
+     "surah": 5,
+     "page": 111,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j582",
+     "surah": 78,
+     "page": 582,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j583",
+     "surah": 78,
+     "page": 583,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j584",
+     "surah": 78,
+     "page": 584,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j585",
+     "surah": 78,
+     "page": 585,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    }
+   ],
+   "tests": [
+    {
+     "id": "r",
+     "segment": "n77",
+     "tested_on": "2026-12-22",
+     "at": "2026-12-22T06:00:00Z",
+     "errors": 0,
+     "start": null,
+     "other": false
+    }
+   ],
+   "today": "2026-12-16",
+   "settings": {
+    "focus": {
+     "3": [
+      78
+     ]
+    }
+   },
+   "expected": {
+    "mode": "normal",
+    "near": [],
+    "block": [
+     "j582",
+     "j583",
+     "j584",
+     "j585"
+    ],
+    "prompts": [
+     "n81",
+     "m110",
+     "n80"
+    ],
+    "new_allowed": true,
+    "new_paused_reason": null
+   }
+  },
+  {
+   "name": "struggled segment returns next day",
+   "segments": [
+    {
+     "id": "n77",
+     "surah": 4,
+     "page": 77,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n78",
+     "surah": 4,
+     "page": 78,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n79",
+     "surah": 4,
+     "page": 79,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n80",
+     "surah": 4,
+     "page": 80,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n81",
+     "surah": 4,
+     "page": 81,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n82",
+     "surah": 4,
+     "page": 82,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m106",
+     "surah": 5,
+     "page": 106,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m107",
+     "surah": 5,
+     "page": 107,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m108",
+     "surah": 5,
+     "page": 108,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m109",
+     "surah": 5,
+     "page": 109,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m110",
+     "surah": 5,
+     "page": 110,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m111",
+     "surah": 5,
+     "page": 111,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j582",
+     "surah": 78,
+     "page": 582,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j583",
+     "surah": 78,
+     "page": 583,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j584",
+     "surah": 78,
+     "page": 584,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j585",
+     "surah": 78,
+     "page": 585,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    }
+   ],
+   "tests": [
+    {
+     "id": "r",
+     "segment": "n77",
+     "tested_on": "2026-12-22",
+     "at": "2026-12-22T06:00:00Z",
+     "errors": 0,
+     "start": null,
+     "other": false
+    },
+    {
+     "id": "s",
+     "segment": "n80",
+     "tested_on": "2026-12-22",
+     "at": "2026-12-22T06:00:00Z",
+     "errors": 4,
+     "start": null,
+     "other": false
+    }
+   ],
+   "today": "2026-12-23",
+   "settings": null,
+   "expected": {
+    "mode": "normal",
+    "near": [],
+    "block": [
+     "n79",
+     "n80",
+     "n81",
+     "n82"
+    ],
+    "prompts": [
+     "j582",
+     "m111",
+     "n77"
+    ],
+    "new_allowed": true,
+    "new_paused_reason": null
+   }
+  },
+  {
+   "name": "yesterday's new part comes first",
+   "segments": [
+    {
+     "id": "n77",
+     "surah": 4,
+     "page": 77,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n78",
+     "surah": 4,
+     "page": 78,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n79",
+     "surah": 4,
+     "page": 79,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n80",
+     "surah": 4,
+     "page": 80,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n81",
+     "surah": 4,
+     "page": 81,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n82",
+     "surah": 4,
+     "page": 82,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m106",
+     "surah": 5,
+     "page": 106,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m107",
+     "surah": 5,
+     "page": 107,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m108",
+     "surah": 5,
+     "page": 108,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m109",
+     "surah": 5,
+     "page": 109,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m110",
+     "surah": 5,
+     "page": 110,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m111",
+     "surah": 5,
+     "page": 111,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j582",
+     "surah": 78,
+     "page": 582,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j583",
+     "surah": 78,
+     "page": 583,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j584",
+     "surah": 78,
+     "page": 584,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j585",
+     "surah": 78,
+     "page": 585,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "new",
+     "surah": 7,
+     "page": 151,
+     "ayah_from": 1,
+     "halves": 1,
+     "rating10": 70,
+     "memorized_on": "2026-12-22",
+     "is_new": true
+    }
+   ],
+   "tests": [
+    {
+     "id": "r",
+     "segment": "n77",
+     "tested_on": "2026-12-22",
+     "at": "2026-12-22T06:00:00Z",
+     "errors": 0,
+     "start": null,
+     "other": false
+    }
+   ],
+   "today": "2026-12-23",
+   "settings": null,
+   "expected": {
+    "mode": "normal",
+    "near": [
+     "new"
+    ],
+    "block": [
+     "m106",
+     "m107",
+     "m108",
+     "m109"
+    ],
+    "prompts": [
+     "n82",
+     "j582",
+     "m111"
+    ],
+    "new_allowed": true,
+    "new_paused_reason": null
+   }
+  },
+  {
+   "name": "four day break: unfinished new part comes back",
+   "segments": [
+    {
+     "id": "n77",
+     "surah": 4,
+     "page": 77,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n78",
+     "surah": 4,
+     "page": 78,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n79",
+     "surah": 4,
+     "page": 79,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n80",
+     "surah": 4,
+     "page": 80,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n81",
+     "surah": 4,
+     "page": 81,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n82",
+     "surah": 4,
+     "page": 82,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m106",
+     "surah": 5,
+     "page": 106,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m107",
+     "surah": 5,
+     "page": 107,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m108",
+     "surah": 5,
+     "page": 108,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m109",
+     "surah": 5,
+     "page": 109,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m110",
+     "surah": 5,
+     "page": 110,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m111",
+     "surah": 5,
+     "page": 111,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j582",
+     "surah": 78,
+     "page": 582,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j583",
+     "surah": 78,
+     "page": 583,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j584",
+     "surah": 78,
+     "page": 584,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j585",
+     "surah": 78,
+     "page": 585,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "new4",
+     "surah": 7,
+     "page": 152,
+     "ayah_from": 1,
+     "halves": 1,
+     "rating10": 70,
+     "memorized_on": "2026-12-18",
+     "is_new": true
+    }
+   ],
+   "tests": [
+    {
+     "id": "r",
+     "segment": "n77",
+     "tested_on": "2026-12-22",
+     "at": "2026-12-22T06:00:00Z",
+     "errors": 0,
+     "start": null,
+     "other": false
+    },
+    {
+     "id": "p",
+     "segment": "new4",
+     "tested_on": "2026-12-18",
+     "at": "2026-12-18T06:00:00Z",
+     "errors": 0,
+     "start": null,
+     "other": false
+    }
+   ],
+   "today": "2026-12-23",
+   "settings": null,
+   "expected": {
+    "mode": "normal",
+    "near": [
+     "new4"
+    ],
+    "block": [
+     "m106",
+     "m107",
+     "m108",
+     "m109"
+    ],
+    "prompts": [
+     "n82",
+     "j582",
+     "m111"
+    ],
+    "new_allowed": true,
+    "new_paused_reason": null
+   }
+  },
+  {
+   "name": "stumble on the new part pauses new memorization",
+   "segments": [
+    {
+     "id": "n77",
+     "surah": 4,
+     "page": 77,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n78",
+     "surah": 4,
+     "page": 78,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n79",
+     "surah": 4,
+     "page": 79,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n80",
+     "surah": 4,
+     "page": 80,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n81",
+     "surah": 4,
+     "page": 81,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n82",
+     "surah": 4,
+     "page": 82,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m106",
+     "surah": 5,
+     "page": 106,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m107",
+     "surah": 5,
+     "page": 107,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m108",
+     "surah": 5,
+     "page": 108,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m109",
+     "surah": 5,
+     "page": 109,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m110",
+     "surah": 5,
+     "page": 110,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m111",
+     "surah": 5,
+     "page": 111,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j582",
+     "surah": 78,
+     "page": 582,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j583",
+     "surah": 78,
+     "page": 583,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j584",
+     "surah": 78,
+     "page": 584,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j585",
+     "surah": 78,
+     "page": 585,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "new4",
+     "surah": 7,
+     "page": 152,
+     "ayah_from": 1,
+     "halves": 1,
+     "rating10": 70,
+     "memorized_on": "2026-12-18",
+     "is_new": true
+    }
+   ],
+   "tests": [
+    {
+     "id": "r",
+     "segment": "n77",
+     "tested_on": "2026-12-22",
+     "at": "2026-12-22T06:00:00Z",
+     "errors": 0,
+     "start": null,
+     "other": false
+    },
+    {
+     "id": "p",
+     "segment": "new4",
+     "tested_on": "2026-12-23",
+     "at": "2026-12-23T06:00:00Z",
+     "errors": 4,
+     "start": null,
+     "other": false
+    }
+   ],
+   "today": "2026-12-23",
+   "settings": null,
+   "expected": {
+    "mode": "normal",
+    "near": [
+     "new4"
+    ],
+    "block": [
+     "m106",
+     "m107",
+     "m108",
+     "m109"
+    ],
+    "prompts": [
+     "n82",
+     "j582",
+     "m111"
+    ],
+    "new_allowed": false,
+    "new_paused_reason": "stabilize_new"
+   }
+  },
+  {
+   "name": "three passing days release the new part",
+   "segments": [
+    {
+     "id": "n77",
+     "surah": 4,
+     "page": 77,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n78",
+     "surah": 4,
+     "page": 78,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n79",
+     "surah": 4,
+     "page": 79,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n80",
+     "surah": 4,
+     "page": 80,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n81",
+     "surah": 4,
+     "page": 81,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n82",
+     "surah": 4,
+     "page": 82,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m106",
+     "surah": 5,
+     "page": 106,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m107",
+     "surah": 5,
+     "page": 107,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m108",
+     "surah": 5,
+     "page": 108,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m109",
+     "surah": 5,
+     "page": 109,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m110",
+     "surah": 5,
+     "page": 110,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m111",
+     "surah": 5,
+     "page": 111,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j582",
+     "surah": 78,
+     "page": 582,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j583",
+     "surah": 78,
+     "page": 583,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j584",
+     "surah": 78,
+     "page": 584,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j585",
+     "surah": 78,
+     "page": 585,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "new4",
+     "surah": 7,
+     "page": 152,
+     "ayah_from": 1,
+     "halves": 1,
+     "rating10": 70,
+     "memorized_on": "2026-12-18",
+     "is_new": true
+    }
+   ],
+   "tests": [
+    {
+     "id": "r",
+     "segment": "n77",
+     "tested_on": "2026-12-22",
+     "at": "2026-12-22T06:00:00Z",
+     "errors": 0,
+     "start": null,
+     "other": false
+    },
+    {
+     "id": "p18",
+     "segment": "new4",
+     "tested_on": "2026-12-18",
+     "at": "2026-12-18T06:00:00Z",
+     "errors": 0,
+     "start": null,
+     "other": false
+    },
+    {
+     "id": "p19",
+     "segment": "new4",
+     "tested_on": "2026-12-19",
+     "at": "2026-12-19T06:00:00Z",
+     "errors": 0,
+     "start": null,
+     "other": false
+    },
+    {
+     "id": "p20",
+     "segment": "new4",
+     "tested_on": "2026-12-20",
+     "at": "2026-12-20T06:00:00Z",
+     "errors": 0,
+     "start": null,
+     "other": false
+    }
+   ],
+   "today": "2026-12-23",
+   "settings": null,
+   "expected": {
+    "mode": "normal",
+    "near": [],
+    "block": [
+     "m106",
+     "m107",
+     "m108",
+     "m109"
+    ],
+    "prompts": [
+     "n82",
+     "j582",
+     "m111"
+    ],
+    "new_allowed": true,
+    "new_paused_reason": null
+   }
+  },
+  {
+   "name": "rest day has no new part",
+   "segments": [
+    {
+     "id": "n77",
+     "surah": 4,
+     "page": 77,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n78",
+     "surah": 4,
+     "page": 78,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n79",
+     "surah": 4,
+     "page": 79,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n80",
+     "surah": 4,
+     "page": 80,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n81",
+     "surah": 4,
+     "page": 81,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n82",
+     "surah": 4,
+     "page": 82,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m106",
+     "surah": 5,
+     "page": 106,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m107",
+     "surah": 5,
+     "page": 107,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m108",
+     "surah": 5,
+     "page": 108,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m109",
+     "surah": 5,
+     "page": 109,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m110",
+     "surah": 5,
+     "page": 110,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m111",
+     "surah": 5,
+     "page": 111,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j582",
+     "surah": 78,
+     "page": 582,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j583",
+     "surah": 78,
+     "page": 583,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j584",
+     "surah": 78,
+     "page": 584,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j585",
+     "surah": 78,
+     "page": 585,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    }
+   ],
+   "tests": [
+    {
+     "id": "r",
+     "segment": "n77",
+     "tested_on": "2026-12-22",
+     "at": "2026-12-22T06:00:00Z",
+     "errors": 0,
+     "start": null,
+     "other": false
+    }
+   ],
+   "today": "2026-12-25",
+   "settings": null,
+   "expected": {
+    "mode": "normal",
+    "near": [],
+    "block": [
+     "m106",
+     "m107",
+     "m108",
+     "m109"
+    ],
+    "prompts": [
+     "n82",
+     "j582",
+     "m111"
+    ],
+    "new_allowed": false,
+    "new_paused_reason": "rest_day"
+   }
+  },
+  {
+   "name": "return after a long gap",
+   "segments": [
+    {
+     "id": "n77",
+     "surah": 4,
+     "page": 77,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n78",
+     "surah": 4,
+     "page": 78,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n79",
+     "surah": 4,
+     "page": 79,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n80",
+     "surah": 4,
+     "page": 80,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n81",
+     "surah": 4,
+     "page": 81,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "n82",
+     "surah": 4,
+     "page": 82,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 70,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m106",
+     "surah": 5,
+     "page": 106,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m107",
+     "surah": 5,
+     "page": 107,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m108",
+     "surah": 5,
+     "page": 108,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m109",
+     "surah": 5,
+     "page": 109,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m110",
+     "surah": 5,
+     "page": 110,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "m111",
+     "surah": 5,
+     "page": 111,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 50,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j582",
+     "surah": 78,
+     "page": 582,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j583",
+     "surah": 78,
+     "page": 583,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j584",
+     "surah": 78,
+     "page": 584,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    },
+    {
+     "id": "j585",
+     "surah": 78,
+     "page": 585,
+     "ayah_from": 1,
+     "halves": 2,
+     "rating10": 85,
+     "memorized_on": "2026-12-01",
+     "is_new": false
+    }
+   ],
+   "tests": [
+    {
+     "id": "r",
+     "segment": "n77",
+     "tested_on": "2026-12-02",
+     "at": "2026-12-02T06:00:00Z",
+     "errors": 0,
+     "start": null,
+     "other": false
+    }
+   ],
+   "today": "2027-02-01",
+   "settings": null,
+   "expected": {
+    "mode": "assess",
+    "near": [],
+    "block": [
+     "m106",
+     "m107"
+    ],
+    "prompts": [
+     "j584",
+     "n79",
+     "m108",
+     "j583",
+     "n78",
+     "n82",
+     "j582",
+     "m111"
+    ],
+    "new_allowed": false,
+    "new_paused_reason": "assess"
+   }
+  },
+  {
+   "name": "empty library",
+   "segments": [],
+   "tests": [],
+   "today": "2026-12-23",
+   "settings": null,
+   "expected": {
+    "mode": "normal",
+    "near": [],
+    "block": [],
+    "prompts": [],
+    "new_allowed": true,
+    "new_paused_reason": null
+   }
+  }
+ ]
+}

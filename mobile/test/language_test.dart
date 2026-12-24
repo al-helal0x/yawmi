@@ -24,7 +24,7 @@ void main() {
       .whereType<File>()
       .where((f) {
         final p = f.path.replaceAll('\\', '/').toLowerCase();
-        return p.endsWith('.dart') && (p.contains('prayer') || p.contains('timer') || p.contains('habit') || p.contains('field')) && p.contains('strings');
+        return p.endsWith('.dart') && (p.contains('prayer') || p.contains('timer') || p.contains('habit') || p.contains('field') || p.contains('quran')) && p.contains('strings');
       })
       .toList();
 

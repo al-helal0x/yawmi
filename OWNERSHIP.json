@@ -9,7 +9,8 @@
       "web/src/features/schedule/",
       "web/src/features/prayer/",
       "web/src/features/settings/",
-      "web/public/"
+      "web/public/",
+      "web/src/features/quran/engine/"
     ],
     "3": [
       "web/src/features/ideas/",
@@ -17,7 +18,8 @@
       "web/src/features/journal/",
       "web/src/features/reports/",
       "web/src/features/places/",
-      "web/src/features/sleep/"
+      "web/src/features/sleep/",
+      "web/src/features/quran/ranges/"
     ],
     "4": [
       "mobile/lib/core/",
@@ -27,7 +29,9 @@
       "mobile/lib/features/prayer/",
       "mobile/lib/features/settings/",
       "mobile/test/core/",
-      "mobile/test/schedule/"
+      "mobile/test/schedule/",
+      "mobile/lib/features/quran/engine/",
+      "mobile/test/quran/engine/"
     ],
     "5": [
       "mobile/lib/features/ideas/",
@@ -42,7 +46,9 @@
       "mobile/test/trips/",
       "mobile/test/sleep/",
       "mobile/lib/features/stats/",
-      "mobile/test/stats/"
+      "mobile/test/stats/",
+      "mobile/lib/features/quran/ranges/",
+      "mobile/test/quran/ranges/"
     ],
     "6": [
       "supabase/tests/"

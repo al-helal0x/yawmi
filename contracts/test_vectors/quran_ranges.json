@@ -1,0 +1,280 @@
+{
+ "positions": [
+  {
+   "surah": 1,
+   "ayah": 1,
+   "expected": {
+    "page": 1,
+    "juz": 1,
+    "hizb": 1,
+    "rub": 1
+   }
+  },
+  {
+   "surah": 2,
+   "ayah": 1,
+   "expected": {
+    "page": 2,
+    "juz": 1,
+    "hizb": 1,
+    "rub": 1
+   }
+  },
+  {
+   "surah": 2,
+   "ayah": 142,
+   "expected": {
+    "page": 22,
+    "juz": 2,
+    "hizb": 3,
+    "rub": 9
+   }
+  },
+  {
+   "surah": 2,
+   "ayah": 253,
+   "expected": {
+    "page": 42,
+    "juz": 3,
+    "hizb": 5,
+    "rub": 17
+   }
+  },
+  {
+   "surah": 4,
+   "ayah": 1,
+   "expected": {
+    "page": 77,
+    "juz": 4,
+    "hizb": 8,
+    "rub": 31
+   }
+  },
+  {
+   "surah": 67,
+   "ayah": 1,
+   "expected": {
+    "page": 562,
+    "juz": 29,
+    "hizb": 57,
+    "rub": 225
+   }
+  },
+  {
+   "surah": 114,
+   "ayah": 6,
+   "expected": {
+    "page": 604,
+    "juz": 30,
+    "hizb": 60,
+    "rub": 240
+   }
+  },
+  {
+   "surah": 2,
+   "ayah": 287,
+   "expected": null
+  },
+  {
+   "surah": 115,
+   "ayah": 1,
+   "expected": null
+  }
+ ],
+ "ranges": [
+  {
+   "from": [
+    2,
+    1
+   ],
+   "to": [
+    2,
+    5
+   ],
+   "expected": [
+    {
+     "surah": 2,
+     "page": 2,
+     "ayah_from": 1,
+     "ayah_to": 5,
+     "halves": 2
+    }
+   ]
+  },
+  {
+   "from": [
+    2,
+    6
+   ],
+   "to": [
+    2,
+    16
+   ],
+   "expected": [
+    {
+     "surah": 2,
+     "page": 3,
+     "ayah_from": 6,
+     "ayah_to": 16,
+     "halves": 2
+    }
+   ]
+  },
+  {
+   "from": [
+    4,
+    1
+   ],
+   "to": [
+    4,
+    14
+   ],
+   "expected": [
+    {
+     "surah": 4,
+     "page": 77,
+     "ayah_from": 1,
+     "ayah_to": 6,
+     "halves": 2
+    },
+    {
+     "surah": 4,
+     "page": 78,
+     "ayah_from": 7,
+     "ayah_to": 11,
+     "halves": 2
+    },
+    {
+     "surah": 4,
+     "page": 79,
+     "ayah_from": 12,
+     "ayah_to": 14,
+     "halves": 2
+    }
+   ]
+  },
+  {
+   "from": [
+    112,
+    1
+   ],
+   "to": [
+    114,
+    6
+   ],
+   "expected": [
+    {
+     "surah": 112,
+     "page": 604,
+     "ayah_from": 1,
+     "ayah_to": 4,
+     "halves": 1
+    },
+    {
+     "surah": 113,
+     "page": 604,
+     "ayah_from": 1,
+     "ayah_to": 5,
+     "halves": 1
+    },
+    {
+     "surah": 114,
+     "page": 604,
+     "ayah_from": 1,
+     "ayah_to": 6,
+     "halves": 1
+    }
+   ]
+  },
+  {
+   "from": [
+    13,
+    1
+   ],
+   "to": [
+    14,
+    3
+   ],
+   "expected": [
+    {
+     "surah": 13,
+     "page": 249,
+     "ayah_from": 1,
+     "ayah_to": 5,
+     "halves": 2
+    },
+    {
+     "surah": 13,
+     "page": 250,
+     "ayah_from": 6,
+     "ayah_to": 13,
+     "halves": 2
+    },
+    {
+     "surah": 13,
+     "page": 251,
+     "ayah_from": 14,
+     "ayah_to": 18,
+     "halves": 2
+    },
+    {
+     "surah": 13,
+     "page": 252,
+     "ayah_from": 19,
+     "ayah_to": 28,
+     "halves": 2
+    },
+    {
+     "surah": 13,
+     "page": 253,
+     "ayah_from": 29,
+     "ayah_to": 34,
+     "halves": 2
+    },
+    {
+     "surah": 13,
+     "page": 254,
+     "ayah_from": 35,
+     "ayah_to": 42,
+     "halves": 2
+    },
+    {
+     "surah": 13,
+     "page": 255,
+     "ayah_from": 43,
+     "ayah_to": 43,
+     "halves": 1
+    },
+    {
+     "surah": 14,
+     "page": 255,
+     "ayah_from": 1,
+     "ayah_to": 3,
+     "halves": 1
+    }
+   ]
+  },
+  {
+   "from": [
+    2,
+    10
+   ],
+   "to": [
+    2,
+    9
+   ],
+   "expected": null
+  },
+  {
+   "from": [
+    1,
+    1
+   ],
+   "to": [
+    1,
+    8
+   ],
+   "expected": null
+  }
+ ]
+}

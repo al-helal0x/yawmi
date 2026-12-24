@@ -13,7 +13,7 @@ export const BANNED_EN = ['failed', 'fail', 'late', 'lost', 'missed', 'miss', 'p
 const sources = import.meta.glob('/src/features/**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const files = Object.keys(sources).filter((p) => {
   const l = p.toLowerCase();
-  return !l.endsWith('.test.ts') && (l.includes('prayer') || l.includes('timer') || l.includes('habit') || l.includes('field')) && l.includes('strings');
+  return !l.endsWith('.test.ts') && (l.includes('prayer') || l.includes('timer') || l.includes('habit') || l.includes('field') || l.includes('quran')) && l.includes('strings');
 });
 /** Content of every quoted literal in the file (strings only: identifiers and comments are not scanned). */
 function literals(src: string): string[] {
