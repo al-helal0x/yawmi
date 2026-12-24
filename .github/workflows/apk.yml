@@ -78,7 +78,7 @@ jobs:
           MODE: ${{ inputs.mode || 'debug' }}
         run: |
           set -o pipefail
-          flutter build apk --$MODE \
+          flutter build apk "--$MODE" \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
             --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" 2>&1 | tee ../build.log
 
