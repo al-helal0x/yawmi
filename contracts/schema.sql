@@ -48,6 +48,7 @@ create table user_settings (
   prayer_settings jsonb,
   field_mode boolean not null default false,
   field_state jsonb not null default '{}',
+  quran jsonb,
   unique (user_id)
 );
 create index user_settings_user_updated_idx on user_settings (user_id, updated_at);
@@ -316,7 +317,52 @@ create policy "prayer_cache_insert_own" on prayer_cache for insert to authentica
 create policy "prayer_cache_update_own" on prayer_cache for update to authenticated using (user_id = auth.uid());
 create policy "prayer_cache_delete_own" on prayer_cache for delete to authenticated using (user_id = auth.uid());
 
+create table quran_segments (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz,
+  surah integer not null,
+  ayah_from integer not null,
+  ayah_to integer not null,
+  page integer not null,
+  halves integer not null default 2,
+  rating10 integer not null,
+  memorized_on date not null,
+  is_new boolean not null default false
+);
+create index quran_segments_user_updated_idx on quran_segments (user_id, updated_at);
+create trigger quran_segments_set_updated before update on quran_segments for each row execute function set_updated_at();
+alter table quran_segments enable row level security;
+create policy "quran_segments_select_own" on quran_segments for select to authenticated using (user_id = auth.uid());
+create policy "quran_segments_insert_own" on quran_segments for insert to authenticated with check (user_id = auth.uid());
+create policy "quran_segments_update_own" on quran_segments for update to authenticated using (user_id = auth.uid());
+create policy "quran_segments_delete_own" on quran_segments for delete to authenticated using (user_id = auth.uid());
+
+create table quran_tests (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz,
+  segment_id uuid references quran_segments(id) on delete set null,
+  tested_on date not null,
+  at timestamptz not null,
+  errors integer,
+  start text,
+  other boolean not null default false,
+  error_ayat integer[] not null default '{}'
+);
+create index quran_tests_user_updated_idx on quran_tests (user_id, updated_at);
+create trigger quran_tests_set_updated before update on quran_tests for each row execute function set_updated_at();
+alter table quran_tests enable row level security;
+create policy "quran_tests_select_own" on quran_tests for select to authenticated using (user_id = auth.uid());
+create policy "quran_tests_insert_own" on quran_tests for insert to authenticated with check (user_id = auth.uid());
+create policy "quran_tests_update_own" on quran_tests for update to authenticated using (user_id = auth.uid());
+create policy "quran_tests_delete_own" on quran_tests for delete to authenticated using (user_id = auth.uid());
+
 -- full-text search for the ideas inbox (used by rpc search_ideas, implemented by Member 1)
 alter table ideas add column search tsvector generated always as (to_tsvector('simple', coalesce(title,'') || ' ' || coalesce(body,''))) stored;
 create index ideas_search_idx on ideas using gin (search);
-alter publication supabase_realtime add table user_settings, places, goals, routines, events, trips, sleep_logs, activities, journal_entries, ideas, prayer_cache;
+alter publication supabase_realtime add table user_settings, places, goals, routines, events, trips, sleep_logs, activities, journal_entries, ideas, prayer_cache, quran_segments, quran_tests;

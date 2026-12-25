@@ -30,6 +30,7 @@ Conventions: `day_of_week` is ISO (1=Mon … 7=Sun). Times of day are `'HH:MM'` 
 | `prayer_settings` | jsonb? | — | `prayerSettings` |
 | `field_mode` | bool | false | `fieldMode` |
 | `field_state` | jsonb | '{}' | `fieldState` |
+| `quran` | jsonb? | — | `quran` |
 
 ## `places`  (TS: `Place`, Dart: `Place`)
 | column | type | default | Dart field |
@@ -177,6 +178,29 @@ Conventions: `day_of_week` is ISO (1=Mon … 7=Sun). Times of day are `'HH:MM'` 
 | `asr` | text | required | `asr` |
 | `maghrib` | text | required | `maghrib` |
 | `isha` | text | required | `isha` |
+
+## `quran_segments`  (TS: `QuranSegmentRow`, Dart: `QuranSegmentRow`)
+| column | type | default | Dart field |
+|---|---|---|---|
+| `surah` | int | required | `surah` |
+| `ayah_from` | int | required | `ayahFrom` |
+| `ayah_to` | int | required | `ayahTo` |
+| `page` | int | required | `page` |
+| `halves` | int | 2 | `halves` |
+| `rating10` | int | required | `rating10` |
+| `memorized_on` | date | required | `memorizedOn` |
+| `is_new` | bool | false | `isNew` |
+
+## `quran_tests`  (TS: `QuranTestRow`, Dart: `QuranTestRow`)
+| column | type | default | Dart field |
+|---|---|---|---|
+| `segment_id` | uuid? | — | `segmentId` |
+| `tested_on` | date | required | `testedOn` |
+| `at` | timestamptz | required | `at` |
+| `errors` | int? | — | `errors` |
+| `start` | text? | — | `start` |
+| `other` | bool | false | `other` |
+| `error_ayat` | int[] | '{}' | `errorAyat` |
 
 ## Enums
 - **block_kind** (TS `BlockKind`, Dart `BlockKind`): `university`, `course`, `commute`, `prayer`, `sleep`, `free`, `work`, `other`

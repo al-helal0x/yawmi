@@ -6,6 +6,7 @@ import { logFailure } from '../_shared/log.ts';
 export const EXPORT_TABLES = [
   'user_settings', 'places', 'goals', 'routines', 'events', 'trips',
   'sleep_logs', 'activities', 'journal_entries', 'ideas', 'prayer_cache',
+  'quran_segments', 'quran_tests',
 ] as const;
 export type ExportTable = (typeof EXPORT_TABLES)[number];
 

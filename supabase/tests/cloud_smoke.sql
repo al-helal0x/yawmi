@@ -12,7 +12,7 @@ declare
   _ro text := set_config('transaction_read_only', 'on', true);
 
   tbls constant text[] := array['user_settings', 'places', 'goals', 'routines', 'events', 'trips',
-                                'sleep_logs', 'activities', 'journal_entries', 'ideas', 'prayer_cache'];
+                                'sleep_logs', 'activities', 'journal_entries', 'ideas', 'prayer_cache', 'quran_segments', 'quran_tests'];
   t text;
   n int;
   def text;
@@ -24,7 +24,7 @@ declare
   missing_0013 text[];
   fix_hint constant text := E'\n    الإصلاح: طبّق الهجرة 0012_api_grants.sql (الخطوة 5 في SUPABASE_CLOUD_QUICKSTART.md؛ بـ db push --remote أو بلصقها في SQL Editor) ثم أعد هذا السكربت.';
 begin
-  ---------------------------------------------------------------- 1) الجداول الـ11 (أساسية، في public)
+  ---------------------------------------------------------------- 1) الجداول الـ13 (أساسية، في public)
   for t in select unnest(tbls) loop
     checks := checks + 1;
     select count(*) into n from pg_class c join pg_namespace s on s.oid = c.relnamespace
@@ -131,7 +131,7 @@ begin
 
   checks := checks + 1;
   select count(*) into n from pg_trigger where tgname like '%\_same\_owner' and not tgisinternal and tgenabled = 'O';
-  if n <> 4 then problems := array_append(problems, (format('مشغّلات *_same_owner: وُجد %s من 4 (الهجرة 0010)', n))::text); end if;
+  if n <> 5 then problems := array_append(problems, (format('مشغّلات *_same_owner: وُجد %s من 5 (الهجرتان 0010 و0014)', n))::text); end if;
 
   checks := checks + 1;
   select count(*) into n from pg_trigger g join pg_class c on c.oid = g.tgrelid join pg_namespace s on s.oid = c.relnamespace
@@ -141,7 +141,7 @@ begin
   -- 8ب) Realtime
   checks := checks + 1;
   select count(*) into n from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = any (tbls);
-  if n <> 11 then problems := array_append(problems, (format('منشور supabase_realtime يحوي %s من 11 جدولاً', n))::text); end if;
+  if n <> 13 then problems := array_append(problems, (format('منشور supabase_realtime يحوي %s من 13 جدولاً', n))::text); end if;
 
   -- 8ج) الدالة والعرض
   checks := checks + 1;

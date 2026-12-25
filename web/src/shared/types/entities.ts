@@ -29,6 +29,7 @@ export interface UserSettings extends BaseRow {
   prayer_settings: Record<string, unknown> | null;
   field_mode?: boolean;
   field_state?: Record<string, unknown>;
+  quran?: Record<string, unknown> | null;
 }
 
 export interface Place extends BaseRow {
@@ -168,6 +169,27 @@ export interface PrayerDay extends BaseRow {
   isha: string;
 }
 
-export type TableName = 'user_settings' | 'places' | 'goals' | 'routines' | 'events' | 'trips' | 'sleep_logs' | 'activities' | 'journal_entries' | 'ideas' | 'prayer_cache';
-export const TABLES: TableName[] = ['user_settings', 'places', 'goals', 'routines', 'events', 'trips', 'sleep_logs', 'activities', 'journal_entries', 'ideas', 'prayer_cache'];
-export interface TableMap { user_settings: UserSettings; places: Place; goals: Goal; routines: Routine; events: CalEvent; trips: Trip; sleep_logs: SleepLog; activities: Activity; journal_entries: JournalEntry; ideas: Idea; prayer_cache: PrayerDay; }
+export interface QuranSegmentRow extends BaseRow {
+  surah: number;
+  ayah_from: number;
+  ayah_to: number;
+  page: number;
+  halves: number;
+  rating10: number;
+  memorized_on: string;
+  is_new: boolean;
+}
+
+export interface QuranTestRow extends BaseRow {
+  segment_id: string | null;
+  tested_on: string;
+  at: string;
+  errors: number | null;
+  start: string | null;
+  other: boolean;
+  error_ayat: number[];
+}
+
+export type TableName = 'user_settings' | 'places' | 'goals' | 'routines' | 'events' | 'trips' | 'sleep_logs' | 'activities' | 'journal_entries' | 'ideas' | 'prayer_cache' | 'quran_segments' | 'quran_tests';
+export const TABLES: TableName[] = ['user_settings', 'places', 'goals', 'routines', 'events', 'trips', 'sleep_logs', 'activities', 'journal_entries', 'ideas', 'prayer_cache', 'quran_segments', 'quran_tests'];
+export interface TableMap { user_settings: UserSettings; places: Place; goals: Goal; routines: Routine; events: CalEvent; trips: Trip; sleep_logs: SleepLog; activities: Activity; journal_entries: JournalEntry; ideas: Idea; prayer_cache: PrayerDay; quran_segments: QuranSegmentRow; quran_tests: QuranTestRow; }

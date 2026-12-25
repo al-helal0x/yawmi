@@ -59,10 +59,15 @@ jobs:
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0013_phase4_field.sql
       - name: Phase 4e tests
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase4e_test.sql
+      - name: Migration 0014 is re-runnable
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0014_quran.sql
+      - name: Quran tables tests (round G)
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase4g_test.sql
       - name: Grants come only from 0012 (as on a new cloud project) and the cloud smoke check passes
         run: |
-          psql "$DB_URL" -v ON_ERROR_STOP=1 -c "revoke all on public.user_settings, public.places, public.goals, public.routines, public.events, public.trips, public.sleep_logs, public.activities, public.journal_entries, public.ideas, public.prayer_cache from anon, authenticated;"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -c "revoke all on public.user_settings, public.places, public.goals, public.routines, public.events, public.trips, public.sleep_logs, public.activities, public.journal_entries, public.ideas, public.prayer_cache, public.quran_segments, public.quran_tests from anon, authenticated;"
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0012_api_grants.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0014_quran.sql
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/cloud_smoke.sql
       - name: Stop
         if: always()

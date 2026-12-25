@@ -14,6 +14,8 @@ import '../features/places/places_routes.dart';
 import '../features/trips/trips_routes.dart';
 import '../features/sleep/sleep_routes.dart';
 import '../features/stats/stats_routes.dart';
+import '../features/quran/library/quran_library_routes.dart';
+import '../features/quran/ward/quran_ward_routes.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
@@ -32,6 +34,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           ...tripsRoutes,
           ...sleepRoutes,
           ...statsRoutes,
+          ...quranLibraryRoutes,
+          ...quranWardRoutes,
           ...settingsRoutes,
         ],
       ),

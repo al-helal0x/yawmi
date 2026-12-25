@@ -10,7 +10,8 @@
       "web/src/features/prayer/",
       "web/src/features/settings/",
       "web/public/",
-      "web/src/features/quran/engine/"
+      "web/src/features/quran/engine/",
+      "web/src/features/quran/ward/"
     ],
     "3": [
       "web/src/features/ideas/",
@@ -19,7 +20,8 @@
       "web/src/features/reports/",
       "web/src/features/places/",
       "web/src/features/sleep/",
-      "web/src/features/quran/ranges/"
+      "web/src/features/quran/ranges/",
+      "web/src/features/quran/library/"
     ],
     "4": [
       "mobile/lib/core/",
@@ -31,7 +33,9 @@
       "mobile/test/core/",
       "mobile/test/schedule/",
       "mobile/lib/features/quran/engine/",
-      "mobile/test/quran/engine/"
+      "mobile/test/quran/engine/",
+      "mobile/lib/features/quran/ward/",
+      "mobile/test/quran/ward/"
     ],
     "5": [
       "mobile/lib/features/ideas/",
@@ -48,7 +52,9 @@
       "mobile/lib/features/stats/",
       "mobile/test/stats/",
       "mobile/lib/features/quran/ranges/",
-      "mobile/test/quran/ranges/"
+      "mobile/test/quran/ranges/",
+      "mobile/lib/features/quran/library/",
+      "mobile/test/quran/library/"
     ],
     "6": [
       "supabase/tests/"
@@ -71,7 +77,8 @@
     "supabase/migrations/0010_same_owner.sql",
     "supabase/migrations/0011_phase4_prayer.sql",
     "supabase/migrations/0012_api_grants.sql",
-    "supabase/migrations/0013_phase4_field.sql"
+    "supabase/migrations/0013_phase4_field.sql",
+    "supabase/migrations/0014_quran.sql"
   ],
   "note": "Everything not listed belongs to the Manager (member 0)."
 }

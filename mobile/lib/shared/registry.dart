@@ -2,7 +2,7 @@
 import 'entity.dart';
 import 'models/models.dart';
 
-const kSyncTables = ['user_settings', 'places', 'goals', 'routines', 'events', 'trips', 'sleep_logs', 'activities', 'journal_entries', 'ideas', 'prayer_cache'];
+const kSyncTables = ['user_settings', 'places', 'goals', 'routines', 'events', 'trips', 'sleep_logs', 'activities', 'journal_entries', 'ideas', 'prayer_cache', 'quran_segments', 'quran_tests'];
 
 /// table name -> fromJson. Used by the sync engine and repo bootstrap.
 final Map<String, Entity Function(Map<String, dynamic>)> kEntityFactories = {
@@ -17,4 +17,6 @@ final Map<String, Entity Function(Map<String, dynamic>)> kEntityFactories = {
   'journal_entries': JournalEntry.fromJson,
   'ideas': Idea.fromJson,
   'prayer_cache': PrayerDay.fromJson,
+  'quran_segments': QuranSegmentRow.fromJson,
+  'quran_tests': QuranTestRow.fromJson,
 };

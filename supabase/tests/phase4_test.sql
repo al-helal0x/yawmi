@@ -488,7 +488,7 @@ begin
   perform p4_t.check('النطاق: لا جدول observations على الخادم', n = 0);
   select count(*) into n from information_schema.columns where table_schema = 'public' and column_name like '%observation%';
   perform p4_t.check('النطاق: لا عمود observations على الخادم', n = 0);
-  select count(*) into n from pg_tables where schemaname = 'public';
+  select count(*) into n from pg_tables where schemaname = 'public' and tablename not like 'quran\_%';
   perform p4_t.check('النطاق: لا جدول جديد (ما زالت 11 جدولاً)', n = 11);
   -- أعمدة الصلاة الجديدة هي هذان فقط: لا عمود مجاور (مثل prayer_obs) على الجدولين
   select count(*) into n from information_schema.columns

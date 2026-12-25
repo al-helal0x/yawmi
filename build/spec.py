@@ -164,6 +164,24 @@ P_FIELD = {
 for _t, _f in P_FIELD.items():
     E[_t] = E[_t] + _f
 
+# Round G: Quran memorization storage (contracts/quran_memory.md + quran_ui.md). Two NEW tables + one settings column (NULL = feature off).
+# Phase 1 (0001) and 0012 are deployed history, so they keep iterating BASE_ORDER; 0014 creates everything for the new tables.
+P_QURAN = {"user_settings": [("quran", "jsonb?", None)]}
+for _t, _f in P_QURAN.items():
+    E[_t] = E[_t] + _f
+QURAN_TABLES = {
+    "quran_segments": [
+        ("surah", "int", None), ("ayah_from", "int", None), ("ayah_to", "int", None), ("page", "int", None),
+        ("halves", "int", "2"), ("rating10", "int", None), ("memorized_on", "date", None), ("is_new", "bool", "false"),
+    ],
+    # append-only log. segment_id is nullable only because of "on delete set null"; the app always writes it.
+    "quran_tests": [
+        ("segment_id", "uuid?", None), ("tested_on", "date", None), ("at", "timestamptz", None),
+        ("errors", "int?", None), ("start", "text?", None), ("other", "bool", "false"), ("error_ayat", "int[]", "'{}'"),
+    ],
+}
+E.update(QURAN_TABLES)
+
 COMMON = [("id", "uuid"), ("user_id", "uuid"), ("created_at", "timestamptz"),
           ("updated_at", "timestamptz"), ("deleted_at", "timestamptz?")]
 
@@ -176,9 +194,12 @@ FK = {("routines", "from_place_id"): "places", ("routines", "to_place_id"): "pla
       ("routines", "place_id"): "places", ("routines", "companion_goal_id"): "goals",
       ("events", "place_id"): "places", ("events", "routine_id"): "routines",
       ("trips", "from_place_id"): "places", ("trips", "to_place_id"): "places",
-      ("activities", "goal_id"): "goals", ("activities", "event_id"): "events"}
+      ("activities", "goal_id"): "goals", ("activities", "event_id"): "events",
+      ("quran_tests", "segment_id"): "quran_segments"}
 ORDER = ["user_settings", "places", "goals", "routines", "events", "trips", "sleep_logs",
          "activities", "journal_entries", "ideas", "prayer_cache"]
+BASE_ORDER = list(ORDER)                                  # the 11 tables of 0001 / 0012
+ORDER = BASE_ORDER + ["quran_segments", "quran_tests"]    # parents before children (sync and import order)
 
 
 def camel(s):
@@ -192,7 +213,8 @@ def pascal(s):
 
 CLASS = {"user_settings": "UserSettings", "places": "Place", "routines": "Routine", "events": "CalEvent",
          "trips": "Trip", "sleep_logs": "SleepLog", "goals": "Goal", "activities": "Activity",
-         "journal_entries": "JournalEntry", "ideas": "Idea", "prayer_cache": "PrayerDay"}
+         "journal_entries": "JournalEntry", "ideas": "Idea", "prayer_cache": "PrayerDay",
+         "quran_segments": "QuranSegmentRow", "quran_tests": "QuranTestRow"}   # "Row": the engines own QuranSegment / QuranTest
 
 
 def split_type(t):
@@ -216,7 +238,8 @@ def gen_sql(base=False):
         o.append("create type %s as enum (%s);" % (n, ", ".join("'%s'" % v for v in vals)))
     o += ["", "create or replace function set_updated_at() returns trigger language plpgsql as $$",
           "begin new.updated_at = now(); return new; end $$;", ""]
-    for tb in ORDER:
+    tables_ = BASE_ORDER if base else ORDER
+    for tb in tables_:
         cols = ["  id uuid primary key default gen_random_uuid()",
                 "  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade",
                 "  created_at timestamptz not null default now()",
@@ -244,7 +267,7 @@ def gen_sql(base=False):
     o.append("-- full-text search for the ideas inbox (used by rpc search_ideas, implemented by Member 1)")
     o.append("alter table ideas add column search tsvector generated always as (to_tsvector('simple', coalesce(title,'') || ' ' || coalesce(body,''))) stored;")
     o.append("create index ideas_search_idx on ideas using gin (search);")
-    o.append("alter publication supabase_realtime add table %s;" % ", ".join(ORDER))
+    o.append("alter publication supabase_realtime add table %s;" % ", ".join(tables_))
     return "\n".join(o) + "\n"
 
 
@@ -280,7 +303,7 @@ def gen_ts_entities():
          "export type NewRow<T extends BaseRow> = Partial<Pick<T, 'id'>> & Omit<T, keyof BaseRow>;", ""]
     for tb in ORDER:
         o.append("export interface %s extends BaseRow {" % CLASS[tb])
-        p2names = {n for (n, _t, _d) in P2.get(tb, []) + P_FIELD.get(tb, [])}
+        p2names = {n for (n, _t, _d) in P2.get(tb, []) + P_FIELD.get(tb, []) + P_QURAN.get(tb, [])}
         for (n, t, d) in E[tb]:
             if n in p2names:  # phase 2 and round E columns: optional in TS so existing code/fixtures keep compiling; undefined = default
                 o.append("  %s?: %s;" % (n, ts_type(t)))
@@ -594,9 +617,103 @@ def gen_migration_field():
 def gen_migration_grants():
     """0012: table privileges for the signed-in role. New Supabase projects do not grant public tables automatically
     (found by member 1, confirmed on the owner's cloud project), and RLS alone is not enough: the role needs the privilege too."""
-    tables = ", ".join("public.%s" % t for t in ORDER)
+    tables = ", ".join("public.%s" % t for t in BASE_ORDER)
     o = ["-- GENERATED from build/spec.py (phase 4, API grants). DO NOT EDIT. Owner: Manager.",
          "-- Only the signed-in role gets table privileges; anon gets nothing. Row Level Security stays the barrier. Safe to re-run.",
          "grant usage on schema public to authenticated;",
          "grant select, insert, update, delete on", "  " + tables, "to authenticated;", ""]
     return "\n".join(o)
+
+
+def gen_migration_quran():
+    """0014: the two Quran tables with everything an existing table has (RLS, grants, trigger, index, realtime, same-owner) + settings column."""
+    o = ["-- GENERATED from build/spec.py (round G: Quran memorization storage). DO NOT EDIT. Owner: Manager.",
+         "-- Additive only. Safe to re-run.", "",
+         "alter table user_settings add column if not exists quran jsonb;",
+         "alter table user_settings drop constraint if exists user_settings_quran_check;",
+         "alter table user_settings add constraint user_settings_quran_check check (quran is null or jsonb_typeof(quran) = 'object');", ""]
+    for tb, fs in QURAN_TABLES.items():
+        cols = ["  id uuid primary key default gen_random_uuid()",
+                "  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade",
+                "  created_at timestamptz not null default now()",
+                "  updated_at timestamptz not null default now()",
+                "  deleted_at timestamptz"]
+        for (n, t, d) in fs:
+            bt, nl = split_type(t)
+            line = "  %s %s" % (n, sql_type(bt)) + ("" if nl else " not null")
+            if d is not None:
+                line += " default %s" % d
+            if (tb, n) in FK:
+                line += " references %s(id) on delete set null" % FK[(tb, n)]
+            cols.append(line)
+        o.append("create table if not exists %s (\n%s\n);" % (tb, ",\n".join(cols)))
+        o.append("create index if not exists %s_user_updated_idx on %s (user_id, updated_at);" % (tb, tb))
+        o.append("drop trigger if exists %s_set_updated on %s;" % (tb, tb))
+        o.append("create trigger %s_set_updated before update on %s for each row execute function set_updated_at();" % (tb, tb))
+        o.append("alter table %s enable row level security;" % tb)
+        for op, clause in (("select", "using"), ("insert", "with check"), ("update", "using"), ("delete", "using")):
+            o.append('drop policy if exists "%s_%s_own" on %s;' % (tb, op, tb))
+            o.append('create policy "%s_%s_own" on %s for %s to authenticated %s (user_id = auth.uid());' % (tb, op, tb, op, clause))
+        o.append("grant select, insert, update, delete on public.%s to authenticated;" % tb)
+        o.append("do $$ begin\n  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = '%s') then\n    alter publication supabase_realtime add table %s;\n  end if;\nend $$;" % (tb, tb))
+        o.append("")
+    o += [
+        "alter table quran_segments drop constraint if exists quran_segments_range_check;",
+        "alter table quran_segments add constraint quran_segments_range_check check (",
+        "  surah between 1 and 114 and ayah_from >= 1 and ayah_to >= ayah_from and ayah_to <= 286",
+        "  and page between 1 and 604 and halves in (1, 2) and rating10 between 0 and 100);",
+        "alter table quran_tests drop constraint if exists quran_tests_result_check;",
+        "alter table quran_tests add constraint quran_tests_result_check check (",
+        "  (errors is not null or start is not null)",
+        "  and (errors is null or errors between 0 and 99)",
+        "  and (start is null or start in ('direct', 'cued', 'none'))",
+        "  and cardinality(error_ayat) <= 50 and array_position(error_ayat, null) is null);",
+        "",
+        "drop trigger if exists quran_tests_same_owner on quran_tests;",
+        "create trigger quran_tests_same_owner before insert or update of user_id, segment_id",
+        "  on quran_tests for each row execute function enforce_same_owner('segment_id','quran_segments');", ""]
+    return "\n".join(o)
+
+
+def _surahs():
+    import json, os
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "contracts")
+    with open(os.path.join(root, "quran_positions.json"), encoding="utf-8") as f:
+        rows = json.load(f)["rows"]
+    with open(os.path.join(root, "quran_surahs.json"), encoding="utf-8") as f:
+        names = json.load(f)["names"]
+    return rows, names
+
+
+# contract section 4: the owner's weekday focus, written when the feature is switched on
+QURAN_FOCUS = {"6": [5], "7": [4], "1": [13, 14], "2": [6], "3": [7, 3], "4": [2], "5": list(range(67, 115))}
+
+
+def gen_ts_quran():
+    import json
+    rows, names = _surahs()
+    j = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"))
+    return "\n".join([
+        "// GENERATED from build/spec.py + contracts/quran_positions.json + quran_surahs.json. DO NOT EDIT. Owner: Manager.",
+        "// Numbers and surah names only: NO Quran text.",
+        "/** [surah, ayah, page, juz, hizb, rub] for the 6236 ayahs, in order. */",
+        "export const QURAN_ROWS: number[][] = %s;" % j(rows),
+        "/** index = surah - 1 */",
+        "export const SURAH_NAMES: string[] = %s;" % j(names),
+        "/** user_settings.quran written when the feature is switched on. */",
+        "export const QURAN_ENABLE_SETTINGS: { focus: Record<string, number[]> } = %s;" % j({"focus": QURAN_FOCUS}), ""])
+
+
+def gen_dart_quran():
+    import json
+    rows, names = _surahs()
+    j = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"))
+    return "\n".join([
+        "// GENERATED from build/spec.py + contracts/quran_positions.json + quran_surahs.json. DO NOT EDIT. Owner: Manager.",
+        "// Numbers and surah names only: NO Quran text.",
+        "/// [surah, ayah, page, juz, hizb, rub] for the 6236 ayahs, in order.",
+        "const List<List<int>> kQuranRows = %s;" % j(rows),
+        "/// index = surah - 1",
+        "const List<String> kSurahNames = %s;" % j(names).replace("$", "\\$"),
+        "/// user_settings.quran written when the feature is switched on.",
+        "const Map<String, dynamic> kQuranEnableSettings = %s;" % j({"focus": QURAN_FOCUS}), ""])

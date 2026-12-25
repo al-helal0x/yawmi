@@ -294,7 +294,7 @@ begin
   end loop;
 
   -- لا مشغّل على الجداول الأخرى ولا تغيير في سياسات RLS (أربع سياسات لكل جدول)
-  select count(*) into n from pg_trigger where tgname like '%\_same\_owner' and not tgisinternal;
+  select count(*) into n from pg_trigger where tgname like '%\_same\_owner' and tgname not like 'quran\_%' and not tgisinternal;
   perform same_t.check('الهيكل: أربعة مشغّلات same_owner بالضبط', n = 4);
   select count(*) into n from pg_policies where schemaname = 'public' and tablename in ('routines','events','trips','activities')
      and roles = array['authenticated']::name[];

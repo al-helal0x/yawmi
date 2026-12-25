@@ -34,6 +34,7 @@ class UserSettings implements Entity {
   final Map<String, dynamic>? prayerSettings;
   final bool fieldMode;
   final Map<String, dynamic> fieldState;
+  final Map<String, dynamic>? quran;
   const UserSettings({required this.id, required this.userId, required this.createdAt, required this.updatedAt, this.deletedAt,
     this.displayName,
     this.locale = 'ar',
@@ -58,6 +59,7 @@ class UserSettings implements Entity {
     this.prayerSettings,
     this.fieldMode = false,
     this.fieldState = const {},
+    this.quran,
   });
   /// New local row: id generated here, userId empty (server fills it from auth.uid()).
   factory UserSettings.create({
@@ -84,10 +86,11 @@ class UserSettings implements Entity {
     Map<String, dynamic>? prayerSettings,
     bool fieldMode = false,
     Map<String, dynamic> fieldState = const {},
+    Map<String, dynamic>? quran,
   }) {
     final now = DateTime.now().toUtc();
     return UserSettings(id: const Uuid().v4(), userId: '', createdAt: now, updatedAt: now,
-      displayName: displayName, locale: locale, timezone: timezone, city: city, latitude: latitude, longitude: longitude, prayerMethod: prayerMethod, theme: theme, weekStartDay: weekStartDay, bedtimeAfterIshaMin: bedtimeAfterIshaMin, safetyMarginPct: safetyMarginPct, targetBedtime: targetBedtime, bedtimeToleranceMin: bedtimeToleranceMin, targetWakeTime: targetWakeTime, wakeToleranceMin: wakeToleranceMin, bedtimePrayer: bedtimePrayer, bedtimeOffsetMin: bedtimeOffsetMin, wakePrayer: wakePrayer, wakeOffsetMin: wakeOffsetMin, tripMarginMin: tripMarginMin, prayerSettings: prayerSettings, fieldMode: fieldMode, fieldState: fieldState);
+      displayName: displayName, locale: locale, timezone: timezone, city: city, latitude: latitude, longitude: longitude, prayerMethod: prayerMethod, theme: theme, weekStartDay: weekStartDay, bedtimeAfterIshaMin: bedtimeAfterIshaMin, safetyMarginPct: safetyMarginPct, targetBedtime: targetBedtime, bedtimeToleranceMin: bedtimeToleranceMin, targetWakeTime: targetWakeTime, wakeToleranceMin: wakeToleranceMin, bedtimePrayer: bedtimePrayer, bedtimeOffsetMin: bedtimeOffsetMin, wakePrayer: wakePrayer, wakeOffsetMin: wakeOffsetMin, tripMarginMin: tripMarginMin, prayerSettings: prayerSettings, fieldMode: fieldMode, fieldState: fieldState, quran: quran);
   }
   factory UserSettings.fromJson(Map<String, dynamic> j) => UserSettings(
     id: j['id'] as String, userId: (j['user_id'] as String?) ?? '',
@@ -116,6 +119,7 @@ class UserSettings implements Entity {
     prayerSettings: j['prayer_settings'] == null ? null : Map<String, dynamic>.from(j['prayer_settings'] as Map),
     fieldMode: j['field_mode'] == null ? false : j['field_mode'] as bool,
     fieldState: j['field_state'] == null ? const {} : Map<String, dynamic>.from((j['field_state'] as Map?) ?? const {}),
+    quran: j['quran'] == null ? null : Map<String, dynamic>.from(j['quran'] as Map),
   );
   @override
   Map<String, dynamic> toJson() => {
@@ -145,6 +149,7 @@ class UserSettings implements Entity {
     'prayer_settings': prayerSettings,
     'field_mode': fieldMode,
     'field_state': fieldState,
+    'quran': quran,
   };
   /// Patch with JSON keys (snake_case), e.g. item.copyWithJson({'status': 'done'}).
   UserSettings copyWithJson(Map<String, dynamic> patch) => UserSettings.fromJson({...toJson(), ...patch});
@@ -993,4 +998,141 @@ class PrayerDay implements Entity {
   };
   /// Patch with JSON keys (snake_case), e.g. item.copyWithJson({'status': 'done'}).
   PrayerDay copyWithJson(Map<String, dynamic> patch) => PrayerDay.fromJson({...toJson(), ...patch});
+}
+
+class QuranSegmentRow implements Entity {
+  static const table = 'quran_segments';
+  final String id;
+  final String userId;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final int surah;
+  final int ayahFrom;
+  final int ayahTo;
+  final int page;
+  final int halves;
+  final int rating10;
+  final String memorizedOn;
+  final bool isNew;
+  const QuranSegmentRow({required this.id, required this.userId, required this.createdAt, required this.updatedAt, this.deletedAt,
+    required this.surah,
+    required this.ayahFrom,
+    required this.ayahTo,
+    required this.page,
+    this.halves = 2,
+    required this.rating10,
+    required this.memorizedOn,
+    this.isNew = false,
+  });
+  /// New local row: id generated here, userId empty (server fills it from auth.uid()).
+  factory QuranSegmentRow.create({
+    required int surah,
+    required int ayahFrom,
+    required int ayahTo,
+    required int page,
+    int halves = 2,
+    required int rating10,
+    required String memorizedOn,
+    bool isNew = false,
+  }) {
+    final now = DateTime.now().toUtc();
+    return QuranSegmentRow(id: const Uuid().v4(), userId: '', createdAt: now, updatedAt: now,
+      surah: surah, ayahFrom: ayahFrom, ayahTo: ayahTo, page: page, halves: halves, rating10: rating10, memorizedOn: memorizedOn, isNew: isNew);
+  }
+  factory QuranSegmentRow.fromJson(Map<String, dynamic> j) => QuranSegmentRow(
+    id: j['id'] as String, userId: (j['user_id'] as String?) ?? '',
+    createdAt: DateTime.parse(j['created_at'] as String).toUtc(), updatedAt: DateTime.parse(j['updated_at'] as String).toUtc(),
+    deletedAt: j['deleted_at'] == null ? null : DateTime.parse(j['deleted_at'] as String).toUtc(),
+    surah: (j['surah'] as num).toInt(),
+    ayahFrom: (j['ayah_from'] as num).toInt(),
+    ayahTo: (j['ayah_to'] as num).toInt(),
+    page: (j['page'] as num).toInt(),
+    halves: j['halves'] == null ? 2 : (j['halves'] as num).toInt(),
+    rating10: (j['rating10'] as num).toInt(),
+    memorizedOn: j['memorized_on'] as String,
+    isNew: j['is_new'] == null ? false : j['is_new'] as bool,
+  );
+  @override
+  Map<String, dynamic> toJson() => {
+    'id': id, if (userId.isNotEmpty) 'user_id': userId,
+    'created_at': createdAt.toUtc().toIso8601String(), 'updated_at': updatedAt.toUtc().toIso8601String(),
+    'deleted_at': deletedAt?.toUtc().toIso8601String(),
+    'surah': surah,
+    'ayah_from': ayahFrom,
+    'ayah_to': ayahTo,
+    'page': page,
+    'halves': halves,
+    'rating10': rating10,
+    'memorized_on': memorizedOn,
+    'is_new': isNew,
+  };
+  /// Patch with JSON keys (snake_case), e.g. item.copyWithJson({'status': 'done'}).
+  QuranSegmentRow copyWithJson(Map<String, dynamic> patch) => QuranSegmentRow.fromJson({...toJson(), ...patch});
+}
+
+class QuranTestRow implements Entity {
+  static const table = 'quran_tests';
+  final String id;
+  final String userId;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final String? segmentId;
+  final String testedOn;
+  final DateTime at;
+  final int? errors;
+  final String? start;
+  final bool other;
+  final List<int> errorAyat;
+  const QuranTestRow({required this.id, required this.userId, required this.createdAt, required this.updatedAt, this.deletedAt,
+    this.segmentId,
+    required this.testedOn,
+    required this.at,
+    this.errors,
+    this.start,
+    this.other = false,
+    this.errorAyat = const [],
+  });
+  /// New local row: id generated here, userId empty (server fills it from auth.uid()).
+  factory QuranTestRow.create({
+    String? segmentId,
+    required String testedOn,
+    required DateTime at,
+    int? errors,
+    String? start,
+    bool other = false,
+    List<int> errorAyat = const [],
+  }) {
+    final now = DateTime.now().toUtc();
+    return QuranTestRow(id: const Uuid().v4(), userId: '', createdAt: now, updatedAt: now,
+      segmentId: segmentId, testedOn: testedOn, at: at, errors: errors, start: start, other: other, errorAyat: errorAyat);
+  }
+  factory QuranTestRow.fromJson(Map<String, dynamic> j) => QuranTestRow(
+    id: j['id'] as String, userId: (j['user_id'] as String?) ?? '',
+    createdAt: DateTime.parse(j['created_at'] as String).toUtc(), updatedAt: DateTime.parse(j['updated_at'] as String).toUtc(),
+    deletedAt: j['deleted_at'] == null ? null : DateTime.parse(j['deleted_at'] as String).toUtc(),
+    segmentId: j['segment_id'] as String?,
+    testedOn: j['tested_on'] as String,
+    at: DateTime.parse(j['at'] as String).toUtc(),
+    errors: (j['errors'] as num?)?.toInt(),
+    start: j['start'] as String?,
+    other: j['other'] == null ? false : j['other'] as bool,
+    errorAyat: j['error_ayat'] == null ? const [] : ((j['error_ayat'] as List?) ?? const []).map((e) => (e as num).toInt()).toList(),
+  );
+  @override
+  Map<String, dynamic> toJson() => {
+    'id': id, if (userId.isNotEmpty) 'user_id': userId,
+    'created_at': createdAt.toUtc().toIso8601String(), 'updated_at': updatedAt.toUtc().toIso8601String(),
+    'deleted_at': deletedAt?.toUtc().toIso8601String(),
+    'segment_id': segmentId,
+    'tested_on': testedOn,
+    'at': at.toUtc().toIso8601String(),
+    'errors': errors,
+    'start': start,
+    'other': other,
+    'error_ayat': errorAyat,
+  };
+  /// Patch with JSON keys (snake_case), e.g. item.copyWithJson({'status': 'done'}).
+  QuranTestRow copyWithJson(Map<String, dynamic> patch) => QuranTestRow.fromJson({...toJson(), ...patch});
 }

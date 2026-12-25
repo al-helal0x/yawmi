@@ -16,7 +16,9 @@ import '../../shared/registry.dart';
 /// Version 4: phase 4 columns `user_settings.prayer_settings` / `places.prayer_venue` (inside `json`; cursor reset).
 /// Version 5: round E columns (`field_mode`, `field_state`, `goals.unit`, `weekly_target_pages`, `activities.pages`,
 /// `ideas.remind_before_min`, `group_name`; all inside `json`, so only a cursor reset is needed).
-const int kLocalDbVersion = 5;
+const int kLocalDbVersion = 6;
+
+/// Version 6: round G tables `quran_segments` / `quran_tests` + `user_settings.quran` (new tables, then a cursor reset).
 
 /// Extra real columns of the `routines` table (copied from the row's json on every write).
 const String kRoutinesAnchorColumn = 'anchor_routine_id';
@@ -59,7 +61,7 @@ List<String> upgradeStatements(int oldVersion, int newVersion) {
   out
     ..add(_anchorIndexDdl)
     ..add(kSyncMetaDdl);
-  if ((oldVersion < 2 && newVersion >= 2) || (oldVersion < 4 && newVersion >= 4) || (oldVersion < 5 && newVersion >= 5)) {
+  if ((oldVersion < 2 && newVersion >= 2) || (oldVersion < 4 && newVersion >= 4) || (oldVersion < 5 && newVersion >= 5) || (oldVersion < 6 && newVersion >= 6)) {
     // phase 3 (v2) / phase 4 (v4) / round E (v5): rows cached by an older build lack the new columns -> full re-pull on the next sync
     out.add('DELETE FROM sync_meta');
   }

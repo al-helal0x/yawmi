@@ -25,7 +25,7 @@ const get = () => new Request('http://x/export-data', { method: 'GET', headers: 
 
 Deno.test('الجداول المصدَّرة هي الـ11 بأسمائها الحرفية', () => {
   assert.deepEqual([...EXPORT_TABLES],
-    ['user_settings', 'places', 'goals', 'routines', 'events', 'trips', 'sleep_logs', 'activities', 'journal_entries', 'ideas', 'prayer_cache']);
+    ['user_settings', 'places', 'goals', 'routines', 'events', 'trips', 'sleep_logs', 'activities', 'journal_entries', 'ideas', 'prayer_cache', 'quran_segments', 'quran_tests']);
 });
 
 Deno.test('الشكل: format + version + exported_at + tables بكل الجداول حتى الفارغة', async () => {
@@ -53,7 +53,7 @@ Deno.test('يتضمن المحذوف ناعماً ولا يخلط بيانات �
   const j = await (await handler(get())).json();
   assert.deepEqual(j.tables.goals.map((g: { id: string }) => g.id), ['g1', 'g2']);
   assert.ok(seen.every((s) => s.startsWith(USER)), 'كل القراءات باسم المستخدم الحالي');
-  assert.equal(seen.length, 11);
+  assert.equal(seen.length, 13);
 });
 
 Deno.test('يحذف العمود المولَّد search من ideas فقط', async () => {
@@ -194,7 +194,7 @@ Deno.test('المرحلة 4: prayer_settings = null (كتل الصلاة معط�
 
 Deno.test('المرحلة 4: لا جدول ولا حقل للقياس (prayer_observations) في الصادرات', async () => {
   assert.ok(!(EXPORT_TABLES as readonly string[]).some((t) => t.includes('observation')), 'سجل القياس محلي في الهاتف فقط');
-  assert.equal(EXPORT_TABLES.length, 11, 'ما زالت 11 جدولاً');
+  assert.equal(EXPORT_TABLES.length, 13, '11 جدولاً + جدولا القرآن');
   const { handler, seen } = setup({});
   const j = await (await handler(get())).json();
   assert.ok(!('prayer_observations' in j.tables));

@@ -47,5 +47,7 @@ class BackupStrings {
     'journal_entries': 'اليوميات',
     'ideas': 'الأفكار',
     'prayer_cache': 'مواقيت الصلاة (كاش)',
+    'quran_segments': 'مقاطع الحفظ',
+    'quran_tests': 'سجل التسميع',
   };
 }

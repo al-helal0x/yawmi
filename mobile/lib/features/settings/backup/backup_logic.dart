@@ -18,6 +18,7 @@ const Map<String, Map<String, String>> kForeignKeys = {
   'events': {'place_id': 'places', 'routine_id': 'routines', 'from_place_id': 'places', 'to_place_id': 'places'},
   'trips': {'from_place_id': 'places', 'to_place_id': 'places'},
   'activities': {'goal_id': 'goals', 'event_id': 'events'},
+  'quran_tests': {'segment_id': 'quran_segments'},
 };
 
 final RegExp _uuidRe = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');

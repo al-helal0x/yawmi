@@ -46,6 +46,10 @@ Future<List<Map<String, dynamic>>> localRows(String table) async {
       return _rowsOf<Idea>();
     case 'prayer_cache':
       return _rowsOf<PrayerDay>();
+    case 'quran_segments':
+      return _rowsOf<QuranSegmentRow>();
+    case 'quran_tests':
+      return _rowsOf<QuranTestRow>();
   }
   return const [];
 }

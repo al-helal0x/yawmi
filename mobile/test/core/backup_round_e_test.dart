@@ -19,7 +19,7 @@ Map<String, dynamic> _written(ImportPlan p, String table) => p.writes.firstWhere
 
 void main() {
   test('the local database is at version 5 and a v4 install resets its pull cursors once', () {
-    expect(kLocalDbVersion, 5);
+    expect(kLocalDbVersion, 6);
     expect(upgradeStatements(4, 5).where((s) => s == 'DELETE FROM sync_meta').length, 1);
     expect(upgradeStatements(3, 5).where((s) => s == 'DELETE FROM sync_meta').length, 1);
     expect(upgradeStatements(5, 5).contains('DELETE FROM sync_meta'), false);

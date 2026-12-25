@@ -1,6 +1,6 @@
-// OWNER: Member 2 — column specs for the 11 synced tables, transcribed from contracts/schema.sql (+ 0007).
+// OWNER: Member 2 — column specs for the 13 synced tables, transcribed from contracts/schema.sql (+ 0007).
 // Column DSL:  type + flag.   '!' = NOT NULL without a default (required)   '?' = nullable   '' = NOT NULL with a default.
-//   types: uuid text int float bool ts date tags ints json, or  e:<enum>   (ints = integer[] such as ideas.remind_before_min)
+//   types: uuid text int float bool ts date tags ints ayat json, or  e:<enum>   (ints = integer[] such as ideas.remind_before_min)
 import { ActivityStatusValues, BlockKindValues, EndModeValues, EventStatusValues, GoalDomainValues, IdeaKindValues, IdeaSourceValues, IdeaStatusValues, PlaceKindValues, PrayerNameValues, SleepSourceValues, StartModeValues, ThemePrefValues, TripSourceValues } from '@/shared/types/enums';
 import { TABLES, type TableName } from '@/shared/types/entities';
 
@@ -26,6 +26,8 @@ const T: Record<TableName, Record<string, string>> = {
     prayer_settings: 'json?',
     // Phase 4 round E (optional; the DB defaults apply when absent: field mode off, no skipped questions)
     field_mode: 'bool', field_state: 'json',
+    // Round G (optional; null = Quran plan off)
+    quran: 'json?',
   },
   places: { name: 'text!', kind: 'e:place_kind', latitude: 'float!', longitude: 'float!', radius_m: 'int', note: 'text?', prayer_venue: 'e:prayer_venue?' },
   goals: {
@@ -60,6 +62,8 @@ const T: Record<TableName, Record<string, string>> = {
     remind_before_min: 'ints', group_name: 'text?',
   },
   prayer_cache: { date: 'date!', latitude: 'float!', longitude: 'float!', method: 'int!', fajr: 'text!', sunrise: 'text!', dhuhr: 'text!', asr: 'text!', maghrib: 'text!', isha: 'text!' },
+  quran_segments: { surah: 'int!', ayah_from: 'int!', ayah_to: 'int!', page: 'int!', halves: 'int', rating10: 'int!', memorized_on: 'date!', is_new: 'bool' },
+  quran_tests: { segment_id: 'uuid?', tested_on: 'date!', at: 'ts!', errors: 'int?', start: 'text?', other: 'bool', error_ayat: 'ayat' },
 };
 
 /** Foreign keys: column → referenced table (all `on delete set null`). */
@@ -68,6 +72,7 @@ export const FKS: Partial<Record<TableName, Record<string, TableName>>> = {
   events: { place_id: 'places', routine_id: 'routines', from_place_id: 'places', to_place_id: 'places' },
   trips: { from_place_id: 'places', to_place_id: 'places' },
   activities: { goal_id: 'goals', event_id: 'events' },
+  quran_tests: { segment_id: 'quran_segments' },
 };
 
 export interface ColSpec { name: string; type: string; enumValues?: readonly string[]; required: boolean; nullable: boolean }
@@ -91,4 +96,5 @@ export const columnsOf = (t: TableName): string[] => SPECS[t].map((c) => c.name)
 export const TABLE_LABEL_AR: Record<TableName, string> = {
   user_settings: 'الإعدادات', places: 'الأماكن', goals: 'الأهداف', routines: 'الروتين', events: 'الأحداث', trips: 'الرحلات',
   sleep_logs: 'سجلات النوم', activities: 'الأنشطة', journal_entries: 'اليوميات', ideas: 'الأفكار', prayer_cache: 'كاش أوقات الصلاة',
+  quran_segments: 'مقاطع الحفظ', quran_tests: 'سجل التسميع',
 };
