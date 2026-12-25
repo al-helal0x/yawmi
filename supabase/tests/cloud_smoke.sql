@@ -22,14 +22,14 @@ declare
   checks int := 0;
   missing_priv text[];
   missing_0013 text[];
-  fix_hint constant text := E'\n    الإصلاح: طبّق الهجرة 0012_api_grants.sql (الخطوة 5 في SUPABASE_CLOUD_QUICKSTART.md؛ بـ db push --remote أو بلصقها في SQL Editor) ثم أعد هذا السكربت.';
+  fix_hint constant text := E'\n    الإصلاح: طبّق الهجرة 0012_api_grants.sql، ولجدولي القرآن 0014_quran.sql (الخطوتان 5 و11 في SUPABASE_CLOUD_QUICKSTART.md؛ بـ db push --remote أو بلصقها في SQL Editor) ثم أعد هذا السكربت.';
 begin
   ---------------------------------------------------------------- 1) الجداول الـ13 (أساسية، في public)
   for t in select unnest(tbls) loop
     checks := checks + 1;
     select count(*) into n from pg_class c join pg_namespace s on s.oid = c.relnamespace
      where s.nspname = 'public' and c.relname = t and c.relkind in ('r', 'p');
-    if n <> 1 then problems := array_append(problems, (format('الجدول public.%s غير موجود (هل طُبّقت الهجرة 0001 كاملة؟)', t))::text); end if;
+    if n <> 1 then problems := array_append(problems, (format('الجدول public.%s غير موجود (هل طُبّقت الهجرة %s كاملة؟)', t, case when t like 'quran\_%%' then '0014' else '0001' end))::text); end if;
   end loop;
 
   ---------------------------------------------------------------- 2) RLS مفعّلة على كل جدول
@@ -198,6 +198,33 @@ begin
   if array_length(missing_0013, 1) > 0 then
     problems := array_append(problems, format('الهجرة 0013 غير مطبَّقة أو ناقصة. الغائب: %s. الإصلاح: طبّق 0013_phase4_field.sql ثم أعد هذا السكربت.',
                                               array_to_string(missing_0013, '، ')));
+  end if;
+
+  ---------------------------------------------------------------- 10) الهجرة 0014: إعداد القرآن وقيود الجدولين ومشغّل المالك
+  checks := checks + 1;
+  if not exists (select 1 from pg_attribute a
+                  where a.attrelid = to_regclass('public.user_settings') and a.attname = 'quran' and not a.attisdropped
+                    and a.atttypid = 'jsonb'::regtype and not a.attnotnull) then
+    problems := array_append(problems, 'العمود user_settings.quran مفقود أو بشكل غير متوقع — الهجرة 0014'::text);
+  end if;
+
+  for rec in select * from (values
+      ('user_settings', 'user_settings_quran_check'),
+      ('quran_segments', 'quran_segments_range_check'),
+      ('quran_tests', 'quran_tests_result_check')
+    ) as v(tbl, con) loop
+    checks := checks + 1;
+    if not exists (select 1 from pg_constraint
+                    where conname = rec.con and conrelid = to_regclass(format('public.%I', rec.tbl))
+                      and contype = 'c' and convalidated) then
+      problems := array_append(problems, format('القيد %s مفقود — الهجرة 0014', rec.con));
+    end if;
+  end loop;
+
+  checks := checks + 1;
+  if not exists (select 1 from pg_trigger where tgrelid = to_regclass('public.quran_tests')
+                  and tgname = 'quran_tests_same_owner' and not tgisinternal and tgenabled = 'O') then
+    problems := array_append(problems, 'المشغّل quran_tests_same_owner مفقود أو معطَّل — الهجرة 0014'::text);
   end if;
 
   ---------------------------------------------------------------- النتيجة

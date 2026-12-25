@@ -21,6 +21,7 @@ import 'engine/prayer_blocks.dart';
 import 'engine/resolve_routines.dart' show baselineWindow, anchorLabel;
 import 'event_form.dart';
 import 'now_and_next_card.dart';
+import 'quran_ward_card.dart';
 import 'routine_logic.dart';
 import 'schedule_providers.dart';
 import 'schedule_strings.dart';
@@ -104,6 +105,7 @@ class _Body extends ConsumerWidget {
       children: [
         const TimerCard(),
         if (isToday) NowAndNextCard(plan: plan),
+        if (isToday) const QuranWardCard(),
         PrayerStrip(day: plan.prayer, tomorrow: tomorrowPrayer),
         const SizedBox(height: 14),
         Row(children: [

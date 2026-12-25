@@ -8,7 +8,7 @@
 
 ## 0) قبل البدء
 
-1. أنجزتَ ما في `SUPABASE_CLOUD_QUICKSTART.md` حتى الخطوة 5: **المشروع مربوط** (`link`) والهجرات الثلاث عشرة مطبّقة (`0001`–`0013`). طبّق الهجرات **قبل** نشر الدوال. الهجرة `0012` ضرورية: الدوال تعمل بصلاحيات المستخدم المسجَّل، وبدونها يفشل الجدول `prayer_cache` بـ`permission denied`.
+1. أنجزتَ ما في `SUPABASE_CLOUD_QUICKSTART.md` حتى الخطوة 5: **المشروع مربوط** (`link`) والهجرات الأربع عشرة مطبّقة (`0001`–`0014`). **بعد `0014` أعد نشر `export-data`** (`SUPABASE_CLOUD_QUICKSTART.md` §11). طبّق الهجرات **قبل** نشر الدوال. الهجرة `0012` ضرورية: الدوال تعمل بصلاحيات المستخدم المسجَّل، وبدونها يفشل الجدول `prayer_cache` بـ`permission denied`.
 2. كل الأوامر من **جذر المشروع**:
 
 ```powershell
@@ -25,7 +25,7 @@ npx --yes supabase --version
 | الدالة | الطلب | لماذا |
 |---|---|---|
 | `prayer-times` | `POST` بـ`{ date, latitude, longitude, method }` | تجلب مواقيت الصلاة من Aladhan **من الخادم**: إحداثيات المستخدم تذهب إلى دالتك فقط، لا من هاتفه إلى طرف ثالث. وتحفظ النتيجة في `prayer_cache` (لك وحدك بحكم RLS) فلا تُعاد الجلبات للمكان نفسه (فرق < 0.05°). |
-| `export-data` | `GET` | تعيد نسخة احتياطية كاملة بصلاحياتك (الجداول الأحد عشر، `version: 2`). |
+| `export-data` | `GET` | تعيد نسخة احتياطية كاملة بصلاحياتك (الجداول الثلاثة عشر، `version: 2`). |
 
 الاثنتان تشترطان **رمز دخول المستخدم** (`Authorization: Bearer <access_token>`)، وإعداد `verify_jwt = true` في `supabase\config.toml` يُطبَّق عند النشر؛ **لا تضف `--no-verify-jwt`**.
 
@@ -100,7 +100,7 @@ $out = Invoke-RestMethod -Uri "$URL/functions/v1/export-data" -Headers $H
 **النتيجة المتوقعة** (من كود الدالة وعقدها):
 - المحاولة 1: `HTTP 200` و`x-cache = miss` وستة أوقات بصيغة `HH:MM`.
 - المحاولة 2: `HTTP 200` و`x-cache = hit` (قُدِّمت من `prayer_cache`).
-- `export-data`: `version = 2` وأسماء الجداول الأحد عشر.
+- `export-data`: `version = 2` وأسماء الجداول الثلاثة عشر.
 - في اللوحة: **Table Editor ← prayer_cache** يظهر فيه صف جديد باسمك.
 
 ---

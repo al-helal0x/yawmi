@@ -6,7 +6,7 @@
 ```
 cd supabase
 supabase start                      # يتطلب Docker
-supabase db reset                   # migrations 0001–0013 بالترتيب (انظر §2ب) ثم seed/seed.sql
+supabase db reset                   # migrations 0001–0014 بالترتيب (انظر §2ب) ثم seed/seed.sql
 supabase functions serve            # دوال Deno (تحتاج JWT مستخدم)
 ```
 - حساب تجريبي محلي (من `seed.sql`): `demo@yawmi.test` / `Demo-Yawmi-2026!` — للتطوير فقط.
@@ -21,6 +21,8 @@ psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase3_test.sql
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase3b_test.sql
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/same_owner_test.sql
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase4_test.sql
+psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase4e_test.sql
+psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase4g_test.sql
 deno test supabase/functions/
 ```
 - بدون Docker: أنشئ مشروعاً مجانياً ونفّذ ملفات `migrations/` بالترتيب من محرّر SQL، واختبر الدوال بـ `deno test`.
@@ -36,10 +38,10 @@ supabase link --project-ref wgqxjfkgjvarczhzotlt   # معرّف مشروعك، �
 supabase db push --remote           # migrations فقط، بلا seed. (CLI 3.x: بلا --remote يستهدف القاعدة المحلية!)
 supabase functions deploy --use-api # بلا Docker؛ التفاصيل في EDGE_FUNCTIONS_DEPLOY.md
 ```
-5. تحقق: bucket `journal-audio` موجود وغير عام (Storage)، وRealtime مفعّل للجداول الـ11 (يضبطه `0001`).
+5. تحقق: bucket `journal-audio` موجود وغير عام (Storage)، وRealtime مفعّل للجداول الـ13 (يضبطه `0001`، ولجدولي القرآن `0014`).
 
 ## 2ب) ترتيب تطبيق الهجرات
-**الترتيب الإلزامي: `0001` ثم `0007` ثم `0008` ثم `0009` ثم `0010` ثم `0011` ثم `0012` ثم `0013`** (وبين `0001` و`0007` الهجرات `0002`–`0006` للخلفية). الأرقام الأربعة خانات فيُطبَّق الترتيب تلقائياً بـ `supabase db reset` و`supabase db push`؛ التطبيق اليدوي من محرّر SQL يجب أن يحترمه حرفياً دون تخطّي ملف.
+**الترتيب الإلزامي: `0001` ثم `0007` ثم `0008` ثم `0009` ثم `0010` ثم `0011` ثم `0012` ثم `0013` ثم `0014`** (وبين `0001` و`0007` الهجرات `0002`–`0006` للخلفية). الأرقام الأربعة خانات فيُطبَّق الترتيب تلقائياً بـ `supabase db reset` و`supabase db push`؛ التطبيق اليدوي من محرّر SQL يجب أن يحترمه حرفياً دون تخطّي ملف.
 
 | # | الملف | مصدره | ما يضيفه | يعتمد على |
 |---|---|---|---|---|
@@ -52,27 +54,29 @@ supabase functions deploy --use-api # بلا Docker؛ التفاصيل في EDGE
 | 11 | `0011_phase4_prayer.sql` | المدير (مولَّد) | `user_settings.prayer_settings` (jsonb، كائن أو `NULL`) و`places.prayer_venue` (علامة المسجد: `mosque_home` أو `mosque_campus` أو `mosque_travel` أو `NULL`) + القيدان `user_settings_prayer_check` و`places_prayer_venue_check` | 0001 (`user_settings`، `places`) |
 | 12 | `0012_api_grants.sql` | المدير (مولَّد) | `grant usage on schema public` + `select, insert, update, delete` على الجداول الـ11 للدور `authenticated` فقط (و`anon` لا شيء). مشاريع Supabase الجديدة لا تمنحها تلقائياً | 0001 |
 | 13 | `0013_phase4_field.sql` | المدير (مولَّد) | أعمدة الوضع الميداني وأهداف الصفحات وتذكيرات المهام (7 أعمدة) وقيودها | 0001 |
+| 14 | `0014_quran.sql` | المدير (مولَّد) | `user_settings.quran` وجدولا `quran_segments` و`quran_tests` مع RLS والقيود و`updated_at` وRealtime وصلاحيات `authenticated` ومشغّل المالك نفسه | 0001، و0010 (الدالة `enforce_same_owner`) |
 
-- **الإنتاج القائم**: `supabase db push` يطبّق ما لم يُطبَّق فقط (راجع `supabase migration list` أولاً)؛ قاعدة عند `0012` تتلقى `0013` وحده. (CLI 3.x: `supabase migration list --remote`؛ بلا `--remote` يعرض القاعدة المحلية.) خذ نسخة احتياطية قبل الدفع (§5).
-- `0007`–`0013` إضافية بالكامل (أعمدة بقيم افتراضية أو null) وقابلة لإعادة التشغيل؛ الصفوف القديمة تبقى صالحة.
+- **الإنتاج القائم**: `supabase db push` يطبّق ما لم يُطبَّق فقط (راجع `supabase migration list` أولاً)؛ قاعدة عند `0013` تتلقى `0014` وحده. (CLI 3.x: `supabase migration list --remote`؛ بلا `--remote` يعرض القاعدة المحلية.) خذ نسخة احتياطية قبل الدفع (§5).
+- **`0014` تسبق أي APK أو نشر ويب** فيه واجهة الحفظ، ثم `cloud_smoke.sql`، ثم إعادة نشر `export-data`. خطوات SQL Editor: `SUPABASE_CLOUD_QUICKSTART.md` §11.
+- `0007`–`0014` إضافية بالكامل (أعمدة بقيم افتراضية أو null) وقابلة لإعادة التشغيل؛ الصفوف القديمة تبقى صالحة.
 - **`anchor_routine_id` رابط ناعم بلا مفتاح أجنبي** (حسب العقد §3b): حذف الروتين الرئيسي لا يحذف رحلتيه ولا يفرّغ ارتباطهما، والمحرك يخفي اليتيم. التطبيق هو من يحذف الرحلتين مع الروتين. ومنذ `0010` يُرفض فقط أن يشير إلى روتين **موجود** يملكه مستخدم آخر (23503)؛ المعرّف غير الموجود يبقى مقبولاً.
 - **`0010` على الإنتاج القائم**: المشغّلات تفحص الصفوف الجديدة والمعدَّلة فقط ولا تتحقق من الصفوف القديمة. قبل الدفع تأكّد أنه لا مراجع قديمة عبر المستخدمين (يجب أن يعيد 0):
 ```
 select count(*) from routines r join places p on p.id in (r.place_id, r.from_place_id, r.to_place_id) where p.user_id <> r.user_id;
 ```
   (وانظر `same_owner_test.sql` للأعمدة الاثني عشر كاملة).
-- `0001` و`0007`–`0013` **مولَّدة من `build/spec.py` بيد المدير**: لا تُعدَّل يدوياً أبداً، وCI يفشل إن اختلف ملف مولَّد عن المحفوظ (§4). أي تغيير جديد = ملف هجرة جديد بالرقم التالي من المدير.
+- `0001` و`0007`–`0014` **مولَّدة من `build/spec.py` بيد المدير**: لا تُعدَّل يدوياً أبداً، وCI يفشل إن اختلف ملف مولَّد عن المحفوظ (§4). أي تغيير جديد = ملف هجرة جديد بالرقم التالي من المدير.
 - **المرحلة 4 (`0011`)**: لا جدول جديد. `prayer_settings` **فارغة (`NULL`) افتراضياً** وتعني أن كتل الصلاة المولَّدة معطَّلة؛ تصبح كائن JSON فقط عندما يحفظ المستخدم إعداداته (مصفوفة أو نص أو رقم يُرفض). **علامة المسجد على المكان** (`places.prayer_venue`) وليست في `places.kind` (يبقى 5 قيم). **سجل القياس (مدة المشي والصلاة) محلي في الهاتف فقط**: لا جدول ولا عمود له على الخادم، ولا يُزامَن ولا يُصدَّر عبر `export-data`.
-- **تحقق بعد التطبيق** (يجب أن يعيد 6، ثم 4 للمشغّلات):
+- **تحقق بعد التطبيق** (يجب أن يعيد 6، ثم 5 للمشغّلات):
 ```
 select count(*) from pg_constraint where conname in (
   'user_settings_p2_check','events_anchor_check','ideas_remind_check',
   'user_settings_p3_check','routines_p3_check','routines_p3b_check');
-select count(*) from pg_trigger where tgname like '%\_same\_owner' and not tgisinternal;   -- 4
+select count(*) from pg_trigger where tgname like '%\_same\_owner' and not tgisinternal;   -- 5 (4 من 0010 وواحد من 0014)
 -- بعد 0011 (يجب أن يعيد 2):
 select count(*) from pg_constraint where conname in ('user_settings_prayer_check','places_prayer_venue_check');
 ```
-- **صلاحيات الجداول (GRANT) على Supabase السحابي — مهم:** المشاريع الجديدة (منذ 30 مايو 2026، وتشمل المشاريع القائمة للجداول الجديدة منذ 30 أكتوبر 2026) **لا تمنح تلقائياً** جداول `public` للأدوار `anon`/`authenticated`، والهجرات `0001…0011` لا تمنح الجداول (تمنح فقط `search_ideas` والعرض الأسبوعي)؛ **تحلّ ذلك الهجرة `0012_api_grants.sql`** فلا تُهمَل عند التطبيق اليدوي. بدون منحٍ صريح يفشل كل طلب من التطبيق بالخطأ `42501 permission denied` رغم سلامة RLS. المحلي (`supabase start`) والاختبارات قد تعمل لأن الأداة تمنح افتراضياً (حسب إصدارها)، فلا يظهر الفرق إلا على السحابة. `0012` تمنح `select, insert, update, delete` على الجداول الـ11 للدور `authenticated` فقط (الخطوة 5 في `SUPABASE_CLOUD_QUICKSTART.md`). `cloud_smoke.sql` يكشف غيابها، وCI يجرّبها على قاعدة سُحبت منها الصلاحيات.
+- **صلاحيات الجداول (GRANT) على Supabase السحابي — مهم:** المشاريع الجديدة (منذ 30 مايو 2026، وتشمل المشاريع القائمة للجداول الجديدة منذ 30 أكتوبر 2026) **لا تمنح تلقائياً** جداول `public` للأدوار `anon`/`authenticated`، والهجرات `0001…0011` لا تمنح الجداول (تمنح فقط `search_ideas` والعرض الأسبوعي)؛ **تحلّ ذلك الهجرة `0012_api_grants.sql`** فلا تُهمَل عند التطبيق اليدوي. بدون منحٍ صريح يفشل كل طلب من التطبيق بالخطأ `42501 permission denied` رغم سلامة RLS. المحلي (`supabase start`) والاختبارات قد تعمل لأن الأداة تمنح افتراضياً (حسب إصدارها)، فلا يظهر الفرق إلا على السحابة. `0012` تمنح `select, insert, update, delete` على الجداول الـ11 للدور `authenticated` فقط، و`0014` تمنح جدولي القرآن (الخطوة 5 في `SUPABASE_CLOUD_QUICKSTART.md`). `cloud_smoke.sql` يكشف غيابها، وCI يجرّبها على قاعدة سُحبت منها الصلاحيات.
 - لا تُشغَّل `seed.sql` على الإنتاج إطلاقاً (للتطوير المحلي فقط).
 
 ## 3) المتغيرات
@@ -112,6 +116,6 @@ supabase db dump --linked --data-only -f backup-$(date +%F)-data.sql
 5. سياسة مقترحة: مراجعة كل الأسرار كل 90 يوماً، وفوراً عند مغادرة أي شخص يملك وصولاً.
 
 ## 7) حذف حساب مستخدم (يدوي حالياً)
-حذف الصف من `auth.users` يحذف بالتتالي كل صفوفه في الجداول الـ11، **لكنه لا يحذف ملفاته الصوتية** من Storage. الخطوات:
+حذف الصف من `auth.users` يحذف بالتتالي كل صفوفه في الجداول الـ13، **لكنه لا يحذف ملفاته الصوتية** من Storage. الخطوات:
 1. احذف ملفات المجلد `journal-audio/{user_id}/` عبر Storage API (أو لوحة Storage).
 2. ثم: `delete from auth.users where id = '<user_id>';` (من محرّر SQL بصلاحيات المدير).

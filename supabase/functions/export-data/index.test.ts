@@ -23,7 +23,7 @@ function setup(rows: Record<string, Record<string, unknown>[]>, opts: { fail?: b
 }
 const get = () => new Request('http://x/export-data', { method: 'GET', headers: { authorization: 'Bearer t' } });
 
-Deno.test('الجداول المصدَّرة هي الـ11 بأسمائها الحرفية', () => {
+Deno.test('الجداول المصدَّرة هي الـ13 بأسمائها الحرفية', () => {
   assert.deepEqual([...EXPORT_TABLES],
     ['user_settings', 'places', 'goals', 'routines', 'events', 'trips', 'sleep_logs', 'activities', 'journal_entries', 'ideas', 'prayer_cache', 'quran_segments', 'quran_tests']);
 });
@@ -211,4 +211,19 @@ Deno.test('المرحلة 4 (الجولة هـ): أعمدة 0013 تُصدَّر 
   const { handler } = setup(rows);
   const j = await (await handler(get())).json();
   for (const [table, expected] of Object.entries(rows)) assert.deepEqual(j.tables[table], expected, table);
+});
+
+Deno.test('الجولة ز: المقاطع والاختبارات وإعداد القرآن تُصدَّر كما هي، دون صفوف مستخدم آخر', async () => {
+  const settings = { id: 's1', user_id: USER, quran: { near_min: 20, rest_dow: [5], focus: {} } };
+  const segment = { id: 'q1', user_id: USER, surah: 2, ayah_from: 1, ayah_to: 5, page: 2, halves: 2, rating10: 70, is_new: false };
+  const t = { id: 't1', user_id: USER, segment_id: null, errors: 99, start: null, other: false, error_ayat: [3, 4] };
+  const { handler } = setup({
+    user_settings: [settings],
+    quran_segments: [segment, { ...segment, id: 'q2', user_id: OTHER }],
+    quran_tests: [t, { ...t, id: 't2', user_id: OTHER }],
+  });
+  const j = await (await handler(get())).json();
+  assert.deepEqual(j.tables.user_settings, [settings]);
+  assert.deepEqual(j.tables.quran_segments, [segment]);
+  assert.deepEqual(j.tables.quran_tests, [t]);
 });

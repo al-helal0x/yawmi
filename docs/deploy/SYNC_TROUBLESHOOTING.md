@@ -21,6 +21,7 @@
 | `42501 permission denied for table …` | صلاحيات الجداول ناقصة: الهجرة `0012` لم تُطبَّق. | طبّق `0012` (`SUPABASE_CLOUD_QUICKSTART.md` الخطوة 5). |
 | `PGRST204 Could not find the '…' column of '…' in the schema cache` أو `42703 column … does not exist` | هجرة غير مطبَّقة على السحابة (غالباً `0013`: `pages`، `unit`، `field_mode`، `group_name` …). | طبّقها وافحصها (`SUPABASE_CLOUD_QUICKSTART.md` §10: 7 صفوف). إن كانت الأعمدة موجودة: `notify pgrst, 'reload schema';` |
 | `PGRST205 Could not find the table …` أو `42P01` | جدول غير موجود: هجرة ناقصة أو المشروع غير الصحيح. | تحقق من عنوان المشروع ثم طبّق الهجرات. |
+| `PGRST205` أو `42P01` يذكر `quran_segments` أو `quran_tests`، أو `PGRST204` يذكر العمود `quran` | الهجرة `0014` غير مطبَّقة على السحابة. | `SUPABASE_CLOUD_QUICKSTART.md` §11. |
 | `23503` (مثل «المرجع … يخص مستخدماً آخر») | صف يشير إلى سجل غير موجود على الخادم أو يخص مستخدماً آخر. | أرسل «نسخ التشخيص» واسم الجدول للمدير. |
 | `23514` | قيمة خارج قيود الجدول. | أرسل السبب كاملاً للمدير بعد مراجعته. |
 | `SyncOfflineException(… Failed host lookup …)` أو `SocketException` أو `ClientException` أو `TimeoutException` | لا يوجد اتصال، أو مهلة، أو عنوان المشروع لا يُحلّ (خطأ في العنوان أو المشروع متوقف). | جرّب شبكة أخرى، ثم انظر «التمييز» أدناه. يعيد التطبيق المحاولة وحده. |

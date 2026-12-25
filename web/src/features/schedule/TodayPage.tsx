@@ -12,6 +12,7 @@ import PrayerStrip from '@/features/prayer/PrayerStrip';
 import { suggestForGap } from '@/features/goals/suggest';
 import EventForm from './EventForm';
 import NowAndNextCard from './NowAndNextCard';
+import QuranTodayCard from './QuranTodayCard';
 import StartPicker from './timer/StartPicker';
 import TimerCard from './timer/TimerCard';
 import { useTimer, type StopResult } from './timer/useTimer';
@@ -288,6 +289,7 @@ export default function TodayPage() {
         </ol>
       )}
 
+      {isToday && <QuranTodayCard todayISO={todayISO} />}
       {isToday && <UpcomingTasks todayISO={todayISO} now={now} />}
       {isToday && <TodayTasks todayISO={todayISO} />}
 

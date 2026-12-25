@@ -149,6 +149,7 @@ class _MoreSheet extends ConsumerWidget {
   const _MoreSheet();
 
   static const _items = [
+    (Icons.auto_stories_outlined, ShellStrings.quran, '/quran'), // Member 5 owns the page
     (Icons.checklist_rtl, ShellStrings.tasks, '/tasks'), // Member 5 owns the page
     (Icons.calendar_view_week_outlined, ShellStrings.week, '/week'),
     (Icons.repeat, ShellStrings.routines, '/routines'),
