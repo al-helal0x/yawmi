@@ -1,6 +1,13 @@
 {
   "members": {
-    "1": [],
+    "1": [
+      "supabase/tests/",
+      ".github/workflows/ci.yml",
+      ".github/workflows/deploy.yml",
+      "supabase/functions/",
+      "supabase/config.toml",
+      "docs/deploy/"
+    ],
     "2": [
       "web/src/app/App.tsx",
       "web/src/app/providers.tsx",
@@ -56,18 +63,9 @@
       "mobile/lib/features/quran/library/",
       "mobile/test/quran/library/"
     ],
-    "6": [
-      "supabase/tests/"
-    ],
-    "7": [
-      ".github/workflows/ci.yml",
-      ".github/workflows/deploy.yml"
-    ],
-    "8": [
-      "supabase/functions/",
-      "supabase/config.toml",
-      "docs/deploy/"
-    ]
+    "6": [],
+    "7": [],
+    "8": []
   },
   "readonly": [
     "supabase/migrations/0001_init.sql",
