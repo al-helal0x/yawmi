@@ -36,4 +36,13 @@ code, out = run(sys.executable, "tools/parse_quran_plan.py", "--check")
 if code != 0:
     print("FAIL: " + out.strip())
     sys.exit(1)
+# The imported Quran text must stay byte for byte as verified (contracts/quran_reader.md).
+import hashlib
+with open("contracts/quran_text.sha256", encoding="ascii") as f:
+    want = f.read().strip()
+for rel in ("web/public/quran/quran-uthmani.txt", "mobile/assets/quran/quran-uthmani.txt"):
+    with open(rel, "rb") as f:
+        if hashlib.sha256(f.read()).hexdigest() != want:
+            print(f"FAIL: the Quran text was changed: {rel}")
+            sys.exit(1)
 print("OK: generators are stable (no generated file changed).")

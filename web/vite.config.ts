@@ -8,6 +8,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      workbox: { globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,ttf,txt}'] },
       manifest: {
         name: 'يومي', short_name: 'يومي', lang: 'ar', dir: 'rtl', display: 'standalone',
         theme_color: '#0f766e', background_color: '#f8fafc',

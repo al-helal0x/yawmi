@@ -28,7 +28,8 @@
       "web/src/features/places/",
       "web/src/features/sleep/",
       "web/src/features/quran/ranges/",
-      "web/src/features/quran/library/"
+      "web/src/features/quran/library/",
+      "web/src/features/quran/reader/"
     ],
     "4": [
       "mobile/lib/core/",
@@ -61,7 +62,9 @@
       "mobile/lib/features/quran/ranges/",
       "mobile/test/quran/ranges/",
       "mobile/lib/features/quran/library/",
-      "mobile/test/quran/library/"
+      "mobile/test/quran/library/",
+      "mobile/lib/features/quran/reader/",
+      "mobile/test/quran/reader/"
     ],
     "6": [],
     "7": [],
