@@ -4,7 +4,7 @@ import type { BlockKind } from '@/shared/types/enums';
 import type { EngineBlock } from './engine/types';
 import { findOccurrence } from './engine/phase3';
 import { runOccurrence, type OccurrenceInput } from './occurrenceUi';
-import { undoFor, undoNowAction, type EventStore, type Undo } from './nowActions';
+import { undoFor, undoNowAction, type EventStore, type Undo } from './nowActionsStore';
 
 const FIXED_KINDS: BlockKind[] = ['prayer', 'commute', 'university', 'course', 'work', 'sleep'];
 

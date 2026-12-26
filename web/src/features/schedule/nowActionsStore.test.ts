@@ -4,7 +4,7 @@ import type { CalEvent, Routine } from '@/shared/types/entities';
 import { defaultSettings } from '@/features/settings/useSettings';
 import { hhmmOn } from '@/shared/lib/time';
 import { buildDay } from './engine/buildDay';
-import { applyNowAction, currentRoutineBlock, undoNowAction, type EventStore, type NowAction } from './nowActions';
+import { applyNowAction, currentRoutineBlock, undoNowAction, type EventStore, type NowAction } from './nowActionsStore';
 
 const base = { user_id: 'u', created_at: '', updated_at: '', deleted_at: null };
 const SUN = '2026-11-15';

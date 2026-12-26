@@ -5,7 +5,7 @@ import { Button } from '@/shared/ui';
 import { useRows, useSoftDelete, useUpsertRow } from '@/shared/lib/useTable';
 import type { PrayerDay, UserSettings } from '@/shared/types/entities';
 import type { EngineBlock } from './engine/types';
-import { applyNowAction, currentRoutineBlock, undoNowAction, type EventStore, type NowAction, type Undo } from './nowActions';
+import { applyNowAction, currentRoutineBlock, undoNowAction, type EventStore, type NowAction, type Undo } from './nowActionsStore';
 import { occ } from './strings.occurrence';
 import { NOW_ACTIONS as S } from './strings.nowActions';
 

@@ -5,7 +5,7 @@ import { defaultSettings } from '@/features/settings/useSettings';
 import { hhmmOn } from '@/shared/lib/time';
 import { buildDay } from './engine/buildDay';
 import { applyLate, lateRows, undoLate } from './lateApply';
-import type { EventStore } from './nowActions';
+import type { EventStore } from './nowActionsStore';
 
 const base = { user_id: 'u', created_at: '', updated_at: '', deleted_at: null };
 const SUN = '2026-11-15';

@@ -8,7 +8,7 @@ import type { PrayerDay, UserSettings } from '@/shared/types/entities';
 import type { EngineBlock } from './engine/types';
 import { formatClock } from './format';
 import { applyLate, lateRows, minuteToDate, undoLate } from './lateApply';
-import type { EventStore, Undo } from './nowActions';
+import type { EventStore, Undo } from './nowActionsStore';
 import { LATE as S } from './strings.lateShift';
 
 const CHOICES = [10, 15, 30];
