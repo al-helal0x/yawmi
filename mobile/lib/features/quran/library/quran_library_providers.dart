@@ -5,3 +5,6 @@ import '../../../shared/repo.dart';
 
 /// The user's live (non-deleted) memorized segments.
 final quranSegmentsProvider = StreamProvider<List<QuranSegmentRow>>((ref) => repoOf<QuranSegmentRow>().watch());
+
+/// The live test log, read to compute today's strength.
+final quranLibraryTestsProvider = StreamProvider<List<QuranTestRow>>((ref) => repoOf<QuranTestRow>().watch());

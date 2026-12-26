@@ -18,6 +18,10 @@ export const strings = {
     bedtime: 'موعد النوم',
     dayBar: 'نظرة على اليوم',
     now: 'الآن',
+    needsYou: 'يحتاجك اليوم',
+    restOfDay: 'بقية اليوم',
+    showAll: 'اعرض اليوم كاملاً',
+    showLess: 'اعرض المختصر',
   },
   gap: {
     title: (d: string) => `فراغ ${d}`,

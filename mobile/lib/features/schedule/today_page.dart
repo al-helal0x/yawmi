@@ -1,8 +1,11 @@
 // OWNER: Member 4. /today — prayer strip, timeline of blocks, free-gap cards with suggestions, today's activities.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/ui/shell_strings.dart';
 import '../../shared/engine_types.dart';
 import '../../shared/enums.dart';
 import '../../shared/models/models.dart';
@@ -12,6 +15,7 @@ import '../../shared/time_utils.dart';
 import '../goals/suggest_for_gap.dart'; // Member 5 owns the logic; we only call it
 import '../prayer/prayer_providers.dart';
 import '../prayer/prayer_strip.dart';
+import '../quran/ward/quran_ward_providers.dart';
 import '../settings/settings_providers.dart';
 import 'engine/sleep_targets.dart' show hasBedtimeTarget;
 import 'day_blocks.dart';
@@ -21,6 +25,7 @@ import 'engine/prayer_blocks.dart';
 import 'engine/resolve_routines.dart' show baselineWindow, anchorLabel;
 import 'event_form.dart';
 import 'now_and_next_card.dart';
+import 'now_and_next_view.dart';
 import 'quran_ward_card.dart';
 import 'routine_logic.dart';
 import 'schedule_providers.dart';
@@ -28,14 +33,46 @@ import 'schedule_strings.dart';
 import 'tasks_panel_logic.dart';
 import 'timer/timer_card.dart';
 import 'timer_strings.dart';
+import 'today_view_logic.dart';
 
 String _hhmm(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
-class TodayPage extends ConsumerWidget {
-  const TodayPage({super.key});
+class TodayPage extends ConsumerStatefulWidget {
+  const TodayPage({super.key, this.openNew = false});
+
+  /// `/today?new=1`: open the existing event form once, then drop `new` from the address.
+  final bool openNew;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TodayPage> createState() => _TodayPageState();
+}
+
+class _TodayPageState extends ConsumerState<TodayPage> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.openNew) _openNewEvent();
+  }
+
+  @override
+  void didUpdateWidget(TodayPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.openNew && !oldWidget.openNew) _openNewEvent();
+  }
+
+  void _openNewEvent() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final n = DateTime.now();
+      final today = DateTime(n.year, n.month, n.day);
+      ref.read(selectedDateProvider.notifier).state = today;
+      context.go('/today'); // a rebuild or "back" must not open the form again
+      showEventForm(context, date: today); // cancelling writes nothing
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final date = ref.watch(selectedDateProvider);
     final iso = toIsoDate(date);
     final plan = ref.watch(dayPlanProvider(iso));
@@ -50,6 +87,7 @@ class TodayPage extends ConsumerWidget {
           IconButton(tooltip: 'اليوم السابق', icon: const Icon(Icons.chevron_right), onPressed: () => ref.read(selectedDateProvider.notifier).state = DateTime(date.year, date.month, date.day - 1)),
           IconButton(tooltip: 'اليوم التالي', icon: const Icon(Icons.chevron_left), onPressed: () => ref.read(selectedDateProvider.notifier).state = DateTime(date.year, date.month, date.day + 1)),
           IconButton(tooltip: ScheduleStrings.addEvent, icon: const Icon(Icons.add), onPressed: () => showEventForm(context, date: date)),
+          IconButton(tooltip: ShellStrings.settings, icon: const Icon(Icons.settings_outlined), onPressed: () => context.push('/settings')),
         ],
       ),
       body: plan.when(
@@ -62,14 +100,48 @@ class TodayPage extends ConsumerWidget {
   }
 }
 
-class _Body extends ConsumerWidget {
+class _Body extends ConsumerStatefulWidget {
   const _Body({required this.plan, required this.tomorrowPrayer, required this.isToday});
   final DayPlan plan;
   final PrayerDay? tomorrowPrayer;
   final bool isToday;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_Body> createState() => _BodyState();
+}
+
+class _BodyState extends ConsumerState<_Body> {
+  /// "اعرض اليوم كاملاً" (today only; any other date is always shown in full).
+  bool _full = false;
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleTick();
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  /// The short view moves on as blocks end.
+  void _scheduleTick() {
+    _tick?.cancel();
+    _tick = Timer(untilNextMinute(DateTime.now()), () {
+      if (!mounted) return;
+      setState(() {});
+      _scheduleTick();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final plan = widget.plan;
+    final tomorrowPrayer = widget.tomorrowPrayer;
+    final isToday = widget.isToday;
     final settings = ref.watch(effectiveSettingsProvider);
     final goals = ref.watch(scheduleGoalsProvider).valueOrNull ?? const <Goal>[];
     final activities = ref.watch(scheduleActivitiesProvider).valueOrNull ?? const <Activity>[];
@@ -93,16 +165,58 @@ class _Body extends ConsumerWidget {
     }
 
     // Timeline = blocks + gaps ordered by start.
-    final items = <({DateTime start, Widget w})>[
-      for (final b in plan.blocks) (start: b.start, w: _BlockTile(block: b, date: plan.date, goals: activeGoals, activities: activities, weekStart: weekStart, margin: settings.safetyMarginPct, anchor: anchors[b.eventId], learned: learnedOf(b), prayer: plan.prayer, routine: routines.where((x) => x.id == b.routineId).firstOrNull)),
-      for (final g in plan.gaps) (start: g.start, w: _GapCard(gap: g, goals: activeGoals, activities: activities, weekStart: weekStart)),
+    final items = <({DateTime start, DateTime end, String id, Widget w})>[
+      for (final b in plan.blocks) (start: b.start, end: b.end, id: 'b|${b.start}|${b.end}|${b.routineId}|${b.eventId}|${b.title}', w: _BlockTile(block: b, date: plan.date, goals: activeGoals, activities: activities, weekStart: weekStart, margin: settings.safetyMarginPct, anchor: anchors[b.eventId], learned: learnedOf(b), prayer: plan.prayer, routine: routines.where((x) => x.id == b.routineId).firstOrNull)),
+      for (final g in plan.gaps) (start: g.start, end: g.end, id: 'g|${g.start}|${g.end}', w: _GapCard(gap: g, goals: activeGoals, activities: activities, weekStart: weekStart)),
     ]..sort((a, b) => a.start.compareTo(b.start));
 
     final dayActs = activities.where((a) => a.deletedAt == null && toIsoDate(a.startedAt.toLocal()) == toIsoDate(plan.date)).toList()..sort((a, b) => a.startedAt.compareTo(b.startedAt));
 
+    if (isToday && !_full) {
+      final now = DateTime.now();
+      final ideas = ref.watch(scheduleIdeasProvider).valueOrNull ?? const <Idea>[];
+      final showWard = wardNeedsYou(ref.watch(quranWardProvider(toIsoDate(now))).valueOrNull);
+      // a task ticked today keeps the panel, so that the tick can be undone
+      final showTasks = orderOpenTasks(ideas, plan.date).isNotEmpty || doneToday(ideas, plan.date).isNotEmpty;
+      final rest = restOfDay(items, now, startOf: (i) => i.start, endOf: (i) => i.end);
+      final seen = <String, int>{};
+      Key keyOf(String id) {
+        final n = seen[id] = (seen[id] ?? 0) + 1;
+        return ValueKey('$id#$n'); // sibling keys must stay unique
+      }
+
+      return SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const TimerCard(),
+          NowAndNextCard(plan: plan),
+          if (showWard || showTasks) const _SectionTitle(ScheduleStrings.needsYou, key: ValueKey('needs')),
+          if (showWard) const QuranWardCard(key: ValueKey('ward')),
+          if (showTasks) _TasksPanel(key: const ValueKey('tasks'), day: plan.date),
+          const _SectionTitle(ScheduleStrings.restOfDay, key: ValueKey('restTitle')),
+          Column(
+            key: const ValueKey('rest'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [for (final it in rest) KeyedSubtree(key: keyOf(it.id), child: it.w)],
+          ),
+          OutlinedButton(
+            key: const ValueKey('full'),
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            onPressed: () => setState(() => _full = true),
+            child: const Text(ScheduleStrings.showFullDay),
+          ),
+        ]),
+      );
+    }
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
       children: [
+        if (isToday)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(onPressed: () => setState(() => _full = false), child: const Text(ScheduleStrings.showShortDay)),
+          ),
         const TimerCard(),
         if (isToday) NowAndNextCard(plan: plan),
         if (isToday) const QuranWardCard(),
@@ -157,6 +271,16 @@ class _Body extends ConsumerWidget {
       ],
     );
   }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text, {super.key});
+  final String text;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 6, bottom: 8),
+        child: Text(text, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+      );
 }
 
 class _Chip extends StatelessWidget {
@@ -465,7 +589,7 @@ class _LedgerCard extends StatelessWidget {
 /// Phase 3 §8: today's tasks = `ideas` with kind='task'. Open ones: urgent (priority 3) first, then due today /
 /// overdue, then the rest; ticking flips done/active; quick add by title.
 class _TasksPanel extends ConsumerStatefulWidget {
-  const _TasksPanel({required this.day});
+  const _TasksPanel({super.key, required this.day});
   final DateTime day;
   @override
   ConsumerState<_TasksPanel> createState() => _TasksPanelState();

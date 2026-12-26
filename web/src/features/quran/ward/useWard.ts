@@ -1,6 +1,6 @@
 // OWNER: Member 2 — data glue of «ورد اليوم»: reads the segments, the tests and `user_settings.quran`, and appends recitations.
 import { useCallback, useMemo } from 'react';
-import { useRows, useUpsertRow } from '@/shared/lib/useTable';
+import { useRows, useSoftDelete, useUpsertRow } from '@/shared/lib/useTable';
 import { useUserSettings } from '@/features/settings/useSettings';
 import type { QuranSettings } from '../engine/quranEngine';
 import { doneToday, toEngineSegments, toEngineTests, wardCounts, wardPlan, type TestPayload } from './wardLogic';
@@ -10,6 +10,7 @@ export function useWard(todayISO: string) {
   const tests = useRows('quran_tests');
   const { settings, isLoading: settingsLoading } = useUserSettings();
   const upsert = useUpsertRow('quran_tests');
+  const remove = useSoftDelete('quran_tests');
   const quran = settings.quran ?? null;
 
   const segments = useMemo(() => toEngineSegments(segs.data ?? []), [segs.data]);
@@ -19,14 +20,18 @@ export function useWard(todayISO: string) {
   const counts = useMemo(() => wardCounts(plan, done), [plan, done]);
   const rowById = useMemo(() => new Map((segs.data ?? []).filter((r) => !r.deleted_at).map((r) => [r.id, r])), [segs.data]);
 
-  /** Appends ONE new test row. Resolves false when saving did not complete. */
-  const record = useCallback(async (p: TestPayload): Promise<boolean> => {
-    try { await upsert.mutateAsync({ ...p }); return true; } catch { return false; }
+  /** Appends ONE new test row. Resolves its id, or null when saving did not complete. */
+  const record = useCallback(async (p: TestPayload): Promise<string | null> => {
+    try { return (await upsert.mutateAsync({ ...p })).id; } catch { return null; }
   }, [upsert]);
+  /** «تراجع»: soft delete of one test row. */
+  const undo = useCallback(async (testId: string): Promise<boolean> => {
+    try { await remove.mutateAsync(testId); return true; } catch { return false; }
+  }, [remove]);
 
   return {
     enabled: !!quran, isLoading: segs.isLoading || tests.isLoading || settingsLoading, hasSegments: segments.length > 0,
-    plan, done, counts, rowById, record, isPending: upsert.isPending,
+    plan, done, counts, rowById, record, undo, isPending: upsert.isPending || remove.isPending,
   };
 }
 export type WardApi = ReturnType<typeof useWard>;

@@ -1,0 +1,6 @@
+/* Bundled locally (OFL, see /quran/OFL.txt). */
+@font-face {
+  font-family: 'AmiriQuran';
+  src: url('/quran/AmiriQuran-Regular.ttf') format('truetype');
+  font-display: swap;
+}

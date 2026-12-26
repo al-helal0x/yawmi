@@ -24,6 +24,24 @@ export const WEEK_START_OPTIONS: { value: number; label: string }[] = [
 
 export const strings = {
   settingsTitle: 'الإعدادات',
+  groups: {
+    names: { account: 'الحساب', location: 'الموقع والصلاة', day: 'اليوم والنوم', reminders: 'التذكيرات والتتبع', data: 'البيانات والمزامنة' },
+    noName: 'بلا اسم بعد',
+    noLocation: 'لم يُحدَّد الموقع',
+    weekStart: (d: string) => `الأسبوع من ${d}`,
+    safety: (n: number) => `هامش الأمان ${n}%`,
+    bedtimeAnchored: 'النوم حسب الصلاة',
+    bedtimeAt: (t: string) => `النوم ${t}`,
+    bedtimeAfterIsha: (n: number) => `النوم بعد العشاء بـ ${n} دقيقة`,
+    fieldMode: (on: boolean) => `الوضع الميداني: ${on ? 'مفعّل' : 'متوقف'}`,
+    connection: (s: string) => `المزامنة: ${s}`,
+  },
+  notice: {
+    noLocation: 'الموقع فارغ. أوقات الصلاة تحتاج إليه.',
+    otherTimezone: 'المنطقة الزمنية المحفوظة تختلف عن منطقة هذا الجهاز.',
+  },
+  unsaved: { title: 'تعديلات غير محفوظة', body: 'الخروج الآن يترك هذه التعديلات دون حفظ.', stay: 'البقاء', leave: 'خروج دون حفظ' },
+  locationSaveHint: 'يحفظ هذا الزر الموقع وطريقة الحساب والمنطقة الزمنية. توقيت الصلوات له زر حفظ خاص.',
   onboardingTitle: 'أهلاً بك في «يومي»',
   onboardingIntro: 'بضع خطوات سريعة لنضبط التطبيق على موقعك وجدولك.',
   sections: {

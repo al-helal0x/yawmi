@@ -7,6 +7,7 @@ import type { Idea } from '@/shared/types/entities';
 import { Button, EmptyState, PageHeader, Spinner } from '@/shared/ui';
 import IdeaCard from './IdeaCard';
 import { openQuickCapture } from './QuickCapture';
+import { useOpenOnNew } from './openOnNew';
 import { allTags, countByStatus, filterIdeas, sortIdeas } from './filter';
 import { ideaPayload, useDebounced, useIdeaSearch, useIdeas, useSaveIdea } from './hooks';
 import { Chip, ErrorNote } from './ui';
@@ -21,6 +22,7 @@ export default function IdeasPage() {
   const [q, setQ] = useState('');
   const dq = useDebounced(q, 300);
   const search = useIdeaSearch(dq, ideas);
+  useOpenOnNew(openQuickCapture);
 
   const counts = useMemo(() => countByStatus(ideas), [ideas]);
   const tagList = useMemo(() => allTags(ideas), [ideas]);

@@ -1,27 +1,41 @@
-// OWNER: Member 4. Arabic strings of the app shell (bottom bar, "more" sheet, sync status).
+// OWNER: Member 4. Arabic strings of the app shell (bottom bar, section tabs, add sheet, sync banner).
 class ShellStrings {
   ShellStrings._();
+  // sections
   static const today = 'اليوم';
-  static const ideas = 'الأفكار';
-  static const goals = 'الأهداف';
-  static const journal = 'اليوميات';
-  static const more = 'المزيد';
-  static const quickCapture = 'إضافة سريعة';
+  static const schedule = 'الجدول';
+  static const myGoals = 'أهدافي';
+  static const notebook = 'دفتري';
 
+  // tabs
   static const week = 'الأسبوع';
-  static const routines = 'الروتين';
-  static const places = 'الأماكن';
+  static const routines = 'الروتينات';
   static const trips = 'الرحلات';
-  static const sleep = 'النوم';
+  static const places = 'الأماكن';
+  static const goals = 'الأهداف';
   static const quran = 'القرآن';
+  static const sleep = 'النوم';
+  static const stats = 'الإحصاءات';
   static const tasks = 'المهام';
-  static const stats = 'لوحة المعلومات';
+  static const ideas = 'الأفكار';
+  static const journal = 'اليوميات';
+
+  // add (+)
+  static const add = 'إضافة';
+  static const addTask = 'مهمة';
+  static const addIdea = 'فكرة';
+  static const addEvent = 'موعد';
+  static const addDone = 'ما أنجزته';
+  static const addJournal = 'يومية';
+
   static const settings = 'الإعدادات';
 
-  static const syncIdle = 'تمت المزامنة';
-  static const syncSyncing = 'جارٍ المزامنة…';
+  static const unsavedTitle = 'تعديلات غير محفوظة';
+  static const unsavedBody = 'هل تريد الخروج دون حفظها؟';
+  static const stay = 'البقاء';
+  static const leave = 'خروج دون حفظ';
+
   static const syncOffline = 'لا يوجد اتصال — ستُحفظ تغييراتك وتُرسل لاحقاً';
   static const syncError = 'تعذّرت المزامنة';
   static const syncNow = 'مزامنة الآن';
-  static const demoMode = 'وضع العرض (بيانات مؤقتة)';
 }

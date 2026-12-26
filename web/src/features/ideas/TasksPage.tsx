@@ -1,5 +1,5 @@
 // Member 3 (phase 3b §8) — /tasks: quick tasks. Title-only add, open list (urgent → due/overdue → newest), tick, urgent, optional due date, collapsible done section.
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, ChevronDown, ChevronLeft, Circle, Flame, Trash2 } from 'lucide-react';
 import type { Idea } from '@/shared/types/entities';
@@ -11,6 +11,7 @@ import { ErrorNote, fieldClass } from './ui';
 import { PrayerNameLabelAr } from '@/shared/types/enums';
 import BatchTasks from './BatchTasks';
 import TaskForm from './TaskForm';
+import { useOpenOnNew } from './openOnNew';
 import { draftOf, groupTasks } from './taskMoment';
 import { tasksStrings as ts } from './strings.tasks';
 import { strings as s } from './strings';
@@ -73,6 +74,8 @@ export default function TasksPage() {
   const [batch, setBatch] = useState(false);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const toggleGroup = (name: string) => setCollapsed((c) => { const n = new Set(c); if (n.has(name)) n.delete(name); else n.add(name); return n; });
+  const addRef = useRef<HTMLInputElement>(null);
+  useOpenOnNew(() => addRef.current?.focus());
   const today = toISODate(new Date());
   const open = useMemo(() => openTasks(ideas, today), [ideas, today]);
   const done = useMemo(() => doneTasks(ideas), [ideas]);
@@ -90,7 +93,7 @@ export default function TasksPage() {
     <div className="mx-auto max-w-3xl space-y-4">
       <PageHeader title={s.tasksTitle} actions={<Link to="/ideas" className="flex items-center gap-1 text-sm text-brand">{s.title}<ChevronLeft size={14} /></Link>} />
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); add(); }}>
-        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={s.taskAddPlaceholder} aria-label={s.taskAddPlaceholder} autoFocus className={`${fieldClass} flex-1`} />
+        <input ref={addRef} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={s.taskAddPlaceholder} aria-label={s.taskAddPlaceholder} autoFocus className={`${fieldClass} flex-1`} />
         <Button type="submit" disabled={!title.trim() || save.isPending}>{s.taskAdd}</Button>
         <Button type="button" variant="ghost" onClick={() => setBatch(true)}>{ts.batchOpen}</Button>
       </form>

@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/ui/leave_guard.dart';
 import '../../core/ui/picker_field.dart';
 import '../../shared/enums.dart';
 import '../../shared/models/models.dart';
@@ -28,6 +29,20 @@ class _PrayerSettingsSectionState extends ConsumerState<PrayerSettingsSection> w
 
   @override
   bool get wantKeepAlive => true;
+
+  bool _isDirty() => _sync.dirty;
+
+  @override
+  void initState() {
+    super.initState();
+    unsavedChecks.add(_isDirty);
+  }
+
+  @override
+  void dispose() {
+    unsavedChecks.remove(_isDirty);
+    super.dispose();
+  }
 
   /// Reads the newest row, then writes the whole `prayer_settings` object (null = off).
   Future<bool> _write(Map<String, dynamic>? value) async {

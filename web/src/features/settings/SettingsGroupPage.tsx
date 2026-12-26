@@ -1,0 +1,128 @@
+// OWNER: Member 2 — one settings group per page. «حفظ» writes and checks this page's fields only (navigation_ui.md §5).
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, Navigate, useBlocker, useNavigate, useParams } from 'react-router-dom';
+import { ChevronRight, LogOut } from 'lucide-react';
+import { Button, Card, PageHeader, Spinner } from '@/shared/ui';
+import { isDemo } from '@/shared/lib/env';
+import { useAuth } from '@/features/auth/useAuth';
+import { LocationFields, PrayerFields, ProfileFields, ScheduleFields, SleepFields } from './SettingsFields';
+import { draftFromSettings, type SettingsDraft, type SettingsErrors } from './settingsDraft';
+import { useSaveSettingsPatch, useUserSettings } from './useSettings';
+import { GROUP_FIELDS, groupDirty, groupErrors, groupPatch, isGroupId, locationNotice, type GroupId } from './groups';
+import BackupSection from './backup/BackupSection';
+import PrayerSettingsSection from './PrayerSettingsSection';
+import ConnectionSection from './ConnectionSection';
+import FieldModeSection from './FieldModeSection';
+import LocationNoticeBox from './LocationNoticeBox';
+import UnsavedDialog from './UnsavedDialog';
+import { PRAYER_UI } from './strings.prayer';
+import { strings } from './strings';
+
+const S = strings;
+
+export default function SettingsGroupPage() {
+  const { group } = useParams();
+  if (!isGroupId(group)) return <Navigate to="/settings" replace />;
+  return <GroupForm key={group} group={group} />;
+}
+
+function GroupForm({ group }: { group: GroupId }) {
+  const navigate = useNavigate();
+  const { settings, row, isLoading } = useUserSettings();
+  const { save, isPending } = useSaveSettingsPatch();
+  const { user, signOut } = useAuth();
+  const [d, setD] = useState<SettingsDraft | null>(null);
+  const [errors, setErrors] = useState<SettingsErrors>({});
+  const [status, setStatus] = useState<'idle' | 'saved' | 'failed'>('idle');
+  const [prayerDirty, setPrayerDirty] = useState(false);
+  const [askLogout, setAskLogout] = useState(false);
+  const leaving = useRef(false);
+
+  const saved = draftFromSettings(settings, !!row || isDemo);
+  const draft = d ?? saved;
+  const dirty = (d !== null && groupDirty(group, d, saved)) || prayerDirty;
+  // Functional update: «حدد موقعي» calls `set` twice from one callback.
+  const set = useCallback((p: Partial<SettingsDraft>) => {
+    setD((prev) => ({ ...(prev ?? saved), ...p }));
+    setStatus('idle');
+  }, [saved]);
+
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current && currentLocation.pathname !== nextLocation.pathname);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  if (isLoading) return <Spinner />;
+
+  const submit = async () => {
+    const errs = groupErrors(group, draft, { requireLocation: !isDemo });
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
+    try { await save(groupPatch(group, draft)); setD(null); setStatus('saved'); } catch { setStatus('failed'); }
+  };
+  const logout = async () => { leaving.current = true; await signOut(); navigate('/login', { replace: true }); };
+  const props = { d: draft, set, errors };
+
+  return (
+    <div className="space-y-4">
+      <Link to="/settings" className="inline-flex min-h-11 items-center gap-1 text-sm text-brand">
+        <ChevronRight size={18} aria-hidden />{S.settingsTitle}
+      </Link>
+      <PageHeader title={S.groups.names[group]} />
+
+      {group === 'account' && (
+        <Card className="space-y-3">
+          <ProfileFields {...props} />
+          <p className="text-sm text-muted">{isDemo ? S.account.demoUser : user?.email ? S.account.signedInAs(user.email) : ''}</p>
+        </Card>
+      )}
+
+      {group === 'location' && (
+        <>
+          <LocationNoticeBox notice={locationNotice(row, Intl.DateTimeFormat().resolvedOptions().timeZone, isDemo)} />
+          <Card className="space-y-3"><h2 className="font-bold">{S.sections.location}</h2><LocationFields {...props} /></Card>
+          <Card className="space-y-3"><h2 className="font-bold">{PRAYER_UI.timesCardTitle}</h2><PrayerFields {...props} /></Card>
+          <PrayerSettingsSection onDirtyChange={setPrayerDirty} />
+        </>
+      )}
+
+      {group === 'day' && (
+        <>
+          <Card className="space-y-3"><h2 className="font-bold">{S.sections.schedule}</h2><ScheduleFields {...props} /></Card>
+          <Card className="space-y-3"><h2 className="font-bold">{S.sections.sleep}</h2><SleepFields {...props} /></Card>
+        </>
+      )}
+
+      {group === 'reminders' && <FieldModeSection />}
+
+      {group === 'data' && (<><ConnectionSection /><BackupSection /></>)}
+
+      {GROUP_FIELDS[group] && (
+        <div className="space-y-1">
+          <div className="flex items-center gap-3">
+            <Button className="min-h-11" onClick={() => void submit()} disabled={isPending}>{isPending ? S.saving : S.save}</Button>
+            {status === 'saved' && <span role="status" className="text-sm text-brand">{S.saved}</span>}
+            {status === 'failed' && <span role="alert" className="text-sm text-red-600">{S.saveFailed}</span>}
+          </div>
+          {group === 'location' && <p className="text-xs text-muted">{S.locationSaveHint}</p>}
+        </div>
+      )}
+
+      {group === 'account' && !isDemo && (
+        <Button variant="danger" className="min-h-11" onClick={() => (dirty ? setAskLogout(true) : void logout())}>
+          <LogOut size={16} className="me-1 inline" />{S.account.signOut}
+        </Button>
+      )}
+
+      {(blocker.state === 'blocked' || askLogout) && (
+        <UnsavedDialog
+          onStay={() => { setAskLogout(false); blocker.reset?.(); }}
+          onLeave={() => { if (askLogout) { setAskLogout(false); void logout(); } else blocker.proceed?.(); }}
+        />
+      )}
+    </div>
+  );
+}

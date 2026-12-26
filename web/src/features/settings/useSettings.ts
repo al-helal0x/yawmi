@@ -1,5 +1,6 @@
 // OWNER: Member 2 — user_settings access (single row per user; `unique (user_id)` in the schema).
 import { useCallback } from 'react';
+import { isDemo } from '@/shared/lib/env';
 import { useRows, useUpsertRow } from '@/shared/lib/useTable';
 import { useUpdateRow } from '@/features/schedule/useUpdateRow';
 import type { UserSettings } from '@/shared/types/entities';
@@ -81,7 +82,9 @@ export function useSaveSettingsPatch() {
       const row = fresh.data?.[0];
       if (row) return update.mutateAsync({ id: row.id, patch });
       const { id: _id, user_id: _u, created_at: _c, updated_at: _up, deleted_at: _d, ...defaults } = defaultSettings();
-      return upsert.mutateAsync({ ...defaults, ...patch });
+      // A page that does not own the location must not store the Demo fallback as the user's place.
+      const noPlace = isDemo ? {} : { city: null, latitude: null, longitude: null };
+      return upsert.mutateAsync({ ...defaults, ...noPlace, ...patch });
     },
     [refetch, upsert, update],
   );

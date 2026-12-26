@@ -10,6 +10,7 @@ import { goalPayload, useActivities, useGoals, useSaveGoal, useWeeklyProgress } 
 import QuickLog from './QuickLogBar';
 import { doneToday } from './quickLog';
 import { strings as s } from './strings';
+import { useOpenOnNew } from '../ideas/openOnNew';
 import { pagesStrings as ps } from './strings.pages';
 import { isComplete, progressRows } from './progress';
 
@@ -23,6 +24,9 @@ export default function GoalsPage() {
   const [tab, setTab] = useState<'goals' | 'log'>('goals');
   const [editing, setEditing] = useState<Goal | 'new' | null>(null);
   const [showArchived, setShowArchived] = useState(false);
+  // «ما أنجزته»: the achievement form of the log tab
+  const [logRequest, setLogRequest] = useState(false);
+  useOpenOnNew(() => { setEditing(null); setTab('log'); setLogRequest(true); });
 
   const list = goals.filter((g) => !g.deleted_at && (showArchived ? !g.active : g.active));
   const archivedCount = goals.filter((g) => !g.deleted_at && !g.active).length;
@@ -40,7 +44,7 @@ export default function GoalsPage() {
         <Chip active={tab === 'log'} onClick={() => setTab('log')}>{s.tabLog}</Chip>
       </div>
 
-      {tab === 'log' ? <ActivityLog /> : (
+      {tab === 'log' ? <ActivityLog newRequest={logRequest} onNewOpened={() => setLogRequest(false)} /> : (
         <>
           <ErrorNote error={error ?? save.error} />
           {isLoading ? <Spinner /> : (
