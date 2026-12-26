@@ -193,7 +193,7 @@ class _TasksPageState extends ConsumerState<TasksPage> with OpenNewOnce<TasksPag
                 },
               ),
             ),
-            IconButton(tooltip: TaskStrings.addMany, icon: const Icon(Icons.playlist_add), onPressed: () => showBatchTasksForm(context)),
+            IconButton(tooltip: TaskStrings.addMany, icon: const Icon(Icons.playlist_add), onPressed: () => showBatchTasksForm(context, dateIso: newDate)),
           ]),
         ),
         ]),

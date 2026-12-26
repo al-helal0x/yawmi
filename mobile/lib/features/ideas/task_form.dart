@@ -218,13 +218,14 @@ class _TaskFormSheetState extends State<_TaskFormSheet> {
 }
 
 /// Adds many tasks at once: one line per task, one shared group and one shared moment.
-Future<void> showBatchTasksForm(BuildContext context) async {
+/// [dateIso] pre-fills «date only», like the single-task field (today_v2.md §4).
+Future<void> showBatchTasksForm(BuildContext context, {String? dateIso}) async {
   final out = await showModalBottomSheet<_BatchOutcome>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    builder: (_) => const _BatchSheet(),
+    builder: (_) => _BatchSheet(dateIso: dateIso),
   );
   if (out == null || !context.mounted) return;
   _snack(context, TaskStrings.created(out.count));
@@ -238,14 +239,15 @@ class _BatchOutcome {
 }
 
 class _BatchSheet extends StatefulWidget {
-  const _BatchSheet();
+  const _BatchSheet({this.dateIso});
+  final String? dateIso;
   @override
   State<_BatchSheet> createState() => _BatchSheetState();
 }
 
 class _BatchSheetState extends State<_BatchSheet> {
   final _lines = TextEditingController();
-  TaskDraft _draft = const TaskDraft();
+  late TaskDraft _draft = widget.dateIso == null ? const TaskDraft() : TaskDraft(kind: TaskMomentKind.date, dateIso: widget.dateIso);
 
   @override
   void dispose() {

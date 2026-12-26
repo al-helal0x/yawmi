@@ -44,7 +44,7 @@ SET = [
     task("open-old", FAR, created="2026-12-02"), task("open-new", FAR, created="2026-12-03", status="inbox"),
     task("open-urgent", FAR, priority=3), task("open-timed", None, at=FAR, created="2026-12-04"),
     task("done-early", FAR, status="done", updated="2026-12-28"), task("done-early-today", FAR, status="done", updated=TODAY),
-    task("deleted", FAR, deleted=True), task("idea", FAR, kind="idea"), task("archived", FAR, status="archived"),
+    task("deleted", FAR, deleted=True), task("idea", FAR, kind="other"), task("archived", FAR, status="archived"),
     task("tm-open", TOMORROW), task("tm-done", TOMORROW, status="done", updated=TODAY),
     task("today-open"), task("today-done", status="done", updated=TODAY),
     task("today-done-early", status="done", updated="2026-12-27"),
