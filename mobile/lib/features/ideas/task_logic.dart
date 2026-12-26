@@ -73,6 +73,15 @@ Idea? newTask(String raw, {String? remindDate}) {
   return Idea.create(title: title, kind: IdeaKind.task, status: IdeaStatus.active, remindDate: remindDate);
 }
 
+/// `?date=` of the tasks page (contracts/today_v2.md §4): [raw] when it is a real 'YYYY-MM-DD' date that is not before
+/// [todayIso], else null. The round trip rejects what `DateTime.parse` would roll over, such as 2027-02-30.
+String? newTaskDate(String? raw, String todayIso) {
+  if (raw == null || !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(raw)) return null;
+  final d = DateTime.tryParse(raw);
+  if (d == null || todayIsoOf(d) != raw) return null;
+  return raw.compareTo(todayIso) < 0 ? null : raw;
+}
+
 // ---- patches applied with `Idea.copyWithJson` ----
 
 /// Ticking sets `done`; un-ticking sets it back to `active`.

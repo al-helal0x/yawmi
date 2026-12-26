@@ -19,7 +19,7 @@ bool get notificationsReady => _ready;
 
 const _kGroupsKey = 'scheduled_reminders_v1'; // json-less: "group|id" strings
 
-Future<void> initNotifications() async {
+Future<void> initNotifications({bool askPermission = true}) async {
   try {
     tzdata.initializeTimeZones();
     const settings = InitializationSettings(
@@ -32,6 +32,7 @@ Future<void> initNotifications() async {
     debugPrint('initNotifications: plugin unavailable ($e)');
     return;
   }
+  if (!askPermission) return;
   // Permission requests are best-effort; a refusal just means no reminders are shown.
   try {
     await _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();

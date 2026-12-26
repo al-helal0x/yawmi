@@ -1,16 +1,20 @@
-// OWNER: Member 2 — glue of §4 and §5 (contracts/today_v2.md): which rows each tab shows, the free minutes, what the timer starts. Pure.
+// OWNER: Member 2 — glue of §4 and §5 (contracts/today_v2.md): which rows each day shows, the free minutes, what the timer starts. Pure.
+import { dayTasks, tasksOfDay } from '@/features/today';
 import type { Idea } from '@/shared/types/entities';
 import type { Gap, Suggestion } from '@/shared/types/engine';
 import { gapRemaining } from './engine/buildDay';
 import type { StartInput } from './timer/useTimer';
 
-export type TaskTab = 'today' | 'tomorrow';
+export interface DayRow { task: Idea; done: boolean; early: boolean }
 
-/** A ticked task stays in the tab it was ticked from, so it can be un-ticked on the same row. */
-export function tabRows(
-  lists: { today: Idea[]; tomorrow: Idea[]; doneToday: Idea[] }, tickedInTomorrow: ReadonlySet<string>, tab: TaskTab,
-): Idea[] {
-  return [...lists[tab], ...lists.doneToday.filter((i) => tickedInTomorrow.has(i.id) === (tab === 'tomorrow'))];
+/** today_v2.md §4: open tasks, then the done ones. Today's open list is `dayTasks().today`; the rest comes from `tasksOfDay`. */
+export function dayRows(tasks: Idea[], dayISO: string, todayISO: string): DayRow[] {
+  const day = tasksOfDay(tasks, dayISO, todayISO);
+  const open = dayISO === todayISO ? dayTasks(tasks, todayISO).today : day.open;
+  return [
+    ...open.map((task) => ({ task, done: false, early: false })),
+    ...day.done.map(({ task, early }) => ({ task, done: true, early })),
+  ];
 }
 
 /** today_v2.md §1: the button is offered from 10 minutes. */

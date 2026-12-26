@@ -9,11 +9,11 @@ import { tasksStrings as t } from './strings.tasks';
 
 const ERR: Record<MomentError, string> = { dateRequired: t.errDate, atInvalid: t.errAt, offsetInvalid: t.errOffset };
 
-export default function BatchTasks({ onClose }: { onClose: () => void }) {
+export default function BatchTasks({ date, onClose }: { date?: string | null; onClose: () => void }) {
   const save = useSaveIdea();
   const [text, setText] = useState('');
   const [group, setGroup] = useState('');
-  const [draft, setDraft] = useState<MomentDraft>(emptyDraft());
+  const [draft, setDraft] = useState<MomentDraft>(() => (date ? { ...emptyDraft(), choice: 'date', date } : emptyDraft()));
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const n = batchTitles(text).length;

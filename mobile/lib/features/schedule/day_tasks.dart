@@ -1,4 +1,4 @@
-// OWNER: Member 4. Logic of the «اليوم / غداً» tasks and of «ماذا أفعل؟» (contracts/today_v2.md §1, §4, §5). Pure Dart.
+// OWNER: Member 4. Logic of the tasks card (any day from today on) and of «ماذا أفعل؟» (contracts/today_v2.md §1, §4, §5). Pure Dart.
 import '../../shared/engine_types.dart';
 import '../../shared/enums.dart';
 import '../../shared/models/models.dart';
@@ -30,15 +30,23 @@ typedef FreeOptionsFn = List<FreeOption> Function({
   required List<Suggestion> gapSuggestions,
 });
 
-/// `remind_date`, or the local date of `remind_at`, is [tomorrowIso].
-bool isDueOn(Idea i, String tomorrowIso) {
-  final at = i.remindAt;
-  return i.remindDate == tomorrowIso || (at != null && toIsoDate(at.toLocal()) == tomorrowIso);
+/// The done rows of `tasksOfDay` (§6): [early] = ticked before the day it is dated.
+typedef DayDoneTask = ({Idea task, bool early});
+
+/// The result of `tasksOfDay`, and the rows of the card.
+typedef DayRows = ({List<Idea> open, List<DayDoneTask> done});
+
+typedef TasksOfDayFn = DayRows Function(List<Idea> tasks, String dayIso, String todayIso);
+
+/// The rows of the card for [dayIso] (§4). The done ones always come from `tasksOfDay`; today's open ones are
+/// `dayTasks().today` (overdue and undated too), a later day's are `tasksOfDay().open`.
+DayRows cardRows(List<Idea> tasks, String dayIso, String todayIso, {required DayTasksFn dayTasks, required TasksOfDayFn tasksOfDay}) {
+  final ofDay = tasksOfDay(tasks, dayIso, todayIso);
+  return (open: dayIso == todayIso ? dayTasks(tasks, todayIso).today : ofDay.open, done: ofDay.done);
 }
 
-/// Ticked rows stay in the tab they were ticked in: tomorrow's under «غداً», every other one under «اليوم».
-List<Idea> doneInTab(List<Idea> doneToday, {required bool tomorrowTab, required String tomorrowIso}) =>
-    [for (final i in doneToday) if (isDueOn(i, tomorrowIso) == tomorrowTab) i];
+/// «+ مهمة»: a day other than today goes along as `date`.
+String newTaskLocation(String dayIso, String todayIso) => dayIso == todayIso ? '/tasks?new=1' : '/tasks?new=1&date=$dayIso';
 
 /// Tick / un-tick the existing way; [syncReminder] cancels or plans the task's notifications again.
 Future<void> toggleDayTask(Repo<Idea> ideas, Idea task, Future<void> Function(Idea) syncReminder) async {

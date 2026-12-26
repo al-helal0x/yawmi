@@ -190,7 +190,7 @@ class _BodyState extends ConsumerState<_Body> {
           NowAndNextCard(plan: plan),
           DayStepsCard(key: const ValueKey('steps'), plan: plan),
           if (dayTasks != null)
-            DayTasksCard(key: const ValueKey('tasks'), day: plan.date, dayTasks: dayTasks)
+            DayTasksCard(key: const ValueKey('tasks'), dayTasks: dayTasks)
           else if (showTasks)
             _TasksPanel(key: const ValueKey('tasks'), day: plan.date),
           const SizedBox(key: ValueKey('gap'), height: 10),
@@ -233,7 +233,7 @@ class _BodyState extends ConsumerState<_Body> {
         _LedgerCard(ledger: plan.ledger),
         if (isToday) ...[
           const SizedBox(height: 10),
-          if (dayTasks == null) _TasksPanel(day: plan.date) else DayTasksCard(day: plan.date, dayTasks: dayTasks),
+          if (dayTasks == null) _TasksPanel(day: plan.date) else DayTasksCard(dayTasks: dayTasks),
         ],
         const SizedBox(height: 14),
         if (countedBlocks(plan.blocks) == 0)

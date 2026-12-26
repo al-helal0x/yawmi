@@ -16,10 +16,13 @@ import 'package:workmanager/workmanager.dart';
 
 import '../../app/env.dart';
 import '../../shared/registry.dart';
+import '../notifications/notification_service.dart' show initNotifications;
 import '../db/local_database.dart';
+import '../../features/ideas/idea_reminders.dart' show rescheduleIdeaReminders; // Member 5 owns it; we only call it
 import '../../features/places/geofence_service.dart' show runGeofenceCheckOnce;
 import '../../features/trips/trip_tracker.dart' show initTripTracking, isTripTrackingEnabled;
 import '../db/repo_bootstrap.dart' show bootstrapRepos, localDatabase;
+import 'after_ideas_pull.dart';
 import 'supabase_remote.dart';
 import 'sync_core.dart';
 import 'sync_reliability.dart';
@@ -104,6 +107,7 @@ class SyncEngine with WidgetsBindingObserver {
   Future<Map<String, int>> unsentCounts() async => await localDatabase?.dirtyCounts() ?? const <String, int>{};
 
   SyncCore? _core;
+  final AfterIdeasPull _afterIdeasPull = AfterIdeasPull(rescheduleIdeaReminders);
   bool _started = false;
   bool _runAgain = false;
   bool _foreground = true;
@@ -259,6 +263,8 @@ class SyncEngine with WidgetsBindingObserver {
       // SyncPartialFailure, SyncWatchdogException (left behind, repeated after the usual delay), anything else
       _failed(e, watch, SyncStatus.error);
     }
+    // not awaited: callers wait for the sync, not for the reminders
+    unawaited(_afterIdeasPull.run(core.pulledTables));
   }
 
   void _failed(Object e, Stopwatch watch, SyncStatus status, {bool retry = true}) {
@@ -319,6 +325,7 @@ class SyncEngine with WidgetsBindingObserver {
       } catch (_) {
         // offline / transient: the next full cycle will catch up
       }
+      unawaited(_afterIdeasPull.run(core.pulledTables));
     });
   }
 
@@ -361,6 +368,7 @@ class SyncEngine with WidgetsBindingObserver {
 void syncCallbackDispatcher() {
   Workmanager().executeTask((task, inputData) async {
     if (task == kGeofenceTask) return _runGeofenceTask();
+    SyncCore? core;
     try {
       WidgetsFlutterBinding.ensureInitialized();
       if (kIsDemo) return true;
@@ -368,9 +376,19 @@ void syncCallbackDispatcher() {
       final client = Supabase.instance.client;
       if (client.auth.currentSession == null) return true;
       final db = await LocalDatabase.open();
-      await SyncCore(store: db, remote: SupabaseSyncRemote(client)).run();
+      core = SyncCore(store: db, remote: SupabaseSyncRemote(client));
+      await core.run();
     } catch (e) {
       debugPrint('background sync failed: $e');
+    }
+    // The app, if still alive, sees no change on its next pull (the rows are already stored), so reschedule here.
+    // Awaited: the process may end as soon as this task returns.
+    if (core != null) {
+      await AfterIdeasPull(() async {
+        await bootstrapRepos();
+        await initNotifications(askPermission: false); // no screen to ask on
+        await rescheduleIdeaReminders();
+      }).run(core.pulledTables);
     }
     // Do NOT close `db` here: the sqflite connection of `yawmi.db` is shared by path with the app (same native side), so closing it
     // in this isolate closes it under the running app, and every later sync fails with DatabaseException(database_closed).

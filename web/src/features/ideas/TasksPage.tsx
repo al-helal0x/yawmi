@@ -1,5 +1,6 @@
 // Member 3 (phase 3b §8) — /tasks: quick tasks. Title-only add, open list (urgent → due/overdue → newest), tick, urgent, optional due date, collapsible done section.
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { CheckCircle2, ChevronDown, Circle, Flame, Trash2 } from 'lucide-react';
 import type { Idea } from '@/shared/types/entities';
 import { toISODate } from '@/shared/lib/time';
@@ -12,6 +13,7 @@ import { PrayerNameLabelAr } from '@/shared/types/enums';
 import BatchTasks from './BatchTasks';
 import TaskForm from './TaskForm';
 import { useOpenOnNew } from './openOnNew';
+import { dateParam } from './dateParam';
 import { draftOf, groupTasks } from './taskMoment';
 import { tasksStrings as ts } from './strings.tasks';
 import { strings as s } from './strings';
@@ -99,6 +101,10 @@ export default function TasksPage() {
     setFocusRequest(false);
   }, [focusRequest, isLoading]);
   const today = toISODate(new Date());
+  // «+ مهمة» of a chosen day: new tasks get that date, shown under the field until the owner removes it
+  const [params, setParams] = useSearchParams();
+  const newDate = dateParam(params, today);
+  const clearDate = () => { const rest = new URLSearchParams(params); rest.delete('date'); setParams(rest, { replace: true }); };
   const open = useMemo(() => openTasks(ideas, today), [ideas, today]);
   const done = useMemo(() => doneTasks(ideas), [ideas]);
   const groups = useMemo(() => groupTasks(open), [open]);
@@ -107,7 +113,7 @@ export default function TasksPage() {
   const add = () => {
     const p = newTaskPayload(title);
     if (!p) return;
-    save.mutate(p, { onSuccess: () => setTitle('') });
+    save.mutate(newDate ? { ...p, remind_date: newDate } : p, { onSuccess: () => setTitle('') });
   };
   const patch = (t: Idea, p: Partial<Idea>) => save.mutate({ ...ideaPayload(t), ...p });
 
@@ -136,6 +142,12 @@ export default function TasksPage() {
       <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); add(); }}>
         <input ref={addRef} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={s.taskAddPlaceholder} aria-label={s.taskAddPlaceholder} className={`${fieldClass} !w-auto min-w-0 flex-1`} />
         <Button type="submit" className="min-h-11" disabled={!title.trim() || save.isPending}>{s.taskAdd}</Button>
+        {newDate && (
+          <div className="flex w-full flex-wrap items-center gap-2 text-[13px]" data-testid="new-task-date">
+            <span className="font-bold">{s.taskDueOn(newDate === today ? s.taskDueToday : dayLabel(newDate, today))}</span>
+            <button type="button" onClick={clearDate} className="min-h-11 px-2 text-muted underline">{s.taskClearDue}</button>
+          </div>
+        )}
         <Button type="button" variant="ghost" className="min-h-11 w-full" onClick={() => setBatch(true)}>{ts.batchOpen}</Button>
       </form>
       {done.length > 0 && (
@@ -147,7 +159,7 @@ export default function TasksPage() {
         </section>
       )}
       {details && <TaskForm task={details} onClose={() => setDetails(null)} />}
-      {batch && <BatchTasks onClose={() => setBatch(false)} />}
+      {batch && <BatchTasks date={newDate} onClose={() => setBatch(false)} />}
     </div>
   );
 }

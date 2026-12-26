@@ -1,26 +1,32 @@
-// OWNER: Member 2 — 2-d acceptance: tomorrow's task is ticked from today and enters the counter.
+// OWNER: Member 2 — rows of the selected day (§4) and the free moment (§5).
 import { describe, expect, it } from 'vitest';
-import { dayProgress, dayTasks } from '@/features/today';
+import { dayProgress } from '@/features/today';
 import type { Idea } from '@/shared/types/entities';
 import { hhmmOn, toISODate } from '@/shared/lib/time';
-import { freeMinutes, tabRows, timerInput } from './dayFree';
+import { dayRows, freeMinutes, timerInput } from './dayFree';
 import { toggleTaskRow } from './todayTasks';
 
 const TODAY = '2026-11-15';
 const task = { id: 't', user_id: 'u', created_at: '', updated_at: '', deleted_at: null, title: 'مهمة الغد', kind: 'task', status: 'active', priority: 0, remind_date: '2026-11-16', remind_at: null } as unknown as Idea;
 
-describe('tomorrow ticked from today', () => {
-  it('counts in the progress, stays in its tab and can be un-ticked', () => {
+describe('rows of the selected day', () => {
+  const at = hhmmOn(TODAY, '12:00').toISOString();
+  const tick = (i: Idea, done: boolean) => ({ ...i, ...toggleTaskRow(i, done), updated_at: at }) as Idea;
+  const view = (list: Idea[], day: string) => dayRows(list, day, TODAY).map((r) => [r.task.id, r.done]);
+
+  it('a ticked upcoming task stays on its day, keeps its date and can be un-ticked', () => {
     expect(toISODate(hhmmOn(TODAY, '12:00'))).toBe(TODAY);
-    expect(dayProgress([], [task], TODAY)).toEqual({ done: 0, total: 0 });
-    const done = { ...task, ...toggleTaskRow(task, true), updated_at: hhmmOn(TODAY, '12:00').toISOString() } as Idea;
+    const done = tick(task, true);
+    expect(done.remind_date).toBe(task.remind_date);
+    expect(view([done], '2026-11-16')).toEqual([['t', true]]);
+    expect(view([done], TODAY)).toEqual([]);
     expect(dayProgress([], [done], TODAY)).toEqual({ done: 1, total: 1 });
-    const lists = dayTasks([done], TODAY);
-    const ticked = new Set(['t']);
-    expect(tabRows(lists, ticked, 'tomorrow').map((i) => i.id)).toEqual(['t']);
-    expect(tabRows(lists, ticked, 'today')).toEqual([]);
-    const back = { ...done, ...toggleTaskRow(done, false) } as Idea;
-    expect(dayProgress([], [back], TODAY)).toEqual({ done: 0, total: 0 });
+    expect(view([tick(done, false)], '2026-11-16')).toEqual([['t', false]]);
+  });
+  it('lists open tasks before done ones, on a day after tomorrow too', () => {
+    const later = { ...task, remind_date: '2026-11-20' };
+    const list = [tick({ ...later, id: 'd' }, true), { ...later, id: 'o' }];
+    expect(view(list, '2026-11-20')).toEqual([['o', false], ['d', true]]);
   });
 });
 
