@@ -13,22 +13,19 @@ export default function BottomBar({ onAdd }: { onAdd: () => void }) {
       key={section.id}
       to={sectionTarget(section)}
       aria-current={section.id === active ? 'page' : undefined}
-      className={`flex min-h-11 flex-1 flex-col items-center gap-0.5 py-2 text-[11px] ${section.id === active ? 'font-medium text-brand' : 'text-muted'}`}
+      className={`flex min-h-12 min-w-[60px] items-center justify-center rounded-xl px-2 text-[13px] ${section.id === active ? 'bg-brand-light font-bold text-brand' : 'text-muted'}`}
     >
-      <section.icon size={20} aria-hidden />
       <span>{section.label}</span>
     </Link>
   );
 
   return (
-    <nav aria-label={strings.mainNav} className="fixed inset-x-0 bottom-0 z-50 flex items-center border-t border-slate-200 bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
+    <nav aria-label={strings.mainNav} className="fixed inset-x-0 bottom-0 z-50 flex items-center justify-around border-t border-track bg-surface px-1 pt-2 pb-[calc(12px+env(safe-area-inset-bottom))] md:hidden">
       {SECTIONS.slice(0, 2).map(item)}
-      <div className="flex flex-1 justify-center">
         <button type="button" onClick={onAdd} aria-label={strings.add.open} aria-haspopup="dialog"
-          className="flex h-11 w-11 items-center justify-center rounded-full bg-brand text-white">
-          <Plus size={24} aria-hidden />
+          className="flex h-14 w-14 items-center justify-center rounded-full bg-brand text-white">
+          <Plus size={26} aria-hidden />
         </button>
-      </div>
       {SECTIONS.slice(2).map(item)}
     </nav>
   );

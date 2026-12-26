@@ -35,8 +35,16 @@ class QuranLibraryStrings {
   static const wardBlock = 'الكتلة';
   static const wardPrompts = 'مواضع الاستحضار';
   static String wardCount(String name, int done, int total) => '$name: $done من $total';
+  // the ward card (design 08)
+  static const wardAllDone = 'اكتمل ورد اليوم';
+  static const wardContinue = 'تابع التسميع';
+  static const wardStart = 'ابدأ التسميع';
+  static const wardOpen = 'عرض الورد';
+  static const wardAddFirst = 'أضف محفوظك';
+  static String wardProgress(int done, int total) => '$todayLink · أنجزت $done من $total';
+  static String wardNext(String surah, int from, int to) => from == to ? 'التالي: $surah $from' : 'التالي: $surah $from – $to';
   static const juzMapTitle = 'خريطة الأجزاء';
-  static const surahsTitle = 'السور (الأحوج أولاً)';
+  static const surahsTitle = 'الأحوج للمراجعة أولاً';
   static const solid = 'متين';
   static const soon = 'يقترب موعده';
   static const weak = 'يحتاج تثبيتاً';
@@ -47,7 +55,7 @@ class QuranLibraryStrings {
   // surah screen
   static const noSuchSurah = 'لا توجد سورة بهذا الرقم';
   static const openInMushaf = 'افتح في المصحف';
-  static const reciteSurah = 'سمّع هذه السورة';
+  static const reciteSurah = 'سمّع هذه السورة الآن';
   static const neverRecited = 'لا تسميع بعد';
   static const couldNotContinue = 'لم أستطع المتابعة';
   static const stumblesTitle = 'آيات التعثر';
@@ -55,7 +63,12 @@ class QuranLibraryStrings {
   static String surahTitle(String name) => 'سورة $name';
   static String errorCount(int n) => n == 0 ? 'بلا أخطاء' : 'الأخطاء: $n';
   static String lastRecitation(String date, String? result) =>
-      result == null ? 'آخر تسميع: $date' : 'آخر تسميع: $date · $result';
+      result == null ? 'آخر تسميع $date' : 'آخر تسميع $date · $result';
+  static String daysAgo(int n) => n == 0
+      ? 'اليوم'
+      : (n == 1 ? 'أمس' : (n == 2 ? 'قبل يومين' : (n <= 10 ? 'قبل $n أيام' : 'قبل $n يوماً')));
+  static String stumbledAt(List<int> ayat) => 'تعثّر في ${ayat.join(' و')}';
+  static String juzSpan(int a, int b) => a == b ? 'الجزء $a' : 'الأجزاء $a – $b';
   static String stumble(int ayah, int times) => times == 1 ? 'الآية $ayah' : 'الآية $ayah (×$times)';
 
   // add
@@ -89,7 +102,7 @@ class QuranLibraryStrings {
   static const deleted = 'حُذف المقطع';
   static const fullPage = 'صفحة';
   static const halfPage = 'نصف صفحة';
-  static String ayat(int from, int to) => from == to ? 'الآية $from' : 'الآيات $from–$to';
+  static String ayat(int from, int to) => from == to ? 'الآية $from' : 'الآيات $from – $to';
   static String pageNo(int p) => 'ص $p';
   static String segmentCount(int n) => '($n)';
   static String rating(String v) => 'تقييم $v';

@@ -2,17 +2,20 @@
 // Numbers and surah names only.
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, EmptyState, Input, PageHeader, Spinner } from '@/shared/ui';
+import { Button, EmptyState, Input, Spinner } from '@/shared/ui';
 import { useRows, useUpsertRow } from '@/shared/lib/useTable';
 import { toISODate } from '@/shared/lib/time';
 import { QURAN_ROWS, SURAH_NAMES } from '@/shared/quran/data';
 import { useSaveSettings, useUserSettings } from '../../settings/useSettings';
-import { Chip, ErrorNote, Select } from '../../ideas/ui';
+import { Chip, ErrorNote, Select, cardClass } from '../../ideas/ui';
 import { toEngineSegments, toEngineTests } from '../ward/wardLogic';
 import { useWard } from '../ward/useWard';
+import { planQueue } from '../ward/session';
 import { BAND_NAME, BAND_STYLE } from './bands';
+import { barParts, juzSpan } from './surahBars';
+import { surahDetail } from './surahDetail';
 import { overview, type Band } from './strength';
-import { groupBySurah, prepareAdd, surahLengths } from './addMemorized';
+import { prepareAdd, surahLengths } from './addMemorized';
 import { DISABLE_VALUE, LIMITS, NUMERIC_KEYS, effectiveSettings, enableValue, formOf, isEnabled, mergeSettings, type NumericKey, type SettingsForm } from './settings';
 import { strings as s } from './strings';
 
@@ -24,14 +27,18 @@ export default function QuranLibraryPage() {
   const enabled = isEnabled(settings.quran);
   if (isLoading) return <Spinner />;
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <PageHeader title={s.title} actions={<Link to="/quran/read" className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium text-brand">{s.mushafLink}</Link>} />
+    <div className="mx-auto max-w-3xl space-y-3">
+      <header className="flex items-center justify-between gap-2">
+        <h1 className="text-[22px] font-bold">{s.title}</h1>
+        <Link to="/quran/read" className="inline-flex min-h-11 items-center rounded-xl px-3 text-[13px] font-medium text-brand">{s.mushafLink}</Link>
+      </header>
       {enabled ? <Memorized /> : <OffCard />}
     </div>
   );
 }
 
-const NONE_STYLE = 'bg-slate-100 text-slate-500';
+const NONE_STYLE = 'bg-track text-ink';
+const FOOT = 'min-h-[52px] rounded-xl border border-line bg-surface px-3 text-[15px] text-ink hover:bg-fill';
 
 function Memorized() {
   const today = toISODate(new Date());
@@ -54,12 +61,12 @@ function Memorized() {
       {segs.isLoading || tests.isLoading ? <Spinner /> : (
         <>
           <JuzMap juz={view.juz} />
-          <SurahList surahs={view.surahs} />
+          <SurahList surahs={view.surahs} today={today} />
         </>
       )}
-      <div className="flex flex-wrap gap-2">
-        <Button className="min-h-11" aria-expanded={panel === 'add'} onClick={() => toggle('add')}>{s.addTitle}</Button>
-        <Button variant="ghost" className="min-h-11" aria-expanded={panel === 'settings'} onClick={() => toggle('settings')}>{s.settingsTitle}</Button>
+      <div className="flex gap-2">
+        <button type="button" className={`${FOOT} flex-[2]`} aria-expanded={panel === 'add'} onClick={() => toggle('add')}>{s.addCta}</button>
+        <button type="button" className={`${FOOT} flex-1`} aria-expanded={panel === 'settings'} onClick={() => toggle('settings')}>{s.settingsTitle}</button>
       </div>
       {panel === 'add' && <AddCard />}
       {panel === 'settings' && <SettingsCard />}
@@ -68,68 +75,97 @@ function Memorized() {
 }
 
 function WardCard({ today }: { today: string }) {
-  const { isLoading, hasSegments, counts } = useWard(today);
+  const { isLoading, hasSegments, counts, plan, done, rowById } = useWard(today);
+  const next = planQueue(plan).find((i) => !done.has(i.id));
+  const row = next ? rowById.get(next.id) : undefined;
+  // a recall prompt names only where to start (quran_ui.md §4), so its end is not shown
+  const nextText = row ? s.nextAyat(SURAH_NAMES[row.surah - 1], row.ayah_from, next?.kind === 'prompts' ? row.ayah_from : row.ayah_to) : null;
+  const hasWard = hasSegments && counts.total > 0;
   return (
-    <Card className="space-y-2">
-      <h2 className="font-medium">{s.todayLink}</h2>
-      {isLoading ? <Spinner /> : !hasSegments ? <p className="text-sm text-muted">{s.wardNone}</p> : (
+    <section className="flex flex-col gap-2 rounded-2xl bg-brand p-4 text-white">
+      <h2 className="text-[13px]">{hasWard ? `${s.todayLink} · ${s.wardDone(counts.done, counts.total)}` : s.todayLink}</h2>
+      {isLoading ? <Spinner /> : !hasWard ? <p className="text-[19px] font-bold">{s.wardNone}</p> : (
         <>
-          <p className="text-sm text-muted">{counts.total === 0 ? s.wardNone : s.wardCounts(counts.near, counts.block, counts.prompts)}</p>
-          {counts.total > 0 && <p className="text-sm">{s.wardDone(counts.done, counts.total)}</p>}
-          <Link to="/quran/today" className="inline-flex min-h-11 items-center rounded-xl bg-brand px-4 text-sm font-medium text-white">{s.openWard}</Link>
+          <p className="text-[19px] font-bold">{nextText ?? s.wardComplete}</p>
+          <p className="text-xs">{s.wardCounts(counts.near, counts.block, counts.prompts)}</p>
+          <Link to="/quran/today" className="flex min-h-12 items-center justify-center rounded-xl bg-surface px-4 text-[15px] font-bold text-brand">
+            {!nextText ? s.openWard : counts.done > 0 ? s.continueRecite : s.startRecite}
+          </Link>
         </>
       )}
-    </Card>
+    </section>
   );
 }
 
 function JuzMap({ juz }: { juz: (Band | null)[] }) {
   return (
-    <Card className="space-y-3">
-      <h2 className="font-medium">{s.juzTitle}</h2>
-      <ol className="grid grid-cols-5 gap-1.5 sm:grid-cols-6 md:grid-cols-10">
-        {juz.map((band, i) => (
-          <li key={i} data-testid="juz" aria-label={s.juzLabel(i + 1, band ? BAND_NAME[band] : s.none)} className={`flex min-h-16 flex-col items-center justify-center rounded-lg px-0.5 py-1 text-center ${band ? BAND_STYLE[band] : NONE_STYLE}`}>
-            <span className="text-base font-bold">{i + 1}</span>
-            <span className="text-[10px] leading-tight">{band ? BAND_NAME[band] : s.none}</span>
-          </li>
-        ))}
+    <section className={`${cardClass} space-y-2 px-4 py-3.5`}>
+      <h2 className="text-[15px] font-bold">{s.juzTitle}</h2>
+      <ol className="grid grid-cols-10 gap-[5px]">
+        {juz.map((band, i) => {
+          const label = s.juzLabel(i + 1, band ? BAND_NAME[band] : s.none);
+          return (
+            <li key={i} data-testid="juz" aria-label={label} title={label} className={`flex aspect-square items-center justify-center rounded-lg text-xs ${band ? BAND_STYLE[band] : NONE_STYLE}`}>
+              {i + 1}
+            </li>
+          );
+        })}
       </ol>
-    </Card>
+      <ul className="flex flex-wrap gap-3 text-xs">
+        {(Object.keys(BAND_NAME) as Band[]).map((b) => (
+          <li key={b} className="flex items-center gap-1.5"><span aria-hidden className={`h-3 w-3 rounded ${BAND_STYLE[b]}`} />{BAND_NAME[b]}</li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
-function SurahList({ surahs }: { surahs: { surah: number; band: Band }[] }) {
+function SurahList({ surahs, today }: { surahs: { surah: number; band: Band }[]; today: string }) {
   const { data: segments = [] } = useRows('quran_segments');
-  const counts = useMemo(() => new Map(groupBySurah(segments).map((g) => [g.surah, g.segments.length])), [segments]);
+  const { data: tests = [] } = useRows('quran_tests');
+  const { settings } = useUserSettings();
+  const cards = useMemo(
+    () => surahs.map(({ surah, band }) => ({ surah, band, segments: surahDetail(surah, segments, tests, today, settings.quran).segments })),
+    [surahs, segments, tests, today, settings.quran],
+  );
   return (
-    <Card className="space-y-2">
-      <h2 className="font-medium">{s.listTitle}</h2>
-      {surahs.length === 0 ? <EmptyState title={s.empty} hint={s.emptyHint} /> : (
-        <ul className="divide-y divide-slate-100">
-          {surahs.map(({ surah, band }) => (
-            <li key={surah} data-testid="surah-group">
-              <Link to={`/quran/surah/${surah}`} className="flex min-h-11 items-center justify-between gap-2 text-sm hover:text-brand">
-                <span className="font-medium">{SURAH_NAMES[surah - 1]} <span className="text-xs font-normal text-muted">({s.count(counts.get(surah) ?? 0)})</span></span>
-                <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${BAND_STYLE[band]}`}>{BAND_NAME[band]}</span>
-              </Link>
-            </li>
-          ))}
+    <section className="space-y-3">
+      <h2 className="text-[13px] font-bold text-muted">{s.listTitle}</h2>
+      {cards.length === 0 ? <div className={cardClass}><EmptyState title={s.empty} hint={s.emptyHint} /></div> : (
+        <ul className="space-y-3">
+          {cards.map(({ surah, band, segments: own }) => {
+            const span = juzSpan(own);
+            return (
+              <li key={surah} data-testid="surah-group">
+                <Link to={`/quran/surah/${surah}`} className={`${cardClass} block space-y-2 px-4 py-3.5 hover:bg-fill`}>
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span className="text-base font-bold">{SURAH_NAMES[surah - 1]}</span>
+                    {span && <span className="text-[13px] text-muted">{span[0] === span[1] ? s.juzOne(span[0]) : s.juzRange(span[0], span[1])}</span>}
+                  </span>
+                  <span aria-hidden className="flex h-2.5 overflow-hidden rounded-full bg-track">
+                    {barParts(own).map((part) => <span key={part.band} className={BAND_STYLE[part.band]} style={{ flex: part.halves }} />)}
+                  </span>
+                  {/* the colour always comes with its name, here for screen readers; the legend above shows it */}
+                  <span className="sr-only">{BAND_NAME[band]} · {s.count(own.length)}</span>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
-    </Card>
+    </section>
   );
 }
 
 function OffCard() {
   const { save, isPending, error } = useSaveSettings();
   return (
-    <Card className="space-y-3 p-4">
-      <h2 className="font-medium">{s.offTitle}</h2>
+    <div className={`${cardClass} space-y-3 p-4`}>
+      <h2 className="text-[15px] font-bold">{s.offTitle}</h2>
       <p className="text-sm text-muted">{s.offBody}</p>
       <ErrorNote error={error} />
-      <Button disabled={isPending} onClick={() => { void save({ quran: enableValue() }); }}>{s.enable}</Button>
-    </Card>
+      <Button className="min-h-11" disabled={isPending} onClick={() => { void save({ quran: enableValue() }); }}>{s.enable}</Button>
+    </div>
   );
 }
 
@@ -149,8 +185,8 @@ function SettingsCard() {
   };
   const toggleDow = (d: number) => { setDone(false); setForm((f) => ({ ...f, rest_dow: f.rest_dow.includes(d) ? f.rest_dow.filter((x) => x !== d) : [...f.rest_dow, d] })); };
   return (
-    <Card className="space-y-3 p-4">
-      <h2 className="font-medium">{s.settingsTitle}</h2>
+    <div className={`${cardClass} space-y-3 p-4`}>
+      <h2 className="text-[15px] font-bold">{s.settingsTitle}</h2>
       <div className="grid gap-3 sm:grid-cols-3">
         {NUMERIC_KEYS.map((k) => (
           <div key={k}>
@@ -167,13 +203,13 @@ function SettingsCard() {
       </div>
       <ErrorNote error={error} />
       <div className="flex flex-wrap items-center gap-3">
-        <Button disabled={isPending} onClick={() => { void onSave(); }}>{s.save}</Button>
+        <Button className="min-h-11" disabled={isPending} onClick={() => { void onSave(); }}>{s.save}</Button>
         {done && <span className="text-sm text-brand" role="status">{s.saved}</span>}
         <span className="grow" />
-        <Button variant="ghost" disabled={isPending} onClick={() => { void save({ quran: DISABLE_VALUE }); }}>{s.disable}</Button>
+        <Button variant="ghost" className="min-h-11" disabled={isPending} onClick={() => { void save({ quran: DISABLE_VALUE }); }}>{s.disable}</Button>
       </div>
       <p className="text-xs text-muted">{s.disableNote}</p>
-    </Card>
+    </div>
   );
 }
 
@@ -213,8 +249,8 @@ function AddCard() {
   };
   const hint = !plan.ok ? (plan.reason === 'range' ? s.rangeInvalid : s.ratingInvalid) : plan.toAdd.length === 0 ? s.previewNone : s.preview(plan.toAdd.length, plan.skipped.length);
   return (
-    <Card className="space-y-3 p-4">
-      <h2 className="font-medium">{s.addTitle}</h2>
+    <div className={`${cardClass} space-y-3 p-4`}>
+      <h2 className="text-[15px] font-bold">{s.addTitle}</h2>
       <AyahSelect label={s.from} surah={from.surah} ayah={from.ayah} onSurah={(n) => { setMsg(''); setFrom({ ...from, surah: n }); }} onAyah={(n) => { setMsg(''); setFrom((f) => ({ ...f, ayah: n })); }} />
       <AyahSelect label={s.to} surah={to.surah} ayah={to.ayah} onSurah={(n) => { setMsg(''); setTo({ ...to, surah: n }); }} onAyah={(n) => { setMsg(''); setTo((t) => ({ ...t, ayah: n })); }} />
       <div className="flex flex-wrap items-end gap-4">
@@ -224,9 +260,9 @@ function AddCard() {
       <div className="text-sm text-muted" role="status" data-testid="add-preview">{hint}</div>
       {save.error ? <ErrorNote error={save.error} /> : null}
       <div className="flex items-center gap-3">
-        <Button disabled={busy || !plan.ok || plan.toAdd.length === 0} onClick={() => { void onAdd(); }}>{s.add}</Button>
+        <Button className="min-h-11" disabled={busy || !plan.ok || plan.toAdd.length === 0} onClick={() => { void onAdd(); }}>{s.add}</Button>
         {msg && <span className="text-sm text-brand" role="status">{msg}</span>}
       </div>
-    </Card>
+    </div>
   );
 }

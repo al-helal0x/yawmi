@@ -48,20 +48,23 @@ class SettingsGroupPage extends ConsumerWidget {
     final settings = stored.valueOrNull ?? kDefaultSettings;
 
     // key: rebuild the form when a field of this page changes (e.g. arrives from sync)
-    Widget form({Widget? beforeSave}) => SettingsForm(
+    Widget form({Widget? header, Widget? beforeSave}) => SettingsForm(
           key: ValueKey(groupSignature(settings, group)),
           initial: settings,
           group: group,
           onSaved: () {},
+          header: header,
           beforeSave: beforeSave,
         );
 
     final List<Widget> children = switch (group) {
       SettingsGroup.account => [form(), const _Account()],
       SettingsGroup.location => [
-          LocationNotice(settings: stored.valueOrNull),
-          // a global key keeps the section (and its draft) when the form above is rebuilt
-          form(beforeSave: const PrayerSettingsSection(key: GlobalObjectKey('prayer-settings'))),
+          form(
+            header: LocationNotice(settings: stored.valueOrNull),
+            // a global key keeps the card (open or closed, and its draft) when the form is rebuilt
+            beforeSave: const _PrayerTimingCard(key: GlobalObjectKey('prayer-settings')),
+          ),
         ],
       SettingsGroup.day || SettingsGroup.appearance => [form()],
       SettingsGroup.reminders => const [_Reminders(), FieldModeSection()],
@@ -78,14 +81,41 @@ class SettingsGroupPage extends ConsumerWidget {
         if (await confirmLeave(context) && context.mounted) Navigator.of(context).pop();
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(_name)),
+        appBar: AppBar(title: Text(_name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
         body: stored.isLoading && !stored.hasValue
             ? const Center(child: CircularProgressIndicator())
+            // these pages scroll their own fields and keep «حفظ» at the bottom
+            : SettingsForm.pinsSave(group)
+            ? children.single
             // not a lazy list: a field scrolled out of view must keep what was typed in it
             : SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
               ),
+      ),
+    );
+  }
+}
+
+/// «توقيت الصلوات» (screen 07): the prayer timing section, closed until tapped.
+class _PrayerTimingCard extends StatelessWidget {
+  const _PrayerTimingCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(top: 10),
+      clipBehavior: Clip.antiAlias,
+      child: const ExpansionTile(
+        shape: Border(),
+        collapsedShape: Border(),
+        // built while closed: the unsaved draft stays and «leave?» still sees it
+        maintainState: true,
+        tilePadding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        childrenPadding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+        title: Text(SettingsStrings.prayerTiming, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        subtitle: Text(SettingsStrings.prayerTimingHint, style: TextStyle(fontSize: 13)),
+        children: [PrayerSettingsSection()],
       ),
     );
   }

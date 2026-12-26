@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useBlocker, useNavigate, useParams } from 'react-router-dom';
 import { ChevronRight, LogOut } from 'lucide-react';
-import { Button, Card, PageHeader, Spinner } from '@/shared/ui';
+import { Button, Card, Spinner } from '@/shared/ui';
 import { isDemo } from '@/shared/lib/env';
 import { useAuth } from '@/features/auth/useAuth';
 import { LocationFields, PrayerFields, ProfileFields, ScheduleFields, SleepFields } from './SettingsFields';
@@ -15,10 +15,11 @@ import ConnectionSection from './ConnectionSection';
 import FieldModeSection from './FieldModeSection';
 import LocationNoticeBox from './LocationNoticeBox';
 import UnsavedDialog from './UnsavedDialog';
-import { PRAYER_UI } from './strings.prayer';
 import { strings } from './strings';
 
 const S = strings;
+const CARD = 'space-y-3 !rounded-2xl !border-0 !shadow-none';
+const FIELDS = '[&_input:not([type=checkbox])]:min-h-12 [&_input:not([type=checkbox])]:rounded-xl [&_select]:min-h-12 [&_select]:rounded-xl';
 
 export default function SettingsGroupPage() {
   const { group } = useParams();
@@ -67,14 +68,16 @@ function GroupForm({ group }: { group: GroupId }) {
   const props = { d: draft, set, errors };
 
   return (
-    <div className="space-y-4">
-      <Link to="/settings" className="inline-flex min-h-11 items-center gap-1 text-sm text-brand">
-        <ChevronRight size={18} aria-hidden />{S.settingsTitle}
-      </Link>
-      <PageHeader title={S.groups.names[group]} />
+    <div className={`flex min-h-[calc(100dvh-8rem)] flex-col gap-3 md:min-h-0 ${FIELDS}`}>
+      <div className="flex items-center gap-1">
+        <Link to="/settings" aria-label={S.settingsTitle} className="-ms-3 flex h-11 w-11 items-center justify-center rounded-xl text-brand">
+          <ChevronRight size={22} aria-hidden />
+        </Link>
+        <h1 className="text-[22px] font-bold">{S.groups.names[group]}</h1>
+      </div>
 
       {group === 'account' && (
-        <Card className="space-y-3">
+        <Card className={CARD}>
           <ProfileFields {...props} />
           <p className="text-sm text-muted">{isDemo ? S.account.demoUser : user?.email ? S.account.signedInAs(user.email) : ''}</p>
         </Card>
@@ -83,16 +86,21 @@ function GroupForm({ group }: { group: GroupId }) {
       {group === 'location' && (
         <>
           <LocationNoticeBox notice={locationNotice(row, Intl.DateTimeFormat().resolvedOptions().timeZone, isDemo)} />
-          <Card className="space-y-3"><h2 className="font-bold">{S.sections.location}</h2><LocationFields {...props} /></Card>
-          <Card className="space-y-3"><h2 className="font-bold">{PRAYER_UI.timesCardTitle}</h2><PrayerFields {...props} /></Card>
-          <PrayerSettingsSection onDirtyChange={setPrayerDirty} />
+          <LocationFields {...props} page><PrayerFields {...props} zoneFirst /></LocationFields>
+          <details className="rounded-2xl bg-surface">
+            <summary className="flex min-h-[68px] cursor-pointer list-none flex-col justify-center px-4 py-3">
+              <span className="text-base font-bold">{S.prayerTimes}</span>
+              <span className="text-[13px] text-muted">{S.prayerTimesHint}</span>
+            </summary>
+            <div className="[&>div]:!border-0 [&>div]:!shadow-none"><PrayerSettingsSection onDirtyChange={setPrayerDirty} /></div>
+          </details>
         </>
       )}
 
       {group === 'day' && (
         <>
-          <Card className="space-y-3"><h2 className="font-bold">{S.sections.schedule}</h2><ScheduleFields {...props} /></Card>
-          <Card className="space-y-3"><h2 className="font-bold">{S.sections.sleep}</h2><SleepFields {...props} /></Card>
+          <Card className={CARD}><h2 className="font-bold">{S.sections.schedule}</h2><ScheduleFields {...props} /></Card>
+          <Card className={CARD}><h2 className="font-bold">{S.sections.sleep}</h2><SleepFields {...props} /></Card>
         </>
       )}
 
@@ -101,9 +109,9 @@ function GroupForm({ group }: { group: GroupId }) {
       {group === 'data' && (<><ConnectionSection /><BackupSection /></>)}
 
       {GROUP_FIELDS[group] && (
-        <div className="space-y-1">
-          <div className="flex items-center gap-3">
-            <Button className="min-h-11" onClick={() => void submit()} disabled={isPending}>{isPending ? S.saving : S.save}</Button>
+        <div className="mt-auto space-y-1">
+          <div className="flex flex-wrap items-center gap-3">
+            <Button className="min-h-[52px] w-full !text-base !font-bold" onClick={() => void submit()} disabled={isPending}>{isPending ? S.saving : S.save}</Button>
             {status === 'saved' && <span role="status" className="text-sm text-brand">{S.saved}</span>}
             {status === 'failed' && <span role="alert" className="text-sm text-red-600">{S.saveFailed}</span>}
           </div>

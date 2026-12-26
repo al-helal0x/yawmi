@@ -27,6 +27,13 @@ class ShellStrings {
   static const addEvent = 'موعد';
   static const addDone = 'ما أنجزته';
   static const addJournal = 'يومية';
+  static const addTitle = 'ماذا تضيف؟';
+  static const addTaskHint = 'بعنوان فقط، والموعد اختياري';
+  static const addIdeaHint = 'كتابة أو صوت';
+  static const addEventHint = 'مرة واحدة في يوم محدد';
+  static const addDoneHint = 'دقائق أو صفحات لهدف';
+  static const addJournalHint = 'كيف كان يومك';
+  static const close = 'إغلاق';
 
   static const settings = 'الإعدادات';
 

@@ -2,6 +2,13 @@
 export const strings = {
   title: 'محفوظي',
   todayLink: 'ورد اليوم',
+  nextAyat: (surah: string, a: number, b: number) => (a === b ? `التالي: ${surah} ${a}` : `التالي: ${surah} ${a} – ${b}`),
+  startRecite: 'ابدأ التسميع',
+  continueRecite: 'تابع التسميع',
+  wardComplete: 'اكتملت مقاطع الورد',
+  addCta: '+ أضف محفوظاً',
+  juzOne: (n: number) => `الجزء ${n}`,
+  juzRange: (a: number, b: number) => `الأجزاء ${a}–${b}`,
   offTitle: 'حفظ القرآن ومراجعته',
   offBody: 'يرتّب لك التطبيق مراجعة محفوظك كل يوم بالأرقام فقط: القريب أولاً ثم المراجعة ثم مواضع للاستحضار. فعّل الميزة لتبدأ، ويمكنك إيقافها متى شئت دون أن يُحذف شيء.',
   enable: 'تفعيل',
@@ -29,10 +36,10 @@ export const strings = {
   ratingInvalid: 'التقييم عدد صحيح من 0 إلى 10',
   add: 'أضف',
   added: (n: number) => `أُضيف ${n}`,
-  listTitle: 'السور (الأحوج أولاً)',
+  listTitle: 'الأحوج للمراجعة أولاً',
   empty: 'لم تُضف محفوظاً بعد',
-  emptyHint: 'أضف أول مقطع من زر «إضافة المحفوظ»',
-  segAyat: (a: number, b: number) => (a === b ? `الآية ${a}` : `الآيات ${a}–${b}`),
+  emptyHint: 'أضف أول مقطع من زر «أضف محفوظاً»',
+  segAyat: (a: number, b: number) => (a === b ? `الآية ${a}` : `الآيات ${a} – ${b}`),
   segPage: (p: number) => `صفحة ${p}`,
   halves: (h: number) => (h === 1 ? 'نصف صفحة' : 'صفحة'),
   segRating: (r: number) => `تقييم ${r}`,
@@ -44,7 +51,7 @@ export const strings = {
   openWard: 'افتح الورد',
   wardNone: 'لا مقاطع في ورد اليوم',
   wardCounts: (near: number, block: number, prompts: number) => `القريب ${near} · المراجعة ${block} · الاستحضار ${prompts}`,
-  wardDone: (done: number, total: number) => `سُمّع ${done} من ${total}`,
+  wardDone: (done: number, total: number) => `أنجزت ${done} من ${total}`,
   juzTitle: 'خريطة الأجزاء',
   juzLabel: (n: number, band: string) => `الجزء ${n}: ${band}`,
   solid: 'متين',
@@ -57,8 +64,14 @@ export const strings = {
   surahEmpty: 'لا مقاطع من هذه السورة في محفوظك',
   openInMushaf: 'افتح في المصحف',
   openSegment: 'صفحة المقطع في المصحف',
-  reciteSurah: 'سمّع هذه السورة',
-  lastTested: (date: string) => `آخر تسميع: ${date}`,
+  reciteSurah: 'سمّع هذه السورة الآن',
+  lastTestedAgo: (days: number) => {
+    if (days <= 0) return 'آخر تسميع اليوم';
+    if (days === 1) return 'آخر تسميع أمس';
+    if (days === 2) return 'آخر تسميع قبل يومين';
+    const t = days % 100;
+    return `آخر تسميع قبل ${days} ${t >= 3 && t <= 10 ? 'أيام' : t >= 11 ? 'يوماً' : 'يوم'}`;
+  },
   notTested: 'لم يُسمَّع بعد',
-  errorAyat: (list: string) => `آيات التعثر: ${list}`,
+  errorAyat: (list: string) => `تعثّر في ${list}`,
 } as const;

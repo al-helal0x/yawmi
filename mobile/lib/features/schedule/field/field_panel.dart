@@ -362,6 +362,12 @@ class _FieldSectionState extends ConsumerState<FieldSection> {
       ));
     }
     if (children.isEmpty) return const SizedBox.shrink();
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [const Divider(height: 20), ...children]);
+    return Card(
+      margin: const EdgeInsets.only(top: 10),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 2, 14, 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+      ),
+    );
   }
 }

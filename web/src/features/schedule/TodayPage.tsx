@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CalendarClock, CheckCheck, ChevronLeft, ChevronRight, Moon, Pencil, Plus, SkipForward, Timer } from 'lucide-react';
-import { Button, Card, EmptyState, PageHeader, Spinner } from '@/shared/ui';
+import { Button, Card, EmptyState, Spinner } from '@/shared/ui';
 import { useRows } from '@/shared/lib/useTable';
 import type { CalEvent } from '@/shared/types/entities';
 import type { Gap, ResolvedBlock, Suggestion } from '@/shared/types/engine';
@@ -17,7 +17,7 @@ import LateShiftPanel from './LateShiftPanel';
 import DayRoutine from './DayRoutine';
 import QuranTodayCard from './QuranTodayCard';
 import NeedsYou from './NeedsYou';
-import { consumeNewParam, restOfDay } from './todayView';
+import { consumeNewParam } from './todayView';
 import StartPicker from './timer/StartPicker';
 import TimerCard from './timer/TimerCard';
 import { useTimer, type StopResult } from './timer/useTimer';
@@ -38,7 +38,29 @@ import { useDay, useLogActivity, useNow } from './hooks';
 import { strings } from './strings';
 import { occ } from './strings.occurrence';
 
+import { dayProgress } from '@/features/today';
+import { strings as SHELL } from '@/app/layout/strings';
+import { daySteps } from './daySteps';
+import { DAY_STEPS } from './strings.daySteps';
+
 const S = strings.today;
+
+function DayHeader({ todayISO, dateISO, day, now }: { todayISO: string; dateISO: string; day: { blocks: EngineBlock[]; skipped: CalEvent[] }; now: Date }) {
+  const events = useRows('events');
+  const ideas = useRows('ideas');
+  const { done, total } = dayProgress(daySteps(day.blocks, events.data ?? [], day.skipped, now), ideas.data ?? [], todayISO);
+  const show = dateISO === todayISO && ideas.data && total > 0;
+  return (
+    <header className="space-y-3">
+      <div className="flex min-h-11 items-center gap-2">
+        <h1 className="flex-1 text-[22px] font-bold">{new Intl.DateTimeFormat('ar', { weekday: 'long' }).format(new Date(`${dateISO}T12:00:00`))}</h1>
+        {show && <span role="status" className="text-[13px] text-muted tabular-nums">{DAY_STEPS.progress(done, total)}</span>}
+        <Link to="/settings" className="flex min-h-11 items-center rounded-xl bg-surface px-3 text-[13px]">{SHELL.settings}</Link>
+      </div>
+      {show && <div className="h-2 rounded-full bg-track" aria-hidden><div className="h-full rounded-full bg-brand" style={{ width: `${(done / total) * 100}%` }} /></div>}
+    </header>
+  );
+}
 
 /** suggestForGap belongs to Member 3; a failure there must never break the day view. */
 function safeSuggest(input: Parameters<typeof suggestForGap>[0]): Suggestion[] {
@@ -258,40 +280,27 @@ export default function TodayPage() {
     );
   };
 
-  const rest = restOfDay(timeline, now);
-
   return (
     <div className="space-y-4">
-      <PageHeader
-        title={S.title}
-        actions={<Button onClick={() => setFormState({})}><Plus size={16} className="me-1 inline" />{S.addEvent}</Button>}
-      />
+      <DayHeader todayISO={todayISO} dateISO={dateISO} day={day} now={now} />
 
       <TimerCard timer={timer} onStopped={setStopped} />
       {!timer.session && stopped?.ok && stopped.minutes > 0 && <p role="status" className="rounded-xl bg-brand-light px-3 py-2 text-sm text-brand-dark">{TIMER.logged(formatDuration(stopped.minutes))}</p>}
 
       {isToday && (
-        <NowAndNextCard day={day} now={now} settings={day.settings}>
-          <NowActions todayISO={todayISO} day={day} now={now} />
-          <LateShiftPanel todayISO={todayISO} day={day} />
+        <>
+          <NowAndNextCard day={day} now={now} settings={day.settings}>
+            <NowActions todayISO={todayISO} day={day} now={now} />
+            <LateShiftPanel todayISO={todayISO} day={day} />
+          </NowAndNextCard>
           <WhatNow todayISO={todayISO} gaps={day.gaps} marginPct={day.settings.safety_margin_pct} now={now} timer={timer}
             suggest={(n) => safeSuggest(suggestionInput(n, n))} />
           <FieldQuestionPanel todayISO={todayISO} day={day} now={now} />
           <MomentTasks todayISO={todayISO} day={day} now={now} />
-        </NowAndNextCard>
+          <DayRoutine day={day} now={now} onShowAll={full ? undefined : () => setShowAll(true)} />
+          <DayTasksPanel todayISO={todayISO} />
+        </>
       )}
-
-      {isToday && <DayRoutine todayISO={todayISO} day={day} now={now} />}
-      {isToday && <DayTasksPanel todayISO={todayISO} />}
-
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1">
-          <button aria-label={S.prevDay} onClick={() => go(addDaysISO(dateISO, -1))} className="rounded-lg p-2 hover:bg-slate-100"><ChevronRight size={20} /></button>
-          <button aria-label={S.nextDay} onClick={() => go(addDaysISO(dateISO, 1))} className="rounded-lg p-2 hover:bg-slate-100"><ChevronLeft size={20} /></button>
-          {!isToday && <Button variant="ghost" className="!py-1" onClick={() => go(todayISO)}>{S.todayBtn}</Button>}
-        </div>
-        <div className="font-medium">{formatDayLabel(dateISO)}</div>
-      </div>
 
       {day.prayerUnavailable && <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">{S.prayerUnavailable}</p>}
 
@@ -299,6 +308,15 @@ export default function TodayPage() {
 
       {full ? (
         <>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1">
+            <button aria-label={S.prevDay} onClick={() => go(addDaysISO(dateISO, -1))} className="flex h-11 w-11 items-center justify-center rounded-xl"><ChevronRight size={20} /></button>
+            <button aria-label={S.nextDay} onClick={() => go(addDaysISO(dateISO, 1))} className="flex h-11 w-11 items-center justify-center rounded-xl"><ChevronLeft size={20} /></button>
+            {!isToday && <Button variant="ghost" onClick={() => go(todayISO)}>{S.todayBtn}</Button>}
+          </div>
+          <div className="font-medium">{formatDayLabel(dateISO)}</div>
+          <Button onClick={() => setFormState({})}><Plus size={16} className="me-1 inline" />{S.addEvent}</Button>
+        </div>
         <PrayerStrip dateISO={dateISO} />
 
         <div className="grid grid-cols-3 gap-2 text-center">
@@ -349,18 +367,7 @@ export default function TodayPage() {
         {isToday && <div className="text-center"><Button variant="ghost" className="min-h-11" onClick={() => setShowAll(false)}>{S.showLess}</Button></div>}
         </>
       ) : (
-        <section aria-label={S.restOfDay} className="space-y-2">
-          <h2 className="font-bold">{S.restOfDay}</h2>
-          {timeline.length === 0 ? (
-            <Card>
-              <EmptyState title={S.emptyTitle} hint={S.emptyHint} />
-              <div className="pb-2 text-center"><Link to="/routines" className="text-sm font-medium text-brand hover:underline">{S.emptyCta}</Link></div>
-            </Card>
-          ) : (
-            rest.length > 0 && <ol className="space-y-2">{rest.map(renderItem)}</ol>
-          )}
-          <div className="text-center"><Button variant="ghost" className="min-h-11 border border-brand/30" onClick={() => setShowAll(true)}>{S.showAll}</Button></div>
-        </section>
+        <Button variant="ghost" className="min-h-11 w-full !bg-fill !text-ink" onClick={() => setShowAll(true)}>{S.showAll}</Button>
       )}
 
       {formState && <EventForm dateISO={dateISO} event={formState.event} fromBlock={formState.block} onClose={() => setFormState(null)} />}

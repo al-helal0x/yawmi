@@ -6,7 +6,7 @@ export const pagesStrings = {
   unitBoth: 'الاثنان (دقائق وصفحات)',
   fTargetPages: 'الهدف الأسبوعي (صفحة)',
   targetPagesInvalid: 'أدخل عدداً صحيحاً غير سالب للصفحات',
-  weekProgressPages: (done: number, target: number) => `${done} من ${target} صفحة هذا الأسبوع`,
+  weekProgressPages: (done: number, target: number) => `هذا الأسبوع: ${done} من ${target} صفحة`,
   weekPagesNoTarget: (done: number) => `${done} صفحة هذا الأسبوع`,
   quickPages: 'صفحات (اختياري)',
   quickPagesInvalid: 'أدخل عدداً صحيحاً للصفحات أو اتركه فارغاً',

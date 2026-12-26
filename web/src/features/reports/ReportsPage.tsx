@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { startOfWeek, toISODate } from '@/shared/lib/time';
 import { useRows } from '@/shared/lib/useTable';
-import { Button, PageHeader, Spinner } from '@/shared/ui';
+import { Button, Spinner } from '@/shared/ui';
 import { PrayerNameLabelAr } from '@/shared/types/enums';
 import AdherenceChart from '../sleep/AdherenceChart';
 import { adherenceStrings as ad } from '../sleep/strings';
@@ -34,18 +34,17 @@ export default function ReportsPage() {
   const r = d.report;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4">
-      <PageHeader title={s.title} actions={ws !== currentStart && <Button variant="ghost" onClick={() => setWeekStart(null)}>{s.thisWeek}</Button>} />
-      <p className="-mt-2 text-sm text-muted">{s.dashboardHint}</p>
-      <div className="flex items-center justify-between rounded-xl bg-white p-2 shadow-sm">
-        <button type="button" aria-label={s.prev} onClick={() => setWeekStart(addDaysISO(ws, -7))} className="rounded-lg p-2 hover:bg-slate-100"><ChevronRight size={20} /></button>
-        <div className="text-center"><div className="text-xs text-muted">{s.week}</div><div className="font-medium" dir="ltr">{r.week_start} → {r.week_end}</div></div>
-        <button type="button" aria-label={s.next} onClick={() => setWeekStart(addDaysISO(ws, 7))} className="rounded-lg p-2 hover:bg-slate-100"><ChevronLeft size={20} /></button>
+    <div className="mx-auto max-w-6xl space-y-3">
+      <p className="px-1 text-[13px] text-muted">{s.dashboardHint}</p>
+      <div className="flex items-center justify-between rounded-2xl bg-surface p-2">
+        <button type="button" aria-label={s.prev} onClick={() => setWeekStart(addDaysISO(ws, -7))} className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-fill"><ChevronRight size={20} /></button>
+        <div className="text-center"><div className="text-xs text-muted">{s.week}</div><div className="text-[15px] font-bold" dir="ltr">{r.week_start} → {r.week_end}</div>{ws !== currentStart && <Button variant="ghost" className="min-h-11" onClick={() => setWeekStart(null)}>{s.thisWeek}</Button>}</div>
+        <button type="button" aria-label={s.next} onClick={() => setWeekStart(addDaysISO(ws, 7))} className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-fill"><ChevronLeft size={20} /></button>
       </div>
 
       {d.daysLoading && !d.loading && <div className="text-xs text-muted" aria-live="polite">{s.updatingPrayer}</div>}
       {d.loading ? <Spinner /> : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-12" data-testid="dashboard">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-12" data-testid="dashboard">
           <div className="md:col-span-12"><KpiCards kpis={d.kpis} hasBedtimeTarget={d.hasBedtimeTarget} /></div>
           <Insights insights={d.insights} className="md:col-span-12" />
           <TimeDonut byKind={d.byKind} className="md:col-span-5" />
@@ -56,7 +55,7 @@ export default function ReportsPage() {
             value={d.adherence.bedtime_rate_pct != null ? `${d.adherence.bedtime_rate_pct}%` : undefined}
             empty={!d.hasBedtimeTarget ? null : d.last14.nights.length ? null : s.adherenceEmpty}>
             {!d.hasBedtimeTarget ? (
-              <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{s.adherenceNoTarget} — <Link to="/settings" className="font-medium text-brand underline">{ad.setTarget}</Link></div>
+              <div className="rounded-xl bg-fill p-3 text-sm text-ink">{s.adherenceNoTarget} — <Link to="/settings" className="font-medium text-brand underline">{ad.setTarget}</Link></div>
             ) : <AdherenceChart nights={d.last14.nights} targetBedtime={d.settings.target_bedtime} anchorLabel={d.settings.bedtime_prayer ? `${PrayerNameLabelAr[d.settings.bedtime_prayer]} ${d.settings.bedtime_offset_min >= 0 ? '+' : '−'} ${Math.abs(d.settings.bedtime_offset_min)}` : undefined} tolerance={d.settings.bedtime_tolerance_min} />}
           </Widget>
           <SleepArea nights={d.last14.nights} targetMin={d.targetSleepMin} className="md:col-span-6" />

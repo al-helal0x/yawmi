@@ -32,6 +32,10 @@ class GoalsStrings {
   static String progress(int done, int target) => '$done / $target دقيقة';
   static String remaining(int m) => 'متبقٍ $m دقيقة';
   static String quickLabel(int m) => '+$m د';
+  // card summary (design 05)
+  static String weekMinutes(int done, int target) => '$done من $target دقيقة';
+  static String weekPages(int done, int target) => '$done من $target صفحة';
+  static String thisWeek(String what) => 'هذا الأسبوع: $what';
   // quick log (phase 3b)
   static const quickLogHint = 'دقائق أخرى';
   static const quickLogDo = 'سجّل';

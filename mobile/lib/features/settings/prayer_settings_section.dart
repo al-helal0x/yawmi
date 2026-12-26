@@ -86,13 +86,7 @@ class _PrayerSettingsSectionState extends ConsumerState<PrayerSettingsSection> w
     final stored = row?.prayerSettings;
     _sync.observe(prayerSignature(stored));
     final on = stored != null;
-    final theme = Theme.of(context);
-
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(
-        padding: const EdgeInsets.only(top: 22, bottom: 6),
-        child: Text(SettingsPrayerStrings.section, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-      ),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         title: const Text(SettingsPrayerStrings.enable),

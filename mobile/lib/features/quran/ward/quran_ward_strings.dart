@@ -24,8 +24,8 @@ class QuranWardStrings {
   static String cardSection(String name, int done, int total) => '$name: ${progress(done, total)}';
 
   static String surah(int number) => 'سورة ${surahName(number)}';
-  static String range(int page, int from, int to, int halves) =>
-      'صفحة $page · ${from == to ? 'الآية $from' : 'الآيات $from–$to'} · ${halves == 1 ? 'نصف صفحة' : 'صفحة كاملة'}';
+  static String ayatRange(int from, int to) => from == to ? 'الآية $from' : 'الآيات $from – $to';
+  static String pageInfo(int page, int halves) => 'صفحة $page · ${halves == 1 ? 'نصف صفحة' : 'صفحة كاملة'}';
   static String promptStart(int ayah) => 'ابدأ من الآية $ayah';
 
   static const zeroErrors = 'بلا أخطاء';
@@ -45,9 +45,19 @@ class QuranWardStrings {
   static const reveal = 'اكشف للتصحيح';
   static const tapAyah = 'المس الآية التي فيها خطأ لتعليمها.';
   static const textUnavailable = 'النص غير متاح الآن، ويمكنك تعليم الآيات بأرقامها.';
-  static const more = 'أكثر';
-  static const undo = 'تراجع';
-  static const postpone = 'أجّل';
+  static const more = 'أكثر من ذلك…';
+  static const reciteFromMemory = 'سمّع من حفظك';
+  static const howManyErrors = 'كم خطأ؟';
+  static String lastRecited(int days) {
+    if (days <= 0) return 'آخر تسميع: اليوم';
+    if (days == 1) return 'آخر تسميع: أمس';
+    if (days == 2) return 'آخر تسميع: قبل يومين';
+    final rest = days % 100;
+    final unit = rest >= 3 && rest <= 10 ? 'أيام' : (rest >= 11 ? 'يوماً' : 'يوم');
+    return 'آخر تسميع: قبل $days $unit';
+  }
+  static const undo = 'تراجع عن السابق';
+  static const postpone = 'أجّل هذا';
   static const sessionDone = 'اكتملت مقاطع هذه الجلسة.';
   static const reciteAgain = 'سمّع من جديد';
   static const noSurahSegments = 'لا يوجد محفوظ مضاف في هذه السورة.';

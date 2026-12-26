@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yawmi/features/quran/library/quran_library_page.dart';
 import 'package:yawmi/features/quran/library/quran_library_strings.dart';
+import 'package:yawmi/features/quran/reader/quran_reader_strings.dart';
 import 'package:yawmi/shared/models/models.dart';
 import 'package:yawmi/shared/repo.dart';
 
@@ -54,7 +55,8 @@ void main() {
 
     expect(find.text(QuranLibraryStrings.todayLink), findsOneWidget);
     expect(find.text(QuranLibraryStrings.juzMapTitle), findsOneWidget);
-    expect(find.text(QuranLibraryStrings.none), findsNWidgets(30));
+    // the juz cells show numbers; their strength is in the tooltip
+    expect(find.byWidgetPredicate((w) => w is Tooltip && (w.message ?? '').endsWith(QuranLibraryStrings.none)), findsNWidgets(30));
     expect(find.text(QuranLibraryStrings.settingsTitle), findsOneWidget);
     expect(find.text(QuranLibraryStrings.addTitle), findsOneWidget);
     expect(find.text(QuranLibraryStrings.empty), findsOneWidget);
@@ -85,7 +87,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('surah-1')), findsOneWidget);
-    expect(find.text(QuranLibraryStrings.solid), findsOneWidget); // juz 1, added today
+    expect(find.byTooltip('${QuranReaderStrings.juz(1)}: ${QuranLibraryStrings.solid}'), findsOneWidget); // added today
   });
 
   testWidgets('مدى معكوس: رسالة محايدة ولا إضافة', (tester) async {

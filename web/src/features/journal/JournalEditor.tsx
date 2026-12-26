@@ -14,7 +14,7 @@ function Scale({ label, names, value, onChange }: { label: string; names: readon
       <div className="flex gap-2" role="radiogroup" aria-label={label}>
         {[1, 2, 3, 4, 5].map((n) => (
           <button key={n} type="button" role="radio" aria-checked={value === n} title={names[n]} onClick={() => onChange(value === n ? null : n)}
-            className={`h-10 flex-1 rounded-xl border text-sm transition ${value === n ? 'border-brand bg-brand text-white' : 'border-slate-200 bg-white hover:bg-brand-light'}`}>{n}</button>
+            className={`h-11 flex-1 rounded-xl border text-sm transition ${value === n ? 'border-brand bg-brand text-white' : 'border-line bg-surface hover:bg-brand-light'}`}>{n}</button>
         ))}
       </div>
     </div>
@@ -75,8 +75,8 @@ export default function JournalEditor({ date, entry, onClose }: { date: string; 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-bold">{s.entryOf(fmtDate(`${date}T12:00:00`))}</h2>
-        <Button variant="ghost" onClick={onClose}>{s.cancel}</Button>
+        <h2 className="text-[15px] font-bold">{s.entryOf(fmtDate(`${date}T12:00:00`))}</h2>
+        <Button variant="ghost" className="min-h-11" onClick={onClose}>{s.cancel}</Button>
       </div>
       <Textarea label={s.body} rows={9} value={body} placeholder={s.bodyPlaceholder} onChange={(e) => setBody(e.target.value)} />
       <Scale label={s.mood} names={s.moodNames} value={mood} onChange={setMood} />
@@ -85,19 +85,19 @@ export default function JournalEditor({ date, entry, onClose }: { date: string; 
         <div className="text-sm text-muted">{s.audio}</div>
         {audioUrl && <audio controls src={audioUrl} className="w-full" />}
         <div className="flex flex-wrap items-center gap-2">
-          <label className="cursor-pointer rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm hover:bg-brand-light">
+          <label className="flex min-h-11 cursor-pointer items-center rounded-xl border border-line bg-surface px-3 py-2 text-sm hover:bg-brand-light">
             {audioPath || newAudio ? s.audioReplace : s.audioAdd}
             <input type="file" accept="audio/*,.m4a" className="sr-only" onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ''; }} />
           </label>
-          {(audioPath || newAudio) && <Button variant="ghost" onClick={onRemoveAudio}>{s.audioRemove}</Button>}
+          {(audioPath || newAudio) && <Button variant="ghost" className="min-h-11" onClick={onRemoveAudio}>{s.audioRemove}</Button>}
           {busy && newAudio && <span className="text-sm text-muted">{s.audioUploading}</span>}
         </div>
         {isDemo && (audioPath || newAudio) && <div className="text-xs text-muted">{s.audioDemo}</div>}
       </div>
       <ErrorNote error={err || null} />
       <div className="flex items-center gap-2">
-        <Button onClick={onSave} disabled={busy}>{s.save}</Button>
-        {entry && <Button variant="danger" onClick={onDelete}>{s.delete}</Button>}
+        <Button className="min-h-11" onClick={onSave} disabled={busy}>{s.save}</Button>
+        {entry && <Button className="min-h-11" variant="danger" onClick={onDelete}>{s.delete}</Button>}
         {done && <span className="text-sm text-brand" aria-live="polite">✓ {s.saved}</span>}
       </div>
     </div>

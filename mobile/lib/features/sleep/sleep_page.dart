@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../shared/enums.dart';
 import '../../shared/models/models.dart';
 import 'package:go_router/go_router.dart';
+import '../ideas/notebook_card.dart';
 import 'adherence_chart.dart';
 import 'health_sleep_service.dart';
 import 'sleep_form.dart';
@@ -63,14 +64,10 @@ class _SleepPageState extends ConsumerState<SleepPage> {
     final nights = ref.watch(nightsProvider);
     final cs = Theme.of(context).colorScheme;
 
+    // no AppBar: the section has one title, above the tabs; manual entry keeps its button in the page
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(SleepStrings.title),
-        actions: [
-          IconButton(tooltip: SleepStrings.addManual, icon: const Icon(Icons.add), onPressed: () => showSleepForm(context)),
-        ],
-      ),
-      body: logs.when(
+      body: SafeArea(
+       child: logs.when(
         skipLoadingOnReload: true,
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('$e')),
@@ -80,7 +77,7 @@ class _SleepPageState extends ConsumerState<SleepPage> {
           final withData = nights.where((n) => n.minutes > 0).toList();
           final avg = withData.isEmpty ? 0 : (withData.fold<int>(0, (s, n) => s + n.minutes) / withData.length).round();
           return ListView(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             children: [
               if (last == null)
                 Padding(
@@ -96,12 +93,11 @@ class _SleepPageState extends ConsumerState<SleepPage> {
               else
                 Card(
                   margin: EdgeInsets.zero,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   child: Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(14),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(children: [
-                        Expanded(child: Text(SleepStrings.lastNight, style: Theme.of(context).textTheme.titleMedium)),
+                        Expanded(child: const Text(SleepStrings.lastNight, style: kCardTitleStyle)),
                         Chip(label: Text(last.source == SleepSource.watch ? SleepStrings.sourceWatch : SleepStrings.sourceManual)),
                       ]),
                       const SizedBox(height: 8),
@@ -116,9 +112,9 @@ class _SleepPageState extends ConsumerState<SleepPage> {
                     ]),
                   ),
                 ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               const _AdherenceCard(),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               Wrap(spacing: 8, children: [
                 OutlinedButton.icon(
                   onPressed: _syncing ? null : _connect,
@@ -134,26 +130,37 @@ class _SleepPageState extends ConsumerState<SleepPage> {
               if (_syncMsg != null)
                 Padding(padding: const EdgeInsets.only(top: 8), child: Text(_syncMsg!, style: Theme.of(context).textTheme.bodySmall)),
               const SizedBox(height: 16),
-              Text(SleepStrings.chartTitle, style: Theme.of(context).textTheme.titleSmall),
-              if (avg > 0) Text('${SleepStrings.average}: ${formatDuration(avg)}', style: Theme.of(context).textTheme.bodySmall),
-              const SizedBox(height: 8),
-              SizedBox(height: 180, child: _NightsChart(nights: nights)),
+              Card(
+                margin: EdgeInsets.zero,
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text(SleepStrings.chartTitle, style: kCardTitleStyle),
+                    if (avg > 0) Text('${SleepStrings.average}: ${formatDuration(avg)}', style: Theme.of(context).textTheme.bodySmall),
+                    const SizedBox(height: 8),
+                    SizedBox(height: 180, child: _NightsChart(nights: nights)),
+                  ]),
+                ),
+              ),
               if (sorted.isNotEmpty) ...[
                 const SizedBox(height: 16),
-                Text(SleepStrings.history, style: Theme.of(context).textTheme.titleSmall),
+                const Text(SleepStrings.history, style: kCardTitleStyle),
+                const SizedBox(height: 8),
                 for (final l in sorted.take(30))
-                  ListTile(
-                    dense: true,
-                    leading: Icon(l.source == SleepSource.watch ? Icons.watch_outlined : Icons.edit_outlined, size: 20),
-                    title: Text('${hhmm(l.sleepStart)} ← ${hhmm(l.sleepEnd)}'),
-                    subtitle: Text(l.sleepEnd.toLocal().toIso8601String().substring(0, 10)),
-                    trailing: Text(formatDuration(sleepMinutes(l))),
+                  NotebookCard(
                     onTap: () => showSleepForm(context, log: l),
+                    title: Text('${hhmm(l.sleepStart)} ← ${hhmm(l.sleepEnd)}'),
+                    subtitle: Text('${l.sleepEnd.toLocal().toIso8601String().substring(0, 10)} · ${formatDuration(sleepMinutes(l))}'),
+                    trailing: Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 8),
+                      child: Icon(l.source == SleepSource.watch ? Icons.watch_outlined : Icons.edit_outlined, size: 20),
+                    ),
                   ),
               ],
             ],
           );
         },
+       ),
       ),
     );
   }
@@ -226,11 +233,10 @@ class _AdherenceCard extends ConsumerWidget {
     final cs = Theme.of(context).colorScheme;
     return Card(
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(SleepStrings.adherenceTitle, style: Theme.of(context).textTheme.titleMedium),
+          const Text(SleepStrings.adherenceTitle, style: kCardTitleStyle),
           const SizedBox(height: 8),
           async.when(
             skipLoadingOnReload: true,

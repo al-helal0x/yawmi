@@ -84,7 +84,8 @@ class _TodayPageState extends ConsumerState<TodayPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(isToday ? ScheduleStrings.today : ScheduleStrings.dateLabel(date)),
+        // screen 17: the day's name
+        title: Text(isToday ? ScheduleStrings.weekDays[date.weekday - 1] : ScheduleStrings.dateLabel(date), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
         actions: [
           IconButton(tooltip: 'اليوم السابق', icon: const Icon(Icons.chevron_right), onPressed: () => ref.read(selectedDateProvider.notifier).state = DateTime(date.year, date.month, date.day - 1)),
           IconButton(tooltip: 'اليوم التالي', icon: const Icon(Icons.chevron_left), onPressed: () => ref.read(selectedDateProvider.notifier).state = DateTime(date.year, date.month, date.day + 1)),
@@ -181,34 +182,26 @@ class _BodyState extends ConsumerState<_Body> {
       final showWard = wardNeedsYou(ref.watch(quranWardProvider(toIsoDate(now))).valueOrNull);
       // a task ticked today keeps the panel, so that the tick can be undone
       final showTasks = orderOpenTasks(ideas, plan.date).isNotEmpty || doneToday(ideas, plan.date).isNotEmpty;
-      final rest = restOfDay(items, now, startOf: (i) => i.start, endOf: (i) => i.end);
-      final seen = <String, int>{};
-      Key keyOf(String id) {
-        final n = seen[id] = (seen[id] ?? 0) + 1;
-        return ValueKey('$id#$n'); // sibling keys must stay unique
-      }
-
       return SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          DayProgressBar(plan: plan),
           const TimerCard(),
           NowAndNextCard(plan: plan),
           DayStepsCard(key: const ValueKey('steps'), plan: plan),
-          if (showWard || showTasks) const _SectionTitle(ScheduleStrings.needsYou, key: ValueKey('needs')),
-          if (showWard) const QuranWardCard(key: ValueKey('ward')),
           if (dayTasks != null)
             DayTasksCard(key: const ValueKey('tasks'), day: plan.date, dayTasks: dayTasks)
           else if (showTasks)
             _TasksPanel(key: const ValueKey('tasks'), day: plan.date),
-          const _SectionTitle(ScheduleStrings.restOfDay, key: ValueKey('restTitle')),
-          Column(
-            key: const ValueKey('rest'),
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [for (final it in rest) KeyedSubtree(key: keyOf(it.id), child: it.w)],
-          ),
-          OutlinedButton(
+          const SizedBox(key: ValueKey('gap'), height: 10),
+          if (showWard) const QuranWardCard(key: ValueKey('ward'), heading: ScheduleStrings.needsYou),
+          FilledButton(
             key: const ValueKey('full'),
-            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(44),
+              backgroundColor: Theme.of(context).brightness == Brightness.light ? kFill : Theme.of(context).colorScheme.surfaceContainerHighest,
+              foregroundColor: Theme.of(context).colorScheme.onSurface,
+            ),
             onPressed: () => setState(() => _full = true),
             child: const Text(ScheduleStrings.showFullDay),
           ),
@@ -224,6 +217,7 @@ class _BodyState extends ConsumerState<_Body> {
             alignment: AlignmentDirectional.centerStart,
             child: TextButton(onPressed: () => setState(() => _full = false), child: const Text(ScheduleStrings.showShortDay)),
           ),
+        if (isToday) DayProgressBar(plan: plan),
         const TimerCard(),
         if (isToday) NowAndNextCard(plan: plan),
         if (isToday) DayStepsCard(plan: plan),
@@ -282,16 +276,6 @@ class _BodyState extends ConsumerState<_Body> {
       ],
     );
   }
-}
-
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text, {super.key});
-  final String text;
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 6, bottom: 8),
-        child: Text(text, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-      );
 }
 
 class _Chip extends StatelessWidget {

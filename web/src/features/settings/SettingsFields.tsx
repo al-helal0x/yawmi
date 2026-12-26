@@ -14,7 +14,7 @@ export function ProfileFields({ d, set }: P) {
   return <Input label={F.displayName} placeholder={F.displayNameHint} value={d.display_name} onChange={(e) => set({ display_name: e.target.value })} />;
 }
 
-export function LocationFields({ d, set, errors }: P) {
+export function LocationFields({ d, set, errors, page, children }: P & { page?: boolean; children?: React.ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -33,13 +33,17 @@ export function LocationFields({ d, set, errors }: P) {
     );
   };
 
-  return (
-    <div className="space-y-3">
-      <Button type="button" variant="ghost" className="border border-brand/30" onClick={locate} disabled={busy}>
-        <LocateFixed size={16} className="me-1 inline" />{busy ? F.locating : F.locate}
+  const city = <Input label={F.city} value={d.city} onChange={(e) => set({ city: e.target.value })} />;
+  const button = (
+    <>
+      <Button type="button" variant="ghost" className={`border ${page ? 'min-h-12 w-full border-brand text-base' : 'border-brand/30'}`} onClick={locate} disabled={busy}>
+        {!page && <LocateFixed size={16} className="me-1 inline" />}{busy ? F.locating : F.locate}
       </Button>
       {msg && <p role="alert" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{msg}</p>}
-      <Input label={F.city} value={d.city} onChange={(e) => set({ city: e.target.value })} />
+    </>
+  );
+  const coords = (
+    <div className="space-y-2">
       <div className="grid grid-cols-2 gap-2">
         <Field label={F.latitude} error={errors.latitude}><Input type="number" step="any" dir="ltr" inputMode="decimal" value={d.latitude} onChange={(e) => set({ latitude: e.target.value })} /></Field>
         <Field label={F.longitude} error={errors.longitude}><Input type="number" step="any" dir="ltr" inputMode="decimal" value={d.longitude} onChange={(e) => set({ longitude: e.target.value })} /></Field>
@@ -48,20 +52,37 @@ export function LocationFields({ d, set, errors }: P) {
       <p className="text-xs text-muted">{F.locationHint}</p>
     </div>
   );
-}
 
-export function PrayerFields({ d, set, errors }: P) {
+  if (!page) return <div className="space-y-3">{button}{city}{coords}</div>;
   return (
     <div className="space-y-3">
+      {city}
+      {children}
+      {button}
+      <details open={!!(errors.latitude || errors.longitude || errors.location) || undefined}>
+        <summary className="flex min-h-11 cursor-pointer items-center text-[13px] text-muted">{strings.coordinates}</summary>
+        {coords}
+      </details>
+    </div>
+  );
+}
+
+export function PrayerFields({ d, set, errors, zoneFirst }: P & { zoneFirst?: boolean }) {
+  const zone = (
+    <Field label={F.timezone} hint={F.timezoneHint} error={errors.timezone}>
+      <Input dir="ltr" value={d.timezone} onChange={(e) => set({ timezone: e.target.value })} />
+    </Field>
+  );
+  return (
+    <div className="space-y-3">
+      {zoneFirst && zone}
       <Field label={F.prayerMethod}>
         <Select value={d.prayer_method} onChange={(e) => set({ prayer_method: Number(e.target.value) })}>
           {PRAYER_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
           {!PRAYER_METHODS.some((m) => m.value === d.prayer_method) && <option value={d.prayer_method}>#{d.prayer_method}</option>}
         </Select>
       </Field>
-      <Field label={F.timezone} hint={F.timezoneHint} error={errors.timezone}>
-        <Input dir="ltr" value={d.timezone} onChange={(e) => set({ timezone: e.target.value })} />
-      </Field>
+      {!zoneFirst && zone}
     </div>
   );
 }

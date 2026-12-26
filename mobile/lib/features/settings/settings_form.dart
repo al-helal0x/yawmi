@@ -8,6 +8,7 @@ import '../../core/ui/leave_guard.dart';
 import '../../core/ui/picker_field.dart';
 import '../../shared/enums.dart';
 import '../../shared/models/models.dart';
+import '../../shared/theme.dart';
 import '../prayer/prayer_providers.dart';
 import '../schedule/schedule_reminders.dart';
 import 'settings_groups.dart';
@@ -16,13 +17,19 @@ import 'settings_providers.dart';
 import 'settings_strings.dart';
 
 class SettingsForm extends ConsumerStatefulWidget {
-  const SettingsForm({super.key, required this.initial, this.onboarding = false, this.group, required this.onSaved, this.beforeSave})
+  const SettingsForm({super.key, required this.initial, this.onboarding = false, this.group, required this.onSaved, this.header, this.beforeSave})
       : assert(onboarding || group != null);
   final UserSettings initial;
   final bool onboarding;
 
   /// The settings page this form is on; null on onboarding.
   final SettingsGroup? group;
+
+  /// Shown above the fields (the location notice).
+  final Widget? header;
+
+  /// Pages whose «حفظ» stays at the bottom of the screen (screen 07). The account page has its sign-out below.
+  static bool pinsSave(SettingsGroup group) => group != SettingsGroup.account && kGroupKeys.containsKey(group);
 
   /// Shown between the fields and the save button (the prayer timing section on /settings/location).
   final Widget? beforeSave;
@@ -220,6 +227,27 @@ class _SettingsFormState extends ConsumerState<SettingsForm> {
     return parseBounded(t, min: min, max: max) == null ? SettingsStrings.invalidNumber : null;
   }
 
+  /// Screen 07: the label above a white box.
+  Widget _labelled(String label, Widget field) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(label, style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        const SizedBox(height: 4),
+        field,
+      ]);
+
+  InputDecoration _box() {
+    final theme = Theme.of(context);
+    OutlineInputBorder border(Color color, [double width = 1]) =>
+        OutlineInputBorder(borderRadius: BorderRadius.circular(kButtonRadius), borderSide: BorderSide(color: color, width: width));
+    return InputDecoration(
+      filled: true,
+      fillColor: theme.brightness == Brightness.light ? Colors.white : theme.colorScheme.surfaceContainer,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+      border: border(theme.colorScheme.outlineVariant),
+      enabledBorder: border(theme.colorScheme.outlineVariant),
+      focusedBorder: border(theme.colorScheme.primary, 2),
+    );
+  }
+
   Widget _section(String title) => Padding(
         padding: const EdgeInsets.only(top: 22, bottom: 10),
         child: Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
@@ -232,68 +260,78 @@ class _SettingsFormState extends ConsumerState<SettingsForm> {
     final location = widget.onboarding || widget.group == SettingsGroup.location;
     final day = widget.group == SettingsGroup.day;
     final appearance = widget.group == SettingsGroup.appearance;
-    return Form(
-      key: _form,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+    final fields = <Widget>[
+          if (widget.header != null) widget.header!,
           if (account) ...[
             _section(SettingsStrings.profile),
             TextFormField(controller: _name, decoration: const InputDecoration(labelText: SettingsStrings.displayName, border: OutlineInputBorder())),
           ],
           if (location) ...[
-          _section(SettingsStrings.location),
-          TextFormField(controller: _city, decoration: const InputDecoration(labelText: SettingsStrings.city, border: OutlineInputBorder())),
-          gap,
-          Row(children: [
-            Expanded(
-              child: TextFormField(
-                controller: _lat,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-                textDirection: TextDirection.ltr,
-                decoration: const InputDecoration(labelText: SettingsStrings.latitude, border: OutlineInputBorder()),
-                validator: (v) => _coord(v, -90, 90),
-              ),
+            // a settings page has one title (in the bar); onboarding keeps its headings
+            if (widget.onboarding) _section(SettingsStrings.location),
+            _labelled(SettingsStrings.city, TextFormField(controller: _city, style: const TextStyle(fontSize: 15), decoration: _box())),
+            gap,
+            PickerField<String>(
+              label: SettingsStrings.timezone,
+              value: _timezone,
+              options: SettingsStrings.timezones,
+              onChanged: (v) => setState(() => _timezone = v),
+              labelAbove: true,
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: TextFormField(
-                controller: _lng,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-                textDirection: TextDirection.ltr,
-                decoration: const InputDecoration(labelText: SettingsStrings.longitude, border: OutlineInputBorder()),
-                validator: (v) => _coord(v, -180, 180),
-              ),
+            gap,
+            PickerField<int>(
+              label: SettingsStrings.prayerMethod,
+              value: _method,
+              options: SettingsStrings.prayerMethods.keys.toList(),
+              labelOf: (m) => SettingsStrings.prayerMethods[m] ?? '$m',
+              onChanged: (v) => setState(() => _method = v),
+              labelAbove: true,
             ),
-          ]),
-          const SizedBox(height: 8),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: OutlinedButton.icon(
+            gap,
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+                foregroundColor: Theme.of(context).colorScheme.primary,
+                side: BorderSide(color: Theme.of(context).colorScheme.primary),
+              ),
               onPressed: _locating ? null : _useMyLocation,
-              icon: _locating ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.my_location),
-              label: const Text(SettingsStrings.useMyLocation),
+              child: _locating
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Text(SettingsStrings.useMyLocation),
             ),
-          ),
-          if (_locationError != null)
-            Padding(padding: const EdgeInsets.only(top: 6), child: Text(_locationError!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
-          _section(SettingsStrings.prayer),
-          PickerField<int>(
-            label: SettingsStrings.prayerMethod,
-            value: _method,
-            options: SettingsStrings.prayerMethods.keys.toList(),
-            labelOf: (m) => SettingsStrings.prayerMethods[m] ?? '$m',
-            onChanged: (v) => setState(() => _method = v),
-            icon: Icons.calculate_outlined,
-          ),
-          gap,
-          PickerField<String>(
-            label: SettingsStrings.timezone,
-            value: _timezone,
-            options: SettingsStrings.timezones,
-            onChanged: (v) => setState(() => _timezone = v),
-            icon: Icons.public,
-          ),
+            if (_locationError != null)
+              Padding(padding: const EdgeInsets.only(top: 6), child: Text(_locationError!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
+            gap,
+            // filled by the button above, or typed by hand
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                child: _labelled(
+                  SettingsStrings.latitude,
+                  TextFormField(
+                    controller: _lat,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                    textDirection: TextDirection.ltr,
+                    style: const TextStyle(fontSize: 15),
+                    decoration: _box(),
+                    validator: (v) => _coord(v, -90, 90),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _labelled(
+                  SettingsStrings.longitude,
+                  TextFormField(
+                    controller: _lng,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                    textDirection: TextDirection.ltr,
+                    style: const TextStyle(fontSize: 15),
+                    decoration: _box(),
+                    validator: (v) => _coord(v, -180, 180),
+                  ),
+                ),
+              ),
+            ]),
           ],
           if (day) ...[
             _section(SettingsStrings.schedule),
@@ -358,7 +396,6 @@ class _SettingsFormState extends ConsumerState<SettingsForm> {
             ),
           ],
           if (appearance) ...[
-            _section(SettingsStrings.theme),
             SegmentedButton<ThemePref>(
               segments: const [
                 ButtonSegment(value: ThemePref.light, label: Text(SettingsStrings.themeLight), icon: Icon(Icons.light_mode_outlined)),
@@ -370,15 +407,36 @@ class _SettingsFormState extends ConsumerState<SettingsForm> {
             ),
           ],
           if (widget.beforeSave != null) widget.beforeSave!,
-          const SizedBox(height: 24),
-          FilledButton(
-            onPressed: _saving ? null : _save,
-            child: _saving
-                ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                : Text(widget.onboarding ? SettingsStrings.start : SettingsStrings.save),
-          ),
-        ],
+    ];
+
+    final button = FilledButton(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size.fromHeight(52),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
       ),
+      onPressed: _saving ? null : _save,
+      child: _saving
+          ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
+          : Text(widget.onboarding ? SettingsStrings.start : SettingsStrings.save),
+    );
+
+    final group = widget.group;
+    return Form(
+      key: _form,
+      child: group != null && SettingsForm.pinsSave(group)
+          ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(
+                // not a lazy list: a field scrolled out of view must keep what was typed in it
+                child: SingleChildScrollView(
+                  key: PageStorageKey('settings-form-${group.slug}'),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: fields),
+                ),
+              ),
+              SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), child: button)),
+            ])
+          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...fields, const SizedBox(height: 24), button]),
     );
   }
 }

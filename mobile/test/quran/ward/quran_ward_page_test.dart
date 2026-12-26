@@ -59,8 +59,8 @@ void main() {
 
   testWidgets('postpone shows the next segment and writes nothing', (tester) async {
     await _open(tester, segments: 2);
-    final first = QuranWardStrings.range(2, 1, 3, 2);
-    final second = QuranWardStrings.range(3, 4, 6, 2);
+    final first = QuranWardStrings.ayatRange(1, 3);
+    final second = QuranWardStrings.ayatRange(4, 6);
     expect(find.text(first), findsOneWidget);
     await tester.tap(find.text(QuranWardStrings.postpone));
     await tester.pumpAndSettle();

@@ -1,5 +1,6 @@
 // OWNER: Member 4. App shell (contracts/navigation_ui.md §1–2): bottom bar (today · schedule · (+) · my goals ·
-// notebook), the tabs of the current section above the page, the add sheet and the sync banner (offline/error).
+// notebook), the title and tabs of the current section above the page, the add sheet and the sync banner
+// (offline/error). Look: design/screens 01, 02, 04, 05 (contracts/visual_style.md).
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,6 +13,7 @@ import '../core/ui/shell_strings.dart';
 import '../features/ideas/quick_capture_sheet.dart'; // Member 5
 import '../features/schedule/schedule_reminders.dart';
 import '../features/settings/settings_providers.dart';
+import '../shared/theme.dart';
 
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key, required this.child});
@@ -24,6 +26,44 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver {
   /// The last tab visited in each section (in memory only).
   final Map<AppSection, String> _lastTab = {};
+
+  /// Wraps the shell's navigator, so that its top page can be looked up.
+  final GlobalKey _pageKey = GlobalKey();
+
+  /// True while a page is stacked above the tab's own page: that page keeps its title.
+  bool _onSubPage = false;
+
+  bool _onNavigation(NavigationNotification notification) {
+    // after the frame: the element tree must not be walked while it is being built
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkTopPage());
+    WidgetsBinding.instance.ensureVisualUpdate();
+    return false; // keep bubbling (system back handling needs it)
+  }
+
+  void _checkTopPage() {
+    if (!mounted) return;
+    NavigatorState? navigator;
+    void visit(Element element) {
+      if (navigator != null) return;
+      if (element is StatefulElement && element.state is NavigatorState) {
+        navigator = element.state as NavigatorState;
+        return;
+      }
+      element.visitChildElements(visit);
+    }
+
+    _pageKey.currentContext?.visitChildElements(visit);
+    Route<dynamic>? top;
+    navigator?.popUntil((route) {
+      top = route;
+      return true; // stops at the top route: nothing is popped
+    });
+    final route = top;
+    // sheets and dialogs do not change which page is showing
+    if (route is! PageRoute) return;
+    final onSubPage = !route.isFirst;
+    if (onSubPage != _onSubPage) setState(() => _onSubPage = onSubPage);
+  }
 
   @override
   void initState() {
@@ -58,10 +98,14 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
   }
 
   Future<void> _openAdd() async {
+    final theme = Theme.of(context);
+    final light = theme.brightness == Brightness.light;
     final choice = await showModalBottomSheet<_AddChoice>(
       context: context,
-      showDragHandle: true,
       isScrollControlled: true,
+      backgroundColor: light ? Colors.white : theme.colorScheme.surfaceContainer,
+      barrierColor: kInk.withAlpha(179),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (_) => const _AddSheet(),
     );
     if (!mounted || choice == null) return; // dismissed: nothing is written
@@ -104,15 +148,27 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
     };
     final showBanner = banner != null && !onboarding;
     final tabs = section == null ? const <String>[] : kSectionTabs[section]!;
-    final showTabs = tabs.length > 1;
+    // the recitation session has its own title and no section tabs (screen 09)
+    final showTabs = tabs.length > 1 && path != '/quran/today';
     final hasHeader = showBanner || showTabs;
+    // the header already names the tab: the title of the tab's own page is not drawn a second time
+    final hidePageTitle = showTabs && path == tab && !_onSubPage;
+    final pageTheme = hidePageTitle
+        ? theme.copyWith(
+            appBarTheme: theme.appBarTheme.copyWith(
+              // statistics has no actions, so its bar would be an empty gap
+              toolbarHeight: tab == '/stats' ? 0 : 48,
+              titleTextStyle: const TextStyle(color: Colors.transparent, fontSize: 14),
+            ),
+          )
+        : theme;
 
     return Scaffold(
       body: Column(
         children: [
           if (hasHeader)
             Material(
-              color: scheme.surface,
+              color: theme.scaffoldBackgroundColor,
               child: SafeArea(
                 bottom: false,
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -130,16 +186,26 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
                       ),
                     ),
                   if (showTabs)
-                    Row(children: [
-                      for (final t in tabs)
-                        Expanded(child: _SectionTab(label: _tabLabel(t), selected: t == tab, onTap: () => context.go(t))),
-                    ]),
+                    _SectionHeader(
+                      title: _sectionTitle(section!),
+                      tabs: tabs,
+                      selected: tab,
+                      onTab: (t) => context.go(t),
+                    ),
                 ]),
               ),
             ),
           Expanded(
             // the header already covers the status bar: the page's own AppBar must not pad for it again
-            child: MediaQuery.removePadding(context: context, removeTop: hasHeader, child: widget.child),
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: hasHeader,
+              child: NotificationListener<NavigationNotification>(
+                onNotification: _onNavigation,
+                // the Theme is always there, so that the pages below keep their state
+                child: Theme(data: pageTheme, child: KeyedSubtree(key: _pageKey, child: widget.child)),
+              ),
+            ),
           ),
         ],
       ),
@@ -163,6 +229,51 @@ String _tabLabel(String path) => switch (path) {
       _ => '',
     };
 
+String _sectionTitle(AppSection section) => switch (section) {
+      AppSection.today => ShellStrings.today,
+      AppSection.schedule => ShellStrings.schedule,
+      AppSection.goals => ShellStrings.myGoals,
+      AppSection.notebook => ShellStrings.notebook,
+    };
+
+/// The section title above its segmented tabs (screens 04, 05).
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({required this.title, required this.tabs, required this.selected, required this.onTab});
+  final String title;
+  final List<String> tabs;
+  final String? selected;
+  final void Function(String) onTab;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final light = theme.brightness == Brightness.light;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Semantics(
+          header: true,
+          child: Text(title, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: theme.colorScheme.onSurface)),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: light ? kTrack : theme.colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(children: [
+            for (var i = 0; i < tabs.length; i++) ...[
+              if (i > 0) const SizedBox(width: 4),
+              Expanded(child: _SectionTab(label: _tabLabel(tabs[i]), selected: tabs[i] == selected, onTap: () => onTab(tabs[i]))),
+            ],
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
 class _SectionTab extends StatelessWidget {
   const _SectionTab({required this.label, required this.selected, required this.onTap});
   final String label;
@@ -171,25 +282,30 @@ class _SectionTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final light = theme.brightness == Brightness.light;
+    final radius = BorderRadius.circular(10);
     return Semantics(
       button: true,
       selected: selected,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 48),
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: selected ? scheme.primary : scheme.outlineVariant, width: selected ? 3 : 1)),
-          ),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: selected ? scheme.primary : scheme.onSurfaceVariant,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+      child: Material(
+        color: selected ? (light ? Colors.white : theme.colorScheme.surface) : Colors.transparent,
+        borderRadius: radius,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 14,
+                color: selected ? theme.colorScheme.primary : theme.colorScheme.onSurfaceVariant,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+              ),
             ),
           ),
         ),
@@ -208,46 +324,64 @@ class _BottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final light = theme.brightness == Brightness.light;
+    final radius = BorderRadius.circular(kButtonRadius);
 
-    Widget item(AppSection s, IconData icon, IconData activeIcon, String label) {
+    Widget item(AppSection s, String label) {
       final active = selected == s;
-      final color = active ? scheme.primary : scheme.onSurfaceVariant;
-      return Expanded(
+      final color = active ? (light ? scheme.primary : scheme.onPrimaryContainer) : scheme.onSurfaceVariant;
+      return Flexible(
         child: Semantics(
           button: true,
           selected: active,
-          child: InkWell(
-            onTap: () => onSection(s),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 64),
-              child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(active ? activeIcon : icon, color: color),
-                const SizedBox(height: 4),
-                Text(label, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: color, fontWeight: active ? FontWeight.w700 : FontWeight.w500)),
-              ]),
+          child: Material(
+            color: active ? (light ? kBrandLight : scheme.primaryContainer) : Colors.transparent,
+            borderRadius: radius,
+            child: InkWell(
+              onTap: () => onSection(s),
+              borderRadius: radius,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 64, minHeight: 48),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Center(
+                    widthFactor: 1,
+                    heightFactor: 1,
+                    child: Text(label, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: color, fontWeight: active ? FontWeight.w700 : FontWeight.w400)),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
       );
     }
 
-    return Material(
-      color: scheme.surfaceContainer,
+    return Container(
+      decoration: BoxDecoration(
+        color: light ? Colors.white : scheme.surfaceContainer,
+        border: Border(top: BorderSide(color: light ? kTrack : scheme.outlineVariant)),
+      ),
       child: SafeArea(
         top: false,
-        child: Row(children: [
-          item(AppSection.today, Icons.today_outlined, Icons.today, ShellStrings.today),
-          item(AppSection.schedule, Icons.calendar_view_week_outlined, Icons.calendar_view_week, ShellStrings.schedule),
-          Expanded(
-            child: Center(
-              heightFactor: 1,
-              child: IconButton.filled(tooltip: ShellStrings.add, iconSize: 28, onPressed: onAdd, icon: const Icon(Icons.add)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(4, 8, 4, 12),
+          child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+            item(AppSection.today, ShellStrings.today),
+            item(AppSection.schedule, ShellStrings.schedule),
+            IconButton.filled(
+              tooltip: ShellStrings.add,
+              iconSize: 28,
+              style: IconButton.styleFrom(fixedSize: const Size(56, 56), backgroundColor: scheme.primary, foregroundColor: scheme.onPrimary),
+              onPressed: onAdd,
+              icon: const Icon(Icons.add),
             ),
-          ),
-          item(AppSection.goals, Icons.flag_outlined, Icons.flag, ShellStrings.myGoals),
-          item(AppSection.notebook, Icons.menu_book_outlined, Icons.menu_book, ShellStrings.notebook),
-        ]),
+            item(AppSection.goals, ShellStrings.myGoals),
+            item(AppSection.notebook, ShellStrings.notebook),
+          ]),
+        ),
       ),
     );
   }
@@ -255,24 +389,58 @@ class _BottomBar extends StatelessWidget {
 
 enum _AddChoice { task, idea, event, done, journal }
 
+/// "What do you want to add?" (screen 02).
 class _AddSheet extends StatelessWidget {
   const _AddSheet();
 
   static const _items = [
-    (Icons.checklist_rtl, ShellStrings.addTask, _AddChoice.task),
-    (Icons.lightbulb_outline, ShellStrings.addIdea, _AddChoice.idea),
-    (Icons.event_outlined, ShellStrings.addEvent, _AddChoice.event),
-    (Icons.task_alt, ShellStrings.addDone, _AddChoice.done),
-    (Icons.edit_note, ShellStrings.addJournal, _AddChoice.journal),
+    (ShellStrings.addTask, ShellStrings.addTaskHint, _AddChoice.task),
+    (ShellStrings.addIdea, ShellStrings.addIdeaHint, _AddChoice.idea),
+    (ShellStrings.addEvent, ShellStrings.addEventHint, _AddChoice.event),
+    (ShellStrings.addDone, ShellStrings.addDoneHint, _AddChoice.done),
+    (ShellStrings.addJournal, ShellStrings.addJournalHint, _AddChoice.journal),
   ];
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final light = theme.brightness == Brightness.light;
+    final radius = BorderRadius.circular(14);
     return SafeArea(
       child: SingleChildScrollView(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          for (final it in _items)
-            ListTile(leading: Icon(it.$1), title: Text(it.$2), onTap: () => Navigator.of(context).pop(it.$3)),
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Semantics(
+            header: true,
+            child: Text(ShellStrings.addTitle, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: scheme.onSurface)),
+          ),
+          for (final it in _items) ...[
+            const SizedBox(height: 10),
+            Material(
+              color: light ? kCanvas : scheme.surfaceContainerHighest,
+              borderRadius: radius,
+              child: InkWell(
+                borderRadius: radius,
+                onTap: () => Navigator.of(context).pop(it.$3),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 60),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text(it.$1, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: scheme.onSurface)),
+                    const SizedBox(height: 2),
+                    Text(it.$2, style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
+                  ]),
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(64, 44), foregroundColor: scheme.onSurfaceVariant),
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text(ShellStrings.close),
+          ),
         ]),
       ),
     );

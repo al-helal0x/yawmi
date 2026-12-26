@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/models/models.dart';
+import '../../../shared/theme.dart';
 import 'ayat_loader.dart';
 import 'quran_ward_logic.dart';
 import 'quran_ward_strings.dart';
@@ -10,7 +11,10 @@ import 'quran_ward_strings.dart';
 typedef RecordResult = Future<void> Function({int? errors, String? start, required bool other, required Set<int> ayat});
 
 class ReciteCard extends ConsumerStatefulWidget {
-  const ReciteCard({super.key, required this.segment, required this.prompt, required this.onRecord});
+  const ReciteCard({super.key, required this.segment, required this.prompt, required this.onRecord, this.lastLine});
+
+  /// «آخر تسميع: …», null when the segment was never tested.
+  final String? lastLine;
   final QuranSegmentRow segment;
   final bool prompt;
   final RecordResult onRecord;
@@ -70,41 +74,76 @@ class _ReciteCardState extends ConsumerState<ReciteCard> {
     _record(errors: n);
   }
 
+  /// Screen 09: a white button with a thin border.
+  ButtonStyle _plain() {
+    final theme = Theme.of(context);
+    return OutlinedButton.styleFrom(
+      minimumSize: const Size.fromHeight(52),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      backgroundColor: theme.brightness == Brightness.light ? Colors.white : theme.colorScheme.surfaceContainer,
+      foregroundColor: theme.colorScheme.onSurface,
+      side: BorderSide(color: theme.colorScheme.outlineVariant),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kButtonRadius)),
+      textStyle: const TextStyle(fontSize: 15),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final s = widget.segment;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(QuranWardStrings.surah(s.surah), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 4),
-          Text(widget.prompt ? QuranWardStrings.promptStart(s.ayahFrom) : QuranWardStrings.range(s.page, s.ayahFrom, s.ayahTo, s.halves)),
-          const SizedBox(height: 12),
-          if (widget.prompt) _startButtons() else ...[_textArea(), const SizedBox(height: 12), _errorButtons()],
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
-            title: const Text(QuranWardStrings.other),
-            value: _other,
-            onChanged: (v) => setState(() => _other = v ?? false),
-          ),
-        ]),
+    final muted = TextStyle(fontSize: 13, color: theme.colorScheme.onSurfaceVariant);
+    final lastLine = widget.lastLine;
+    // the page of the segment and the last recitation share one quiet line
+    final details = [
+      if (!widget.prompt) QuranWardStrings.pageInfo(s.page, s.halves),
+      if (lastLine != null) lastLine,
+    ].join(' · ');
+    final revealed = _text;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 32),
+          child: Column(children: [
+            Text(QuranWardStrings.reciteFromMemory, style: muted),
+            const SizedBox(height: 8),
+            Text(QuranWardStrings.surah(s.surah), textAlign: TextAlign.center, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            Text(widget.prompt ? QuranWardStrings.promptStart(s.ayahFrom) : QuranWardStrings.ayatRange(s.ayahFrom, s.ayahTo),
+                textAlign: TextAlign.center, style: const TextStyle(fontSize: 18)),
+            if (details.isNotEmpty) ...[const SizedBox(height: 8), Text(details, textAlign: TextAlign.center, style: muted)],
+          ]),
+        ),
       ),
-    );
+      const SizedBox(height: 12),
+      if (widget.prompt)
+        _startButtons()
+      else ...[
+        // once revealed, the text sits between the segment and the question
+        if (revealed != null) ...[
+          Card(margin: EdgeInsets.zero, child: Padding(padding: const EdgeInsets.all(12), child: _revealed(revealed))),
+          const SizedBox(height: 12),
+        ],
+        _errorButtons(),
+      ],
+      const SizedBox(height: 4),
+      CheckboxListTile(
+        contentPadding: EdgeInsets.zero,
+        controlAffinity: ListTileControlAffinity.leading,
+        title: const Text(QuranWardStrings.other, style: TextStyle(fontSize: 14)),
+        value: _other,
+        onChanged: (v) => setState(() => _other = v ?? false),
+      ),
+      // not in screen 09: it takes the free space under it, so that the rest matches
+      if (!widget.prompt && revealed == null) ...[
+        const SizedBox(height: 8),
+        OutlinedButton(style: _plain(), onPressed: _reveal, child: const Text(QuranWardStrings.reveal)),
+      ],
+    ]);
   }
 
-  Widget _textArea() {
-    final text = _text;
-    if (text == null) {
-      return OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-        onPressed: _reveal,
-        icon: const Icon(Icons.visibility_outlined),
-        label: const Text(QuranWardStrings.reveal),
-      );
-    }
+  Widget _revealed(Future<List<String>> text) {
     return FutureBuilder<List<String>>(
       future: text,
       builder: (context, snap) {
@@ -152,23 +191,28 @@ class _ReciteCardState extends ConsumerState<ReciteCard> {
       ]);
 
   Widget _startButtons() {
-    Widget button(String value, String label) => FilledButton.tonal(onPressed: _saving ? null : () => _record(start: value), child: Text(label));
-    return Wrap(spacing: 8, runSpacing: 8, children: [
+    Widget button(String value, String label) => OutlinedButton(style: _plain(), onPressed: _saving ? null : () => _record(start: value), child: Text(label));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       button('direct', QuranWardStrings.startDirect),
+      const SizedBox(height: 12),
       button('cued', QuranWardStrings.startCued),
+      const SizedBox(height: 12),
       button('none', QuranWardStrings.startNone),
     ]);
   }
 
   Widget _errorButtons() {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Text(QuranWardStrings.errorsLabel),
-      const SizedBox(height: 6),
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        for (var n = 0; n <= 3; n++) FilledButton.tonal(onPressed: _saving ? null : () => _record(errors: n), child: Text('$n')),
-        OutlinedButton(onPressed: () => setState(() => _more = true), child: const Text(QuranWardStrings.more)),
-        OutlinedButton(onPressed: _saving ? null : () => _record(errors: kCouldNotContinue), child: const Text(QuranWardStrings.couldNotContinue)),
+      const Text(QuranWardStrings.howManyErrors, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 12),
+      Row(children: [
+        for (var n = 0; n <= 3; n++) ...[
+          if (n > 0) const SizedBox(width: 8),
+          Expanded(child: OutlinedButton(style: _plain(), onPressed: _saving ? null : () => _record(errors: n), child: Text('$n'))),
+        ],
       ]),
+      const SizedBox(height: 12),
+      OutlinedButton(style: _plain(), onPressed: () => setState(() => _more = true), child: const Text(QuranWardStrings.more)),
       if (_more || _ayat.isNotEmpty) ...[
         const SizedBox(height: 8),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -185,6 +229,8 @@ class _ReciteCardState extends ConsumerState<ReciteCard> {
           FilledButton(onPressed: _saving ? null : _recordTyped, child: const Text(QuranWardStrings.record)),
         ]),
       ],
+      const SizedBox(height: 12),
+      OutlinedButton(style: _plain(), onPressed: _saving ? null : () => _record(errors: kCouldNotContinue), child: const Text(QuranWardStrings.couldNotContinue)),
     ]);
   }
 }

@@ -1,5 +1,6 @@
-// OWNER: Member 5. The dashboard page on the phone: it always shows its title (data, empty data, load problem),
-// and the load problem is a neutral Arabic message with a retry button.
+// OWNER: Member 5. The dashboard page on the phone: it draws with data, empty data and a load problem. It has no
+// title of its own (the section title and the tabs are above it); the load problem is a neutral Arabic message with a
+// retry button.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -49,18 +50,18 @@ Widget _app(Override o) => ProviderScope(
     );
 
 void main() {
-  testWidgets('بيانات تجريبية: العنوان يظهر والصلاة بتسميتها الجديدة', (tester) async {
+  testWidgets('بيانات تجريبية: لا عنوان مكرر والصلاة بتسميتها الجديدة', (tester) async {
     await tester.pumpWidget(_app(statsDataProvider.overrideWith((ref) async => _sample())));
     await tester.pumpAndSettle();
-    expect(find.text(StatsStrings.title), findsOneWidget);
+    expect(find.text(StatsStrings.title), findsNothing);
     expect(find.text(StatsStrings.loadProblem), findsNothing);
     expect(find.textContaining('الصلاة وما يتصل بها'), findsOneWidget);
   });
 
-  testWidgets('بيانات فارغة: العنوان يظهر دون خطأ', (tester) async {
+  testWidgets('بيانات فارغة: تُرسم دون خطأ', (tester) async {
     await tester.pumpWidget(_app(statsDataProvider.overrideWith((ref) async => _empty())));
     await tester.pumpAndSettle();
-    expect(find.text(StatsStrings.title), findsOneWidget);
+    expect(find.text(StatsStrings.insightsTitle), findsOneWidget);
     expect(find.text(StatsStrings.loadProblem), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -73,7 +74,6 @@ void main() {
       return _empty();
     })));
     await tester.pumpAndSettle();
-    expect(find.text(StatsStrings.title), findsOneWidget);
     expect(find.text(StatsStrings.loadProblem), findsOneWidget);
     expect(find.textContaining('boom'), findsNothing);
     expect(find.text(StatsStrings.retry), findsOneWidget);
@@ -82,7 +82,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(calls, 2);
     expect(find.text(StatsStrings.loadProblem), findsNothing);
-    expect(find.text(StatsStrings.title), findsOneWidget);
   });
 
   group('orDefault: مصدر معطّل أو بطيء لا يعلّق اللوحة', () {

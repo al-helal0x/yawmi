@@ -9,10 +9,10 @@ export default function SectionTabs() {
   if (!section || section.tabs.length === 0) return null;
   const current = tabFor(pathname);
   return (
-    <nav aria-label={strings.tabsNav} className="flex gap-1 overflow-x-auto border-b border-slate-200">
+    <nav aria-label={strings.tabsNav} className="flex gap-1 overflow-x-auto rounded-[14px] bg-track p-1">
       {section.tabs.map(({ to, label }) => (
         <Link key={to} to={to} aria-current={to === current ? 'page' : undefined}
-          className={`flex min-h-11 min-w-11 shrink-0 items-center justify-center border-b-2 px-4 text-sm ${to === current ? 'border-brand font-medium text-brand' : 'border-transparent text-muted'}`}>
+          className={`flex min-h-11 min-w-11 flex-1 items-center justify-center whitespace-nowrap rounded-[10px] px-2 text-sm ${to === current ? 'bg-surface font-bold text-brand' : 'text-muted'}`}>
           {label}
         </Link>
       ))}

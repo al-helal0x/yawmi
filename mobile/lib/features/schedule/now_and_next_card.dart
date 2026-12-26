@@ -89,34 +89,62 @@ class _NowAndNextCardState extends ConsumerState<NowAndNextCard> with WidgetsBin
         stack.update((s) => [for (final u in s) if (!identical(u, undo)) u]);
       });
 
+  /// The three buttons share one row on the brand card (screen 17): the first is white, the others white-bordered.
+  ButtonStyle get _primaryStyle => FilledButton.styleFrom(
+        backgroundColor: Colors.white,
+        foregroundColor: kBrand,
+        disabledBackgroundColor: Colors.white70,
+        minimumSize: const Size(44, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+      );
+
+  ButtonStyle get _borderStyle => OutlinedButton.styleFrom(
+        foregroundColor: Colors.white,
+        disabledForegroundColor: Colors.white70,
+        side: const BorderSide(color: Colors.white),
+        minimumSize: const Size(44, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        textStyle: const TextStyle(fontSize: 14),
+      );
+
   /// [block] = the running block, null in a gap; [canBeLate] = something is left today and `lateShift` is connected.
   Widget _actions(ResolvedBlock? block, Routine? routine, bool canBeLate) {
     // a trip leg follows its routine: no "finished" of its own
     final canFinish = block != null && (block.eventId != null || (routine != null && routine.anchorRoutineId == null));
     final date = widget.plan.date;
+    final buttons = <Widget>[
+      if (canFinish)
+        FilledButton(
+          key: const Key('now-done'),
+          style: _primaryStyle,
+          onPressed: _busy
+              ? null
+              : () => _act(() => finishBlock(events: repoOf<CalEvent>(), block: block, routine: routine, date: date, prayer: widget.plan.prayer, now: DateTime.now())),
+          child: const Text(ScheduleStrings.markDone),
+        ),
+      if (canBeLate)
+        OutlinedButton(
+          key: const Key('now-late'),
+          style: _borderStyle,
+          onPressed: _busy ? null : () => showLateSheet(context, date: date),
+          child: const Text(ScheduleStrings.lateButton),
+        ),
+      if (block != null)
+        OutlinedButton(
+          key: const Key('now-skip'),
+          style: _borderStyle,
+          onPressed: _busy ? null : () => _act(() => skipBlock(events: repoOf<CalEvent>(), block: block, date: date)),
+          child: const Text(ScheduleStrings.nowSkip),
+        ),
+    ];
     return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Wrap(spacing: 8, runSpacing: 4, children: [
-        if (canFinish)
-          FilledButton.tonal(
-            key: const Key('now-done'),
-            onPressed: _busy
-                ? null
-                : () => _act(() => finishBlock(events: repoOf<CalEvent>(), block: block, routine: routine, date: date, prayer: widget.plan.prayer, now: DateTime.now())),
-            child: const Text(ScheduleStrings.markDone),
-          ),
-        if (block != null)
-          OutlinedButton(
-            key: const Key('now-skip'),
-            onPressed: _busy ? null : () => _act(() => skipBlock(events: repoOf<CalEvent>(), block: block, date: date)),
-            child: const Text(ScheduleStrings.nowSkip),
-          ),
-        if (canBeLate)
-          TextButton(
-            key: const Key('now-late'),
-            onPressed: _busy ? null : () => showLateSheet(context, date: date),
-            child: const Text(ScheduleStrings.lateButton),
-          ),
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(children: [
+        for (var i = 0; i < buttons.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(child: buttons[i]),
+        ],
       ]),
     );
   }
@@ -125,7 +153,12 @@ class _NowAndNextCardState extends ConsumerState<NowAndNextCard> with WidgetsBin
         padding: const EdgeInsets.only(top: 4),
         child: Row(children: [
           Expanded(child: Text(undo.label)),
-          TextButton(key: const Key('now-undo'), onPressed: _busy ? null : () => _undo(undo), child: const Text(ScheduleStrings.undo)),
+          TextButton(
+            key: const Key('now-undo'),
+            style: TextButton.styleFrom(foregroundColor: Colors.white, disabledForegroundColor: Colors.white70, minimumSize: const Size(64, 44)),
+            onPressed: _busy ? null : () => _undo(undo),
+            child: const Text(ScheduleStrings.undo),
+          ),
         ]),
       );
 
@@ -167,36 +200,45 @@ class _NowAndNextCardState extends ConsumerState<NowAndNextCard> with WidgetsBin
     final freeMin = usableMin >= kMinFreeAskMin ? usableMin : null;
     final dateIso = toIsoDate(plan.date);
     final undos = ref.watch(nowUndoProvider).where((u) => u.dateIso == dateIso).toList();
-    final theme = Theme.of(context);
+    // whole minutes left of the running block, rounded up
+    final leftMin = block == null ? 0 : (block.end.difference(now).inSeconds + 59) ~/ 60;
+    const small = TextStyle(fontSize: 13, color: Colors.white);
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 14),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Icon(Icons.schedule, color: kBrand),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (line1 != null) Text(line1, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-              if (line2 != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(line2)),
-              if (line3 != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(line3, style: theme.textTheme.bodySmall)),
-              if (block != null || canBeLate) _actions(block, routine, canBeLate),
-              if (freeMin != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: FilledButton.tonal(
-                    key: const Key('now-free'),
-                    onPressed: () => showFreeSheet(context, minutes: freeMin),
-                    child: Text(ScheduleStrings.freeAsk(freeMin)),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Card(
+          margin: EdgeInsets.zero,
+          color: kBrand,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: DefaultTextStyle.merge(
+              style: const TextStyle(color: Colors.white),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(leftMin > 0 ? ScheduleStrings.nowLeft(ScheduleStrings.duration2(leftMin)) : ScheduleStrings.nowLabel, style: small),
+                if (line1 != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(line1, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white))),
+                if (line2 != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(line2, style: small)),
+                if (line3 != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(line3, style: small)),
+                if (block != null || canBeLate) _actions(block, routine, canBeLate),
+                if (freeMin != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: OutlinedButton(
+                      key: const Key('now-free'),
+                      style: _borderStyle,
+                      onPressed: () => showFreeSheet(context, minutes: freeMin),
+                      child: Text(ScheduleStrings.freeAsk(freeMin)),
+                    ),
                   ),
-                ),
-              if (undos.isNotEmpty) _undoRow(undos.last),
-              FieldSection(plan: plan, now: now),
-            ]),
+                if (undos.isNotEmpty) _undoRow(undos.last),
+              ]),
+            ),
           ),
-        ]),
-      ),
+        ),
+        // the field-mode questions have their own white card under the brand one
+        FieldSection(plan: plan, now: now),
+      ]),
     );
   }
 }

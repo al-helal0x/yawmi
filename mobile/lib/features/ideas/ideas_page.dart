@@ -8,6 +8,7 @@ import '../../shared/repo.dart';
 import 'idea_reminders.dart' show prayerReminderLabel;
 import 'ideas_providers.dart';
 import 'ideas_strings.dart';
+import 'notebook_card.dart';
 import 'quick_capture_sheet.dart';
 
 class IdeasPage extends ConsumerWidget {
@@ -19,32 +20,28 @@ class IdeasPage extends ConsumerWidget {
     final status = ref.watch(ideaStatusFilterProvider);
     final query = ref.watch(ideaQueryProvider);
     final showTasks = ref.watch(ideaShowTasksProvider);
+    // no AppBar: the section has one title, above the tabs (contracts/visual_style.md)
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(IdeasStrings.title),
-        actions: [
-          IconButton(tooltip: IdeasStrings.openTasksScreen, icon: const Icon(Icons.task_alt), onPressed: () => context.push('/tasks')),
-        ],
-      ),
-      body: Column(
+      body: SafeArea(
+       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-            child: TextField(
-              decoration: const InputDecoration(
-                hintText: IdeasStrings.searchHint,
-                prefixIcon: Icon(Icons.search),
-                border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
-                isDense: true,
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Row(children: [
+              Expanded(
+                child: TextField(
+                  decoration: notebookInput(context, hint: IdeasStrings.searchHint, prefixIcon: const Icon(Icons.search)),
+                  onChanged: (v) => ref.read(ideaQueryProvider.notifier).state = v,
+                ),
               ),
-              onChanged: (v) => ref.read(ideaQueryProvider.notifier).state = v,
-            ),
+              IconButton(tooltip: IdeasStrings.openTasksScreen, icon: const Icon(Icons.task_alt), onPressed: () => context.push('/tasks')),
+            ]),
           ),
           SizedBox(
             height: 48,
             child: ListView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               children: [
                 Padding(
                   padding: const EdgeInsetsDirectional.only(end: 6),
@@ -79,15 +76,15 @@ class IdeasPage extends ConsumerWidget {
               error: (e, _) => Center(child: Text('$e')),
               data: (list) => list.isEmpty
                   ? _Empty(filtered: query.isNotEmpty || status != null)
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 96),
+                  : ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                       itemCount: list.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 8),
                       itemBuilder: (_, i) => _IdeaTile(idea: list[i]),
                     ),
             ),
           ),
         ],
+       ),
       ),
     );
   }
@@ -129,35 +126,28 @@ class _IdeaTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Card(
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      child: ListTile(
-        onTap: () => context.push('/ideas/${idea.id}'),
-        leading: idea.kind == IdeaKind.task ? Icon(Icons.task_alt, color: cs.primary) : null,
-        title: Text(idea.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-        subtitle: Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Wrap(spacing: 6, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            Text(idea.kind.labelAr, style: TextStyle(color: cs.primary, fontSize: 12)),
-            Text('· ${idea.status.labelAr}', style: const TextStyle(fontSize: 12)),
-            if (idea.source == IdeaSource.voice) const Icon(Icons.mic, size: 14),
-            if (idea.source == IdeaSource.share) const Icon(Icons.share, size: 14),
-            if (idea.remindAt != null) const Icon(Icons.alarm, size: 14),
-            if (idea.remindPrayer != null)
-              Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.mosque_outlined, size: 14, color: cs.primary),
-                const SizedBox(width: 2),
-                Text(prayerReminderLabel(idea.remindPrayer!, idea.remindOffsetMin), style: TextStyle(fontSize: 12, color: cs.primary)),
-              ]),
-            for (final t in idea.tags.take(3)) Text('#$t', style: const TextStyle(fontSize: 12)),
+    return NotebookCard(
+      onTap: () => context.push('/ideas/${idea.id}'),
+      title: Text(idea.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+      subtitle: Wrap(spacing: 6, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        if (idea.kind == IdeaKind.task) Icon(Icons.task_alt, size: 14, color: cs.primary),
+        Text(idea.kind.labelAr),
+        Text('· ${idea.status.labelAr}'),
+        if (idea.source == IdeaSource.voice) const Icon(Icons.mic, size: 14),
+        if (idea.source == IdeaSource.share) const Icon(Icons.share, size: 14),
+        if (idea.remindAt != null) const Icon(Icons.alarm, size: 14),
+        if (idea.remindPrayer != null)
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.mosque_outlined, size: 14, color: cs.primary),
+            const SizedBox(width: 2),
+            Text(prayerReminderLabel(idea.remindPrayer!, idea.remindOffsetMin)),
           ]),
-        ),
-        trailing: IconButton(
-          tooltip: idea.pinned ? IdeasStrings.unpin : IdeasStrings.pin,
-          icon: Icon(idea.pinned ? Icons.push_pin : Icons.push_pin_outlined),
-          onPressed: () => repoOf<Idea>().upsert(idea.copyWithJson({'pinned': !idea.pinned})),
-        ),
+        for (final t in idea.tags.take(3)) Text('#$t'),
+      ]),
+      trailing: IconButton(
+        tooltip: idea.pinned ? IdeasStrings.unpin : IdeasStrings.pin,
+        icon: Icon(idea.pinned ? Icons.push_pin : Icons.push_pin_outlined, color: idea.pinned ? cs.primary : cs.onSurfaceVariant),
+        onPressed: () => repoOf<Idea>().upsert(idea.copyWithJson({'pinned': !idea.pinned})),
       ),
     );
   }

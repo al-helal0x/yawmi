@@ -47,17 +47,19 @@ export default function GoalForm({ goal, onClose }: { goal?: Goal; onClose: () =
         {usesPages({ unit }) && <Input label={ps.fTargetPages} type="number" min={0} step={5} value={targetPages} onChange={(e) => setTargetPages(e.target.value)} />}
         <div>
           <span className="mb-1 block text-sm text-muted">{s.fColor}</span>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap">
             {COLORS.map((c) => (
               <button key={c} type="button" aria-label={c} aria-pressed={color === c} onClick={() => setColor(color === c ? null : c)}
-                className={`h-7 w-7 rounded-full border-2 ${color === c ? 'border-ink' : 'border-transparent'}`} style={{ background: c }} />
+                className="flex h-11 w-11 items-center justify-center">
+                <span className={`h-7 w-7 rounded-full border-2 ${color === c ? 'border-ink' : 'border-transparent'}`} style={{ background: c }} />
+              </button>
             ))}
           </div>
         </div>
         <ErrorNote error={err || null} />
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onClose}>{s.cancel}</Button>
-          <Button type="submit" disabled={save.isPending}>{s.save}</Button>
+          <Button type="button" variant="ghost" className="min-h-11" onClick={onClose}>{s.cancel}</Button>
+          <Button type="submit" className="min-h-11" disabled={save.isPending}>{s.save}</Button>
         </div>
       </form>
     </Modal>

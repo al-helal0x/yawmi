@@ -2,6 +2,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../shared/models/models.dart';
+import '../../shared/theme.dart';
+import '../ideas/notebook_card.dart';
 import '../ideas/open_new.dart';
 import 'achievement_picker.dart';
 import 'activity_log_sheet.dart';
@@ -24,6 +26,9 @@ class GoalsPage extends ConsumerStatefulWidget {
 }
 
 class _GoalsPageState extends ConsumerState<GoalsPage> with OpenNewOnce<GoalsPage> {
+  /// Ids of the goals whose card is open (logging reorders the list, so this is kept here, not in the card).
+  final Set<String> _openCards = {};
+
   @override
   bool get wantsNew => widget.openNew;
   @override
@@ -39,14 +44,10 @@ class _GoalsPageState extends ConsumerState<GoalsPage> with OpenNewOnce<GoalsPag
   @override
   Widget build(BuildContext context) {
     final progress = ref.watch(goalProgressProvider);
+    // no AppBar: the section has one title, above the tabs (contracts/visual_style.md)
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(GoalsStrings.title),
-        actions: [
-          IconButton(tooltip: GoalsStrings.add, icon: const Icon(Icons.add), onPressed: () => showGoalForm(context)),
-        ],
-      ),
-      body: progress.when(
+      body: SafeArea(
+       child: progress.when(
         skipLoadingOnReload: true,
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('$e')),
@@ -69,100 +70,163 @@ class _GoalsPageState extends ConsumerState<GoalsPage> with OpenNewOnce<GoalsPag
                   ]),
                 ),
               )
-            : ListView.separated(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
-                itemCount: list.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 10),
-                itemBuilder: (_, i) => _GoalCard(p: list[i]),
-              ),
+            : Column(children: [
+                Expanded(
+                  child: ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    itemCount: list.length,
+                    itemBuilder: (_, i) {
+                      final id = list[i].goal.id;
+                      return _GoalCard(
+                        key: ValueKey(id),
+                        p: list[i],
+                        open: _openCards.contains(id),
+                        onToggle: () => setState(() {
+                          if (!_openCards.remove(id)) _openCards.add(id);
+                        }),
+                      );
+                    },
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
+                      onPressed: () => showGoalForm(context),
+                      icon: const Icon(Icons.add),
+                      label: const Text(GoalsStrings.add),
+                    ),
+                  ),
+                ),
+              ]),
+       ),
       ),
     );
   }
 }
 
 class _GoalCard extends StatelessWidget {
-  const _GoalCard({required this.p});
+  const _GoalCard({super.key, required this.p, required this.open, required this.onToggle});
   final GoalProgress p;
+  final bool open;
+  final VoidCallback onToggle;
+
+  /// The one line under the title: this week in the goal's own unit(s).
+  String get _summary {
+    if (p.completed) return GoalsStrings.completed;
+    final what = [
+      if (p.target > 0) GoalsStrings.weekMinutes(p.doneMin, p.target),
+      if (p.targetPages > 0) GoalsStrings.weekPages(p.donePages, p.targetPages),
+    ];
+    return what.isEmpty ? GoalsStrings.noTarget : GoalsStrings.thisWeek(what.join(' · '));
+  }
+
+  Widget _bar(BuildContext context, double value) {
+    final theme = Theme.of(context);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(6),
+      child: LinearProgressIndicator(
+        value: value,
+        minHeight: 8,
+        backgroundColor: theme.brightness == Brightness.light ? kTrack : theme.colorScheme.surfaceContainerHighest,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final g = p.goal;
-    return Card(
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      child: Opacity(
-        opacity: g.active ? 1 : 0.6,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(child: Text(g.title, style: Theme.of(context).textTheme.titleMedium)),
-              Text(g.domain.labelAr, style: TextStyle(color: cs.primary, fontSize: 12)),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.edit_outlined, size: 20),
-                onPressed: () => showGoalForm(context, goal: g),
-              ),
-            ]),
-            const SizedBox(height: 6),
-            if (!p.usesPages) ...[
-              // minutes goal: exactly as before
-              if (p.target > 0) ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: LinearProgressIndicator(value: p.fraction, minHeight: 8),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  p.completed ? GoalsStrings.completed : '${GoalsStrings.progress(p.doneMin, p.target)} · ${GoalsStrings.remaining(p.remaining)}',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ] else
-                Text(GoalsStrings.noTarget, style: Theme.of(context).textTheme.bodySmall),
-              const SizedBox(height: 2),
-              Text(GoalsStrings.todayTotal(p.todayMin), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.primary)),
-            ] else ...[
-              if (p.target <= 0 && p.targetPages <= 0)
-                Text(GoalsStrings.noTarget, style: Theme.of(context).textTheme.bodySmall),
-              if (p.target > 0) ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: LinearProgressIndicator(value: p.minutesFraction, minHeight: 8),
-                ),
-                const SizedBox(height: 4),
-                Text('${GoalsStrings.progress(p.doneMin, p.target)} · ${GoalsStrings.remaining(p.remaining)}', style: Theme.of(context).textTheme.bodySmall),
-                const SizedBox(height: 6),
-              ],
-              if (p.targetPages > 0) ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: LinearProgressIndicator(value: p.pagesFraction, minHeight: 8),
-                ),
-                const SizedBox(height: 4),
-                Text('${PagesStrings.progressPages(p.donePages, p.targetPages)} · ${PagesStrings.remainingPages(p.remainingPages)}', style: Theme.of(context).textTheme.bodySmall),
-              ],
-              if (p.completed) Text(GoalsStrings.completed, style: Theme.of(context).textTheme.bodySmall),
-              const SizedBox(height: 2),
-              Text(
-                p.usesMinutes
-                    ? '${GoalsStrings.todayTotal(p.todayMin)} · ${PagesStrings.pagesOf(p.todayPages)}'
-                    : PagesStrings.todayPagesOnly(p.todayPages),
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.primary),
-              ),
-            ],
-            const SizedBox(height: 8),
-            _QuickLogRow(goal: g),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton.icon(
-                onPressed: () => showActivityLogSheet(context, g),
-                icon: const Icon(Icons.history, size: 18),
-                label: const Text(GoalsStrings.logHistory),
+    return Opacity(
+      opacity: g.active ? 1 : 0.6,
+      child: Card(
+        margin: const EdgeInsets.only(bottom: 8),
+        clipBehavior: Clip.antiAlias,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          // closed: the two lines of the design; a tap shows progress, quick log, history and edit
+          InkWell(
+            onTap: onToggle,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 80),
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(start: 14, end: 10, top: 8, bottom: 8),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(g.title, style: kCardTitleStyle),
+                      const SizedBox(height: 2),
+                      Text(_summary, style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant)),
+                    ]),
+                  ),
+                  Icon(open ? Icons.expand_less : Icons.expand_more, size: 20, color: cs.onSurfaceVariant),
+                ]),
               ),
             ),
-          ]),
-        ),
+          ),
+          if (open)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Expanded(child: Text(g.domain.labelAr, style: TextStyle(color: cs.primary, fontSize: 12))),
+                  IconButton(
+                    tooltip: GoalsStrings.edit,
+                    icon: const Icon(Icons.edit_outlined, size: 20),
+                    onPressed: () => showGoalForm(context, goal: g),
+                  ),
+                ]),
+                const SizedBox(height: 6),
+                if (!p.usesPages) ...[
+                  // minutes goal: exactly as before
+                  if (p.target > 0) ...[
+                    _bar(context, p.fraction),
+                    const SizedBox(height: 6),
+                    Text(
+                      p.completed ? GoalsStrings.completed : '${GoalsStrings.progress(p.doneMin, p.target)} · ${GoalsStrings.remaining(p.remaining)}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ] else
+                    Text(GoalsStrings.noTarget, style: Theme.of(context).textTheme.bodySmall),
+                  const SizedBox(height: 2),
+                  Text(GoalsStrings.todayTotal(p.todayMin), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.primary)),
+                ] else ...[
+                  if (p.target <= 0 && p.targetPages <= 0)
+                    Text(GoalsStrings.noTarget, style: Theme.of(context).textTheme.bodySmall),
+                  if (p.target > 0) ...[
+                    _bar(context, p.minutesFraction),
+                    const SizedBox(height: 4),
+                    Text('${GoalsStrings.progress(p.doneMin, p.target)} · ${GoalsStrings.remaining(p.remaining)}', style: Theme.of(context).textTheme.bodySmall),
+                    const SizedBox(height: 6),
+                  ],
+                  if (p.targetPages > 0) ...[
+                    _bar(context, p.pagesFraction),
+                    const SizedBox(height: 4),
+                    Text('${PagesStrings.progressPages(p.donePages, p.targetPages)} · ${PagesStrings.remainingPages(p.remainingPages)}', style: Theme.of(context).textTheme.bodySmall),
+                  ],
+                  if (p.completed) Text(GoalsStrings.completed, style: Theme.of(context).textTheme.bodySmall),
+                  const SizedBox(height: 2),
+                  Text(
+                    p.usesMinutes
+                        ? '${GoalsStrings.todayTotal(p.todayMin)} · ${PagesStrings.pagesOf(p.todayPages)}'
+                        : PagesStrings.todayPagesOnly(p.todayPages),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.primary),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                _QuickLogRow(goal: g),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    onPressed: () => showActivityLogSheet(context, g),
+                    icon: const Icon(Icons.history, size: 18),
+                    label: const Text(GoalsStrings.logHistory),
+                  ),
+                ),
+              ]),
+            ),
+        ]),
       ),
     );
   }

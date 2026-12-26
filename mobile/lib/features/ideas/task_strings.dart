@@ -18,6 +18,7 @@ class TaskStrings {
   static const groupHint = 'مثلاً: مشتريات';
   static const save = 'حفظ';
   static const editMoment = 'الموعد والتذكير';
+  static const options = 'خيارات المهمة';
   static const momentIncomplete = 'اختر التاريخ أو الوقت أولاً';
 
   // many tasks

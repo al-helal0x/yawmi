@@ -81,6 +81,7 @@ export const strings = {
   taskDue: 'الموعد (اختياري)',
   taskDueOverdue: (d: string) => `متأخرة منذ ${d}`,
   taskDueToday: 'اليوم',
+  taskNoDue: 'دون موعد',
   taskDueOn: (d: string) => `الموعد ${d}`,
   taskClearDue: 'إزالة الموعد',
   taskDelete: 'حذف',

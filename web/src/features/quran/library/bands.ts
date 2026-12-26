@@ -4,7 +4,7 @@ import { strings as s } from './strings';
 
 export const BAND_NAME: Record<Band, string> = { solid: s.solid, due: s.due, weak: s.weak };
 export const BAND_STYLE: Record<Band, string> = {
-  solid: 'bg-emerald-100 text-emerald-900',
-  due: 'bg-amber-100 text-amber-900',
-  weak: 'bg-orange-200 text-orange-950',
+  solid: 'bg-brand text-white',
+  due: 'bg-brand-mid text-ink',
+  weak: 'bg-warn text-ink',
 };

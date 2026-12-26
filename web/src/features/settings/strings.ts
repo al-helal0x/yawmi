@@ -23,6 +23,9 @@ export const WEEK_START_OPTIONS: { value: number; label: string }[] = [
 ];
 
 export const strings = {
+  prayerTimes: 'توقيت الصلوات',
+  prayerTimesHint: 'الأذان والإقامة ومدة كل صلاة',
+  coordinates: 'الإحداثيات',
   settingsTitle: 'الإعدادات',
   groups: {
     names: { account: 'الحساب', location: 'الموقع والصلاة', day: 'اليوم والنوم', reminders: 'التذكيرات والتتبع', data: 'البيانات والمزامنة' },

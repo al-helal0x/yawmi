@@ -1,11 +1,12 @@
 // OWNER: Member 5. Mobile dashboard (★ widgets of dashboard_spec.md): KPI, time donut, daily bars,
-// goal progress, sleep adherence, insights. One column, cards with 14px corners, every chart has an empty state.
+// goal progress, sleep adherence, insights. One column, cards with kCardRadius corners, every chart has an empty state.
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../shared/enums.dart';
 import '../../shared/theme.dart';
+import '../ideas/notebook_card.dart';
 import '../sleep/adherence_chart.dart';
 import '../sleep/sleep_strings.dart';
 import 'stats_compute.dart';
@@ -37,29 +38,31 @@ class StatsPage extends ConsumerWidget {
     final async = ref.watch(statsDataProvider);
     final offset = ref.watch(statsWeekOffsetProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text(StatsStrings.title)),
-      body: async.when(
+      // no AppBar: the section has one title, above the tabs (contracts/visual_style.md)
+      body: SafeArea(
+       child: async.when(
         skipLoadingOnReload: true,
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => _LoadProblem(onRetry: () => ref.invalidate(statsDataProvider)),
         data: (d) => ListView(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
           children: [
             _WeekBar(weekStart: d.weekStart, isCurrent: offset == 0),
             const SizedBox(height: 8),
             _KpiGrid(d: d),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             _InsightsCard(d: d),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             _TimeDonutCard(d: d),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             _DailyCard(d: d),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             _GoalsCard(d: d),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             _SleepCard(d: d),
           ],
         ),
+       ),
       ),
     );
   }
@@ -126,11 +129,10 @@ class _ChartCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: Theme.of(context).textTheme.titleMedium),
+          Text(title, style: kCardTitleStyle),
           if (caption != null) Text(caption!, style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 12),
           child,
@@ -226,7 +228,6 @@ class _KpiCard extends StatelessWidget {
     const green = Color(0xFF16A34A);
     return Card(
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -443,7 +444,7 @@ class _GoalsCard extends StatelessWidget {
                     SizedBox(
                       height: 14,
                       child: Stack(children: [
-                        Container(decoration: BoxDecoration(color: cs.outlineVariant, borderRadius: BorderRadius.circular(7))),
+                        Container(decoration: BoxDecoration(color: Theme.of(context).brightness == Brightness.light ? kTrack : cs.surfaceContainerHighest, borderRadius: BorderRadius.circular(7))),
                         FractionallySizedBox(
                           alignment: AlignmentDirectional.centerStart,
                           widthFactor: g.fraction,

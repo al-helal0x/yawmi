@@ -50,45 +50,84 @@ class _DayTasksCardState extends ConsumerState<DayTasksCard> {
     final open = _tomorrow ? lists.tomorrow : lists.today;
     final done = doneInTab(lists.doneToday, tomorrowTab: _tomorrow, tomorrowIso: tomorrowIso);
 
+    final light = theme.brightness == Brightness.light;
+    final muted = theme.colorScheme.onSurfaceVariant;
+
     Widget tile(Idea i, {required bool checked}) {
       final marks = [
         if (!checked && isUrgent(i)) ScheduleStrings.taskUrgent,
         if (!checked && isDueByToday(i, todayIso)) ScheduleStrings.taskDue,
+        if (checked) ScheduleStrings.done,
       ];
       return CheckboxListTile(
         key: ValueKey('day-task-${i.id}'),
         dense: true,
         contentPadding: EdgeInsets.zero,
         controlAffinity: ListTileControlAffinity.leading,
+        activeColor: theme.colorScheme.primary,
         value: checked,
         onChanged: (_) => _toggle(i),
-        title: Text(i.title, style: TextStyle(decoration: checked ? TextDecoration.lineThrough : null)),
-        subtitle: marks.isEmpty
+        title: Text(i.title, style: TextStyle(fontSize: 14, color: checked ? muted : null, decoration: checked ? TextDecoration.lineThrough : null)),
+        secondary: marks.isEmpty
             ? null
-            : Text(marks.join(' · '), style: TextStyle(color: isUrgent(i) ? theme.colorScheme.error : kBrand, fontSize: 12, fontWeight: FontWeight.w600)),
+            : Text(marks.join(' · '), style: TextStyle(fontSize: 12, color: !checked && isUrgent(i) ? theme.colorScheme.error : muted)),
       );
     }
+
+    /// One half of the «اليوم / غداً» switch.
+    Widget segment(String label, bool tomorrow) {
+      final selected = _tomorrow == tomorrow;
+      final radius = BorderRadius.circular(8);
+      return Semantics(
+        button: true,
+        selected: selected,
+        child: Material(
+          color: selected ? (light ? Colors.white : theme.colorScheme.surface) : Colors.transparent,
+          borderRadius: radius,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: () => setState(() => _tomorrow = tomorrow),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 44, minWidth: 52),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Center(
+                widthFactor: 1,
+                child: Text(label, style: TextStyle(fontSize: 13, color: selected ? theme.colorScheme.primary : muted, fontWeight: selected ? FontWeight.w700 : FontWeight.w400)),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final linkStyle = TextButton.styleFrom(foregroundColor: muted, minimumSize: const Size(44, 44), textStyle: const TextStyle(fontSize: 12));
 
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            Expanded(child: Text(ScheduleStrings.tasksCardTitle, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700))),
-            TextButton(onPressed: () => context.go('/tasks'), child: const Text(ScheduleStrings.tasksAll)),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            const Text(ScheduleStrings.tasksCardTitle, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+            Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(color: light ? kTrack : theme.colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(10)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                segment(ScheduleStrings.tasksTabToday, false),
+                const SizedBox(width: 4),
+                segment(ScheduleStrings.tasksTabTomorrow, true),
+              ]),
+            ),
+            TextButton(key: const Key('day-task-new'), style: linkStyle, onPressed: () => context.go('/tasks?new=1'), child: const Text(ScheduleStrings.tasksNew)),
           ]),
-          Wrap(spacing: 8, children: [
-            ChoiceChip(label: const Text(ScheduleStrings.tasksTabToday), selected: !_tomorrow, onSelected: (_) => setState(() => _tomorrow = false)),
-            ChoiceChip(label: const Text(ScheduleStrings.tasksTabTomorrow), selected: _tomorrow, onSelected: (_) => setState(() => _tomorrow = true)),
-          ]),
+          const SizedBox(height: 4),
           if (open.isEmpty && done.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text(ScheduleStrings.tasksTabEmpty)),
           for (final i in open.take(_maxShown)) tile(i, checked: false),
           if (open.length > _maxShown) Text(ScheduleStrings.tasksMore(open.length - _maxShown), style: theme.textTheme.bodySmall),
           for (final i in done) tile(i, checked: true),
           Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton(key: const Key('day-task-new'), onPressed: () => context.go('/tasks?new=1'), child: const Text(ScheduleStrings.tasksNew)),
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton(style: linkStyle, onPressed: () => context.go('/tasks'), child: const Text(ScheduleStrings.tasksAll)),
           ),
         ]),
       ),

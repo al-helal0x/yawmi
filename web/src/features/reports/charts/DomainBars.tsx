@@ -3,6 +3,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { GoalDomainLabelAr, GoalDomainValues } from '@/shared/types/enums';
 import type { WeeklyReport } from '../compute';
 import { strings as s } from '../strings';
+import { BRAND } from '../palette';
 
 export default function DomainBars({ report }: { report: WeeklyReport }) {
   const data = GoalDomainValues.map((d) => ({ name: GoalDomainLabelAr[d], min: report.by_domain[d] ?? 0 }));
@@ -14,7 +15,7 @@ export default function DomainBars({ report }: { report: WeeklyReport }) {
           <XAxis dataKey="name" fontSize={12} />
           <YAxis fontSize={11} allowDecimals={false} />
           <Tooltip formatter={(v: number) => [`${v} ${s.minutes}`, s.done]} />
-          <Bar dataKey="min" fill="#0f766e" radius={[6, 6, 0, 0]} />
+          <Bar dataKey="min" fill={BRAND} radius={[6, 6, 0, 0]} />
         </BarChart>
       </ResponsiveContainer>
     </div>

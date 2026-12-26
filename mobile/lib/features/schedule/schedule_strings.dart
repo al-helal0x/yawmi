@@ -41,14 +41,18 @@ class ScheduleStrings {
   static const lateOtherHint = 'بالدقائق (1 إلى 180)';
   static const lateFixed = 'ثابت';
   static const lateFlexible = 'مرن';
-  static String lateNewTime(String range) => 'يصبح $range';
+  static String lateMoved(String before, String after) => '$before ← $after';
+  static String lateSame(String time) => 'كما هي · $time';
+  static const latePreview = 'هكذا يصير باقي يومك';
+  static const lateNote = 'المواعيد الثابتة والصلوات لا تتحرك، والفراغ يمتص التأخير. تغيير اليوم وحده.';
   static const lateNoRoom = 'لم يبق لها وقت';
   static const lateNoChange = 'لا تتغير أي كتلة';
   static const lateApply = 'طبّق';
   static const lateApplied = 'طُبّقت المواعيد الجديدة';
 
   // steps and progress (contracts/today_v2.md §2)
-  static const stepsTitle = 'خطوات اليوم';
+  static const stepsTitle = 'روتينك';
+  static const stepsAll = 'اعرض الكل';
   static const stepDone = 'تم';
   static const stepNow = 'الآن';
   static const stepUpcoming = 'قادم';
@@ -57,6 +61,8 @@ class ScheduleStrings {
 
   // now card (contracts/today_v2.md §1)
   static const nowSkip = 'تخطَّ';
+  static const nowLabel = 'الآن';
+  static String nowLeft(String duration) => 'الآن · بقي $duration';
   static const undo = 'تراجع';
   static String nowDoneSaved(String title) => 'تم: $title';
   static String nowSkippedSaved(String title) => 'تخطَّيت: $title';

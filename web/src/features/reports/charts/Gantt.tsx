@@ -4,6 +4,7 @@ import type { GanttRow } from '../compute';
 import Widget from '../Widget';
 import { strings as s } from '../strings';
 import { prayerStrings } from '../strings.prayer';
+import { BRAND, GRID } from '../palette';
 
 /** display label of a block kind; the prayer account is shown as «الصلاة وما يتصل بها» (contract §8.4) */
 const kindLabel = (k: BlockKind) => (k === 'prayer' ? prayerStrings.prayerAndRelated : BlockKindLabelAr[k]);
@@ -21,14 +22,14 @@ export default function Gantt({ rows, prayerMissing, className }: { rows: GanttR
         <div dir="ltr" style={{ minWidth: 560 }}>
           <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={s.gantt} fontFamily="Tajawal, system-ui, sans-serif">
             {[0, 3, 6, 9, 12, 15, 18, 21, 24].map((h) => (
-              <g key={h}><line x1={x(h * 60)} x2={x(h * 60)} y1={TOP - 4} y2={H - 6} stroke="#e2e8f0" strokeWidth={1} /><text x={x(h * 60)} y={12} fontSize={11} textAnchor="middle" fill="#64748b">{String(h % 24).padStart(2, '0')}</text></g>
+              <g key={h}><line x1={x(h * 60)} x2={x(h * 60)} y1={TOP - 4} y2={H - 6} stroke={GRID} strokeWidth={1} /><text x={x(h * 60)} y={12} fontSize={11} textAnchor="middle" fill="#64748b">{String(h % 24).padStart(2, '0')}</text></g>
             ))}
             {rows.map((r, i) => {
               const y = TOP + i * ROW;
               return (
                 <g key={r.date}>
                   <text x={LABEL - 8} y={y + ROW / 2 + 4} fontSize={12} textAnchor="end" fill="#0f172a">{s.weekdayShort(r.date)} <tspan fill="#64748b" fontSize={10}>{r.date.slice(8)}</tspan></text>
-                  <rect x={X0} y={y + 2} width={X1 - X0} height={ROW - 4} rx={6} fill="#f8fafc" />
+                  <rect x={X0} y={y + 2} width={X1 - X0} height={ROW - 4} rx={6} fill="#eef2f1" />
                   {r.segments.filter((g) => g.type === 'gap').map((g, k) => (
                     <rect key={`g${k}`} x={x(g.startMin)} y={y + 4} width={Math.max(2, x(g.endMin) - x(g.startMin))} height={ROW - 8} rx={5} fill="#16a34a" fillOpacity={0.07} stroke="#16a34a" strokeWidth={1.2} strokeDasharray="4 3"><title>{`${s.ganttGap} ${hhmm(g.startMin)}–${hhmm(g.endMin)}`}</title></rect>
                   ))}
@@ -36,7 +37,7 @@ export default function Gantt({ rows, prayerMissing, className }: { rows: GanttR
                     <rect key={`b${k}`} x={x(g.startMin)} y={y + 5} width={Math.max(2, x(g.endMin) - x(g.startMin))} height={ROW - 10} rx={5} fill={BLOCK_KIND_COLORS[g.kind as BlockKind]} fillOpacity={0.92}><title>{`${g.title} — ${kindLabel(g.kind as BlockKind)} ${hhmm(g.startMin)}–${hhmm(g.endMin)}`}</title></rect>
                   ))}
                   {r.prayers.map((p) => (
-                    <g key={p.name}><line x1={x(p.min)} x2={x(p.min)} y1={y + 2} y2={y + ROW - 2} stroke="#0f766e" strokeWidth={1.5} strokeDasharray="2 2" /><circle cx={x(p.min)} cy={y + 5} r={3} fill="#0f766e"><title>{`${PrayerNameLabelAr[p.name]} ${hhmm(p.min)}`}</title></circle></g>
+                    <g key={p.name}><line x1={x(p.min)} x2={x(p.min)} y1={y + 2} y2={y + ROW - 2} stroke={BRAND} strokeWidth={1.5} strokeDasharray="2 2" /><circle cx={x(p.min)} cy={y + 5} r={3} fill={BRAND}><title>{`${PrayerNameLabelAr[p.name]} ${hhmm(p.min)}`}</title></circle></g>
                   ))}
                 </g>
               );

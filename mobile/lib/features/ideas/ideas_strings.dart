@@ -76,7 +76,7 @@ class IdeasStrings {
   static const tasksAddHint = 'أضف مهمة…';
   static const tasksAdd = 'إضافة';
   static const tasksEmptyTitle = 'لا توجد مهام';
-  static const tasksEmptyHint = 'اكتب عنوان المهمة في الحقل أعلاه وأضفها بضغطة';
+  static const tasksEmptyHint = 'اكتب عنوان المهمة في الحقل أدناه وأضفها بضغطة';
   static const tasksNoneOpen = 'كل المهام منجزة ✓';
   static const tasksDone = 'المنجزة';
   static const taskUrgent = 'مستعجلة';

@@ -10,10 +10,10 @@ class SettingsStrings {
   // the groups of /settings
   static const groupAccount = 'الحساب';
   static const groupLocation = 'الموقع والصلاة';
-  static const groupDay = 'اليوم والنوم';
+  static const groupDay = 'يومي';
   static const groupReminders = 'التذكيرات والتتبع';
   static const groupAppearance = 'المظهر';
-  static const groupData = 'البيانات والمزامنة';
+  static const groupData = 'بياناتي';
   static const marginShort = 'هامش';
   static const trackingShort = 'التتبع';
   static const fieldShort = 'الميداني';
@@ -21,7 +21,7 @@ class SettingsStrings {
   static const off = 'متوقف';
   static const backupShort = 'النسخ والتصدير';
   static const noticeNoLocation = 'لم يُحدَّد الموقع بعد.';
-  static const noticeZone = 'المنطقة الزمنية المحفوظة تختلف عن توقيت هذا الجهاز.';
+  static const noticeZone = 'المنطقة الزمنية المحفوظة تختلف عن منطقة جهازك. راجعها.';
   static const saved = 'تم الحفظ';
 
   static const profile = 'الملف الشخصي';
@@ -30,14 +30,16 @@ class SettingsStrings {
   static const city = 'المدينة';
   static const latitude = 'خط العرض';
   static const longitude = 'خط الطول';
-  static const useMyLocation = 'استخدام موقعي الحالي';
+  static const useMyLocation = 'حدّد موقعي';
   static const locationDenied = 'لم يُسمح بالوصول إلى الموقع، أدخل الإحداثيات يدوياً';
   static const locationFailed = 'تعذّر تحديد الموقع، أدخل الإحداثيات يدوياً';
   static const locationRequired = 'أدخل خط العرض والطول (أو استخدم موقعك الحالي)';
   static const invalidNumber = 'قيمة غير صحيحة';
 
   static const prayer = 'مواقيت الصلاة';
-  static const prayerMethod = 'طريقة الحساب';
+  static const prayerMethod = 'طريقة حساب الصلاة';
+  static const prayerTiming = 'توقيت الصلوات';
+  static const prayerTimingHint = 'الأذان والإقامة ومدة كل صلاة';
   static const timezone = 'المنطقة الزمنية';
 
   static const schedule = 'الجدول';

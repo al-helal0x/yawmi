@@ -39,9 +39,9 @@ export default function SleepForm({ log, onClose }: { log?: SleepLog; onClose: (
         <Textarea label={s.fNotes} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
         <ErrorNote error={err || null} />
         <div className="flex items-center gap-2">
-          <Button type="submit" disabled={save.isPending}>{s.save}</Button>
-          <Button type="button" variant="ghost" onClick={onClose}>{s.cancel}</Button>
-          {log && <Button type="button" variant="danger" className="ms-auto" onClick={() => { if (window.confirm(s.confirmDelete)) del.mutate(log.id, { onSuccess: onClose }); }}>{s.delete}</Button>}
+          <Button type="submit" className="min-h-11" disabled={save.isPending}>{s.save}</Button>
+          <Button type="button" variant="ghost" className="min-h-11" onClick={onClose}>{s.cancel}</Button>
+          {log && <Button type="button" variant="danger" className="ms-auto min-h-11" onClick={() => { if (window.confirm(s.confirmDelete)) del.mutate(log.id, { onSuccess: onClose }); }}>{s.delete}</Button>}
         </div>
       </form>
     </Modal>

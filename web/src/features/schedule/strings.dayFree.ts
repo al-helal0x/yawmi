@@ -1,5 +1,6 @@
 // OWNER: Member 2 — Arabic strings of the today/tomorrow tasks (§4) and «ماذا أفعل؟» (§5).
 export const DAY_TASKS = {
+  doneLabel: 'تم',
   title: 'المهام',
   today: 'اليوم',
   tomorrow: 'غداً',

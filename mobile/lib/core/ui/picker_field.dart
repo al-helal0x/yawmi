@@ -1,6 +1,8 @@
 // OWNER: Member 4. Version-proof "dropdown": a tappable field that opens a bottom sheet with the options.
 import 'package:flutter/material.dart';
 
+import '../../shared/theme.dart';
+
 class PickerField<T> extends StatelessWidget {
   const PickerField({
     super.key,
@@ -10,6 +12,7 @@ class PickerField<T> extends StatelessWidget {
     required this.onChanged,
     this.labelOf,
     this.icon,
+    this.labelAbove = false,
   });
 
   final String label;
@@ -18,6 +21,9 @@ class PickerField<T> extends StatelessWidget {
   final ValueChanged<T> onChanged;
   final String Function(T)? labelOf;
   final IconData? icon;
+
+  /// The label above a white box, with no icons (screen 07).
+  final bool labelAbove;
 
   String _text(T v) => labelOf != null ? labelOf!(v) : v.toString();
 
@@ -46,8 +52,32 @@ class PickerField<T> extends StatelessWidget {
     if (picked != null) onChanged(picked.value); // boxed so a nullable option ("none") can be told apart from dismissing
   }
 
+  Widget _boxed(BuildContext context) {
+    final theme = Theme.of(context);
+    final radius = BorderRadius.circular(kButtonRadius);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(label, style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurfaceVariant)),
+      const SizedBox(height: 4),
+      Material(
+        color: theme.brightness == Brightness.light ? Colors.white : theme.colorScheme.surfaceContainer,
+        shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: theme.colorScheme.outlineVariant)),
+        child: InkWell(
+          borderRadius: radius,
+          onTap: () => _open(context),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            alignment: AlignmentDirectional.centerStart,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Text(value == null ? '—' : _text(value as T), style: const TextStyle(fontSize: 15)),
+          ),
+        ),
+      ),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (labelAbove) return _boxed(context);
     return InkWell(
       borderRadius: BorderRadius.circular(14),
       onTap: () => _open(context),

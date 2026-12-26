@@ -3,13 +3,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../shared/theme.dart';
 import '../quran/ward/quran_ward_logic.dart';
 import '../quran/ward/quran_ward_providers.dart';
 import '../quran/ward/quran_ward_strings.dart';
 
 class QuranWardCard extends ConsumerStatefulWidget {
-  const QuranWardCard({super.key});
+  const QuranWardCard({super.key, this.heading});
+
+  /// A section title drawn inside the card («يحتاجك اليوم»).
+  final String? heading;
 
   @override
   ConsumerState<QuranWardCard> createState() => _QuranWardCardState();
@@ -28,12 +30,9 @@ class _QuranWardCardState extends ConsumerState<QuranWardCard> with QuranTodaySt
     ];
     final route = day.hasSegments ? '/quran/today' : '/quran';
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      clipBehavior: Clip.antiAlias,
-      child: ListTile(
-        leading: const Icon(Icons.auto_stories_outlined, color: kBrand),
-        title: const Text(QuranWardStrings.cardTitle, style: TextStyle(fontWeight: FontWeight.w700)),
+    final heading = widget.heading;
+    final row = ListTile(
+        title: const Text(QuranWardStrings.cardTitle, style: TextStyle(fontSize: 15)),
         subtitle: !day.hasSegments
             ? const Text(QuranWardStrings.addMemorised)
             : day.isListEmpty
@@ -44,7 +43,19 @@ class _QuranWardCardState extends ConsumerState<QuranWardCard> with QuranTodaySt
                   ]),
         trailing: const Icon(Icons.chevron_left),
         onTap: () => context.go(route),
-      ),
+    );
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (heading != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+            child: Text(heading, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          ),
+        row,
+      ]),
     );
   }
 }

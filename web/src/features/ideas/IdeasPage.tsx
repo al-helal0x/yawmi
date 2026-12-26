@@ -1,16 +1,15 @@
 // Member 3 — ideas inbox: status tabs, kind/tag filters, RPC search, pin & priority.
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { IdeaKindLabelAr, IdeaKindValues, IdeaStatusLabelAr, IdeaStatusValues, type IdeaKind, type IdeaStatus } from '@/shared/types/enums';
 import type { Idea } from '@/shared/types/entities';
-import { Button, EmptyState, PageHeader, Spinner } from '@/shared/ui';
+import { Button, EmptyState, Spinner } from '@/shared/ui';
 import IdeaCard from './IdeaCard';
 import { openQuickCapture } from './QuickCapture';
 import { useOpenOnNew } from './openOnNew';
 import { allTags, countByStatus, filterIdeas, sortIdeas } from './filter';
 import { ideaPayload, useDebounced, useIdeaSearch, useIdeas, useSaveIdea } from './hooks';
-import { Chip, ErrorNote } from './ui';
+import { Chip, ErrorNote, cardClass, fieldClass } from './ui';
 import { strings as s } from './strings';
 
 export default function IdeasPage() {
@@ -33,16 +32,17 @@ export default function IdeasPage() {
   const filtered = q.trim() !== '' || kind !== 'all' || tags.length > 0;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <PageHeader title={s.title} actions={<div className="flex items-center gap-3"><Link to="/tasks" className="text-sm text-brand">{s.tasksLink}</Link><Button onClick={openQuickCapture}>{s.add}</Button></div>} />
-
-      <div className="relative">
-        <Search size={16} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={s.search} aria-label={s.search}
-          className="w-full rounded-xl border border-slate-200 bg-white py-2 pe-3 ps-9 text-sm outline-none focus:border-brand" />
+    <div className="mx-auto max-w-3xl space-y-3">
+      <div className="flex gap-2">
+        <div className="relative min-w-0 flex-1">
+          <Search size={16} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={s.search} aria-label={s.search}
+            className={`${fieldClass} !ps-9`} />
+        </div>
+        <Button className="min-h-11 shrink-0" onClick={openQuickCapture}>{s.add}</Button>
       </div>
       {search.loading && <div className="text-sm text-muted">{s.searching}</div>}
-      {search.failed && <div className="text-sm text-amber-600">{s.searchError}</div>}
+      {search.failed && <div className="text-sm text-muted">{s.searchError}</div>}
 
       <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label={s.status}>
         {IdeaStatusValues.map((v) => (
@@ -61,9 +61,9 @@ export default function IdeasPage() {
 
       <ErrorNote error={error ?? save.error} />
       {isLoading ? <Spinner /> : visible.length === 0 ? (
-        filtered ? <EmptyState title={s.emptyFiltered} hint={s.emptyFilteredHint} /> : <EmptyState title={s.empty} hint={s.emptyHint} />
+        <div className={cardClass}>{filtered ? <EmptyState title={s.emptyFiltered} hint={s.emptyFilteredHint} /> : <EmptyState title={s.empty} hint={s.emptyHint} />}</div>
       ) : (
-        <ul className="space-y-3">
+        <ul className="space-y-2">
           {visible.map((i) => (
             <li key={i.id}>
               <IdeaCard idea={i}

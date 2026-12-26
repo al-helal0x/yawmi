@@ -3,14 +3,14 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { PrayerNameLabelAr, PrayerNameValues, type PrayerName, IdeaKindLabelAr, IdeaKindValues, IdeaStatusLabelAr, IdeaStatusValues, GoalDomainLabelAr, GoalDomainValues, type GoalDomain, type IdeaKind, type IdeaStatus } from '@/shared/types/enums';
 import type { Idea } from '@/shared/types/entities';
-import { Button, Card, EmptyState, Input, PageHeader, Spinner } from '@/shared/ui';
+import { Button, EmptyState, Input, Spinner } from '@/shared/ui';
 import { useRows, useUpsertRow } from '@/shared/lib/useTable';
 import { usePrayerTimes } from '@/features/prayer/usePrayerTimes';
 import { addMinutes, hhmmOn, toISODate } from '@/shared/lib/time';
 import { ideaPayload, useDeleteIdea, useIdeas, useSaveIdea } from './hooks';
 import { parseTags } from './filter';
 import { detailRemindColumns } from './taskMoment';
-import { ErrorNote, Select, Textarea, toLocalInput } from './ui';
+import { ErrorNote, Select, Textarea, cardClass, toLocalInput } from './ui';
 import { strings as s } from './strings';
 
 const isHttp = (v: string) => /^https?:\/\/\S+$/i.test(v);
@@ -99,11 +99,11 @@ function Editor({ idea, onGone }: { idea: Idea; onGone: () => void }) {
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
-      <Link to="/ideas" className="text-sm text-brand">← {s.back}</Link>
-      <PageHeader title={idea.title} />
+    <div className="mx-auto max-w-2xl space-y-3">
+      <Link to="/ideas" className="inline-flex min-h-11 items-center text-sm text-brand">← {s.back}</Link>
+      <h2 className="break-words text-[15px] font-bold">{idea.title}</h2>
       {kind === 'task' && <div className="rounded-xl bg-brand-light p-3 text-sm text-brand-dark">{s.taskHint}</div>}
-      <Card className="space-y-3">
+      <div className={`${cardClass} space-y-3 p-3.5`}>
         <Input label={s.fieldTitle} value={title} onChange={(e) => setTitle(e.target.value)} />
         <Textarea label={s.fieldBody} rows={5} value={body} onChange={(e) => setBody(e.target.value)} />
         <div className="grid grid-cols-2 gap-3">
@@ -127,7 +127,7 @@ function Editor({ idea, onGone }: { idea: Idea; onGone: () => void }) {
         <Input label={s.tags} value={tags} onChange={(e) => setTags(e.target.value)} placeholder={s.captureTags} />
         <Input label={s.fieldLink} dir="ltr" inputMode="url" placeholder="https://" value={link} onChange={(e) => setLink(e.target.value)} />
         <Input label={s.fieldRemind} type="datetime-local" value={remind} onChange={(e) => setRemind(e.target.value)} />
-        <fieldset className="space-y-3 rounded-xl border border-slate-200 p-3" data-testid="prayer-reminder">
+        <fieldset className="space-y-3 rounded-xl border border-line p-3" data-testid="prayer-reminder">
           <legend className="px-1 text-sm font-medium">🕌 {s.remindPrayerTitle}</legend>
           <div className="grid grid-cols-3 gap-3">
             <Select label={s.remindPrayer} value={rPrayer} onChange={(e) => { const v = e.target.value as PrayerName | ''; setRPrayer(v); if (v && !rDate) setRDate(tomorrow()); }}>
@@ -142,14 +142,14 @@ function Editor({ idea, onGone }: { idea: Idea; onGone: () => void }) {
         </fieldset>
         <ErrorNote error={err || null} />
         <div className="flex items-center gap-2">
-          <Button onClick={onSave} disabled={save.isPending}>{s.save}</Button>
-          <Button variant="danger" onClick={onDelete}>{s.delete}</Button>
+          <Button className="min-h-11" onClick={onSave} disabled={save.isPending}>{s.save}</Button>
+          <Button className="min-h-11" variant="danger" onClick={onDelete}>{s.delete}</Button>
           {done && <span className="text-sm text-brand" aria-live="polite">✓ {s.saved}</span>}
         </div>
-      </Card>
+      </div>
 
-      <Card className="space-y-3">
-        <div className="font-medium">{s.toGoal}</div>
+      <div className={`${cardClass} space-y-3 p-3.5`}>
+        <div className="text-[15px] font-bold">{s.toGoal}</div>
         {linkedGoalId ? (
           <div className="text-sm">{s.goalLinked}{linkedGoal ? `: «${linkedGoal.title}»` : ''} — <Link to="/goals" className="text-brand">{s.goalOpen}</Link></div>
         ) : goalOpen ? (
@@ -165,7 +165,7 @@ function Editor({ idea, onGone }: { idea: Idea; onGone: () => void }) {
         ) : (
           <div className="flex items-center justify-between gap-2"><span className="text-sm text-muted">{s.toGoalHint}</span><Button onClick={() => setGoalOpen(true)}>{s.toGoal}</Button></div>
         )}
-      </Card>
+      </div>
     </div>
   );
 }
@@ -176,7 +176,7 @@ function PrayerPreview({ date, prayer, offset }: { date: string; prayer: PrayerN
   const { data, isLoading } = usePrayerTimes(date);
   if (isLoading) return <div className="text-xs text-muted">{s.remindLoading}</div>;
   const hhmm = data?.[prayer];
-  if (!hhmm) return <div className="text-xs text-amber-600">{s.remindNoTimes}</div>;
+  if (!hhmm) return <div className="text-xs text-muted">{s.remindNoTimes}</div>;
   const at = addMinutes(hhmmOn(date, hhmm.slice(0, 5)), offset);
   return <div className="text-sm text-brand" aria-live="polite">{s.remindWillAt(`${pad(at.getHours())}:${pad(at.getMinutes())}`, toISODate(at) === date ? PrayerNameLabelAr[prayer] : `${PrayerNameLabelAr[prayer]}، ${toISODate(at)}`)}</div>;
 }

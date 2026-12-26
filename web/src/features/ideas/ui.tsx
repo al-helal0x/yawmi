@@ -10,12 +10,12 @@ export function Modal({ title, onClose, children, wide = false }: { title: strin
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 z-[60] !m-0 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={ref} role="dialog" aria-modal="true" aria-label={title} dir="rtl"
-        className={`max-h-[92vh] w-full overflow-auto rounded-t-xl bg-surface p-4 shadow-xl sm:rounded-xl ${wide ? 'sm:max-w-2xl' : 'sm:max-w-md'}`}>
+        className={`max-h-[92vh] w-full overflow-auto rounded-t-2xl bg-surface p-4 shadow-xl sm:rounded-2xl ${wide ? 'sm:max-w-2xl' : 'sm:max-w-md'}`}>
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-lg font-bold">{title}</h2>
-          <button type="button" aria-label="إغلاق" onClick={onClose} className="rounded-lg p-1 text-muted hover:bg-slate-100"><X size={18} /></button>
+          <h2 className="text-[15px] font-bold">{title}</h2>
+          <button type="button" aria-label="إغلاق" onClick={onClose} className="flex h-11 w-11 items-center justify-center rounded-xl text-muted hover:bg-fill"><X size={18} /></button>
         </div>
         {children}
       </div>
@@ -23,7 +23,9 @@ export function Modal({ title, onClose, children, wide = false }: { title: strin
   );
 }
 
-const fieldCls = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand';
+const fieldCls = 'min-h-11 w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-brand';
+/** the notebook card: white, 16px corners, no shadow and no border (contracts/visual_style.md) */
+export const cardClass = 'rounded-2xl bg-surface';
 export function Select({ label, children, className = '', ...p }: SelectHTMLAttributes<HTMLSelectElement> & { label?: string }) {
   return (
     <label className="block text-sm">
@@ -45,7 +47,7 @@ export const fieldClass = fieldCls;
 export function Chip({ active, onClick, children }: { active?: boolean; onClick?: () => void; children: ReactNode }) {
   return (
     <button type="button" onClick={onClick}
-      className={`whitespace-nowrap rounded-full border px-3 py-1 text-sm transition ${active ? 'border-brand bg-brand text-white' : 'border-slate-200 bg-white text-ink hover:bg-brand-light'}`}>
+      className={`min-h-11 min-w-11 whitespace-nowrap rounded-xl border px-3 py-1 text-sm transition ${active ? 'border-brand bg-brand text-white' : 'border-line bg-surface text-ink hover:bg-brand-light'}`}>
       {children}
     </button>
   );
@@ -57,11 +59,11 @@ export function ErrorNote({ error }: { error: unknown }) {
   return <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{msg}</div>;
 }
 
-export function ProgressBar({ value, max, color = '#0f766e' }: { value: number; max: number; color?: string }) {
+export function ProgressBar({ value, max, color }: { value: number; max: number; color?: string }) {
   const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
   return (
-    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-      <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: color }} />
+    <div className="h-2 w-full overflow-hidden rounded-full bg-track" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+      <div className="h-full rounded-full bg-brand transition-all" style={{ width: `${pct}%`, background: color }} />
     </div>
   );
 }

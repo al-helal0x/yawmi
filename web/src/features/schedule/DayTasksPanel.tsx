@@ -25,14 +25,15 @@ export default function DayTasksPanel({ todayISO }: { todayISO: string }) {
 
   return (
     <section aria-label={S.title} data-testid="today-tasks">
-      <Card className="space-y-2">
+      <Card className="space-y-2 !rounded-2xl !border-0 !shadow-none">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex gap-1" role="group" aria-label={S.title}>
+          <h2 className="text-[15px] font-bold">{S.title}</h2>
+          <div className="flex gap-1 rounded-xl bg-track p-1" role="group" aria-label={S.title}>
             {(['today', 'tomorrow'] as const).map((t) => (
-              <Button key={t} variant={tab === t ? undefined : 'ghost'} className="!px-3 !py-1" aria-pressed={tab === t} onClick={() => setTab(t)}>{S[t]}</Button>
+              <button type="button" key={t} className={`min-h-11 min-w-[54px] rounded-[10px] text-sm ${tab === t ? 'bg-surface font-bold text-brand' : 'text-muted'}`} aria-pressed={tab === t} onClick={() => setTab(t)}>{S[t]}</button>
             ))}
           </div>
-          <Link to="/tasks?new=1" className="text-sm font-medium text-brand hover:underline">{S.add}</Link>
+          <Link to="/tasks?new=1" className="flex min-h-11 items-center text-xs text-muted">{S.add}</Link>
         </div>
         {failed && <p role="alert" className="text-xs text-red-600">{S.failed}</p>}
         {rows.length === 0 ? <p className="text-sm text-muted">{S.empty[tab]}</p> : (
@@ -40,10 +41,11 @@ export default function DayTasksPanel({ todayISO }: { todayISO: string }) {
             {rows.map((i) => {
               const done = i.status === 'done';
               return (
-                <li key={i.id} className="flex items-center gap-2 px-1 py-1">
-                  <input type="checkbox" className="h-4 w-4 shrink-0 accent-brand" checked={done} disabled={upsert.isPending}
+                <li key={i.id} className="flex min-h-12 items-center gap-3">
+                  <input type="checkbox" className="h-[22px] w-[22px] shrink-0 accent-brand" checked={done} disabled={upsert.isPending}
                     aria-label={done ? S.untick(i.title) : S.tick(i.title)} onChange={(e) => void tick(i, e.target.checked)} />
                   <span className={`min-w-0 flex-1 truncate text-sm ${done ? 'text-muted line-through' : ''}`}>{i.title}</span>
+                  {done && <span className="text-xs text-muted">{S.doneLabel}</span>}
                 </li>
               );
             })}

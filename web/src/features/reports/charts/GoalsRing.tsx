@@ -3,6 +3,7 @@ import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts';
 import { ProgressBar } from '../../ideas/ui';
 import { goalsProgress, type WeeklyReport } from '../compute';
 import { strings as s } from '../strings';
+import { BRAND, TRACK } from '../palette';
 
 export default function GoalsRing({ report }: { report: WeeklyReport }) {
   const { done, target, pct } = goalsProgress(report.goals);
@@ -14,7 +15,7 @@ export default function GoalsRing({ report }: { report: WeeklyReport }) {
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie data={data} dataKey="v" innerRadius={58} outerRadius={80} startAngle={90} endAngle={-270} stroke="none">
-              <Cell fill="#0f766e" /><Cell fill="#e2e8f0" />
+              <Cell fill={BRAND} /><Cell fill={TRACK} />
             </Pie>
           </PieChart>
         </ResponsiveContainer>

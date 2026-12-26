@@ -2,10 +2,11 @@
 import { useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { SleepLog } from '@/shared/types/entities';
-import { Button, Card, EmptyState, PageHeader, Spinner } from '@/shared/ui';
-import { ErrorNote, fmtDate, fmtMinutes, fmtTime } from '../ideas/ui';
+import { Button, EmptyState, Spinner } from '@/shared/ui';
+import { ErrorNote, cardClass, fmtDate, fmtMinutes, fmtTime } from '../ideas/ui';
 import { Link } from 'react-router-dom';
 import SleepForm from './SleepForm';
+import { ACCENT, BRAND, GRID } from '../reports/palette';
 import { PrayerNameLabelAr } from '@/shared/types/enums';
 import AdherenceChart from './AdherenceChart';
 import { sleepAdherence } from './sleepAdherence';
@@ -33,10 +34,10 @@ export default function SleepPage() {
 
   const adherenceCard = (
     <div data-testid="adherence-card">
-    <Card className="space-y-3">
-      <div className="flex items-baseline justify-between"><h2 className="font-medium">{ad.title}</h2>{hasTarget && <span className="text-xs text-muted">{ad.target}: <span dir="ltr">{targetText}</span></span>}</div>
+    <div className={`${cardClass} space-y-3 px-4 py-3.5`}>
+      <div className="flex items-baseline justify-between"><h2 className="text-[15px] font-bold">{ad.title}</h2>{hasTarget && <span className="text-xs text-muted">{ad.target}: <span dir="ltr">{targetText}</span></span>}</div>
       {!hasTarget ? (
-        <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{ad.setTargetHint} — <Link to="/settings" className="font-medium text-brand underline">{ad.setTarget}</Link></div>
+        <div className="rounded-xl bg-fill p-3 text-sm text-ink">{ad.setTargetHint} — <Link to="/settings" className="font-medium text-brand underline">{ad.setTarget}</Link></div>
       ) : adh.tracked_nights === 0 ? <div className="p-4 text-center text-sm text-muted">{ad.noNights}</div> : (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -50,53 +51,53 @@ export default function SleepPage() {
           <AdherenceChart nights={last14} targetBedtime={targets.target_bedtime} anchorLabel={targets.bedtime_prayer ? (targetText ?? undefined) : undefined} tolerance={targets.bedtime_tolerance_min} />
         </>
       )}
-    </Card>
+    </div>
     </div>
   );
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <PageHeader title={s.title} actions={<Button onClick={() => setEditing('new')}>{s.add}</Button>} />
+    <div className="mx-auto max-w-3xl space-y-3">
+      <Button className="min-h-11 w-full" onClick={() => setEditing('new')}>{s.add}</Button>
       <ErrorNote error={error} />
-      {isLoading ? <Spinner /> : live.length === 0 ? <><EmptyState title={s.empty} hint={s.emptyHint} />{adherenceCard}</> : (
+      {isLoading ? <Spinner /> : live.length === 0 ? <><div className={cardClass}><EmptyState title={s.empty} hint={s.emptyHint} /></div>{adherenceCard}</> : (
         <>
-          <div className="grid grid-cols-2 gap-3">
-            <Card><div className="text-sm text-muted">{s.avg}</div><div className="text-2xl font-bold">{fmtMinutes(sum.avgMin)}</div></Card>
-            <Card>
-              <div className="text-sm text-muted">{s.regularity}</div>
+          <div className="grid grid-cols-2 gap-2">
+            <div className={`${cardClass} px-4 py-3.5`}><div className="text-[13px] text-muted">{s.avg}</div><div className="text-2xl font-bold">{fmtMinutes(sum.avgMin)}</div></div>
+            <div className={`${cardClass} px-4 py-3.5`}>
+              <div className="text-[13px] text-muted">{s.regularity}</div>
               <div className="text-2xl font-bold">{sum.regularity ? s.regLabels[sum.regularity] : '—'}</div>
               <div className="text-xs text-muted">{sum.bedtimeStdMin != null ? `${s.regularityHint}: ±${sum.bedtimeStdMin} د` : s.notEnough}</div>
-            </Card>
+            </div>
           </div>
           {adherenceCard}
-          <Card>
-            <div className="mb-2 text-sm font-medium">{s.chartTitle}</div>
+          <div className={`${cardClass} px-4 py-3.5`}>
+            <div className="mb-2 text-[15px] font-bold">{s.chartTitle}</div>
             <div dir="ltr" style={{ height: 220 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <CartesianGrid stroke={GRID} strokeDasharray="3 3" vertical={false} />
                   <XAxis dataKey="date" tickFormatter={(d: string) => d.slice(5)} fontSize={11} />
                   <YAxis fontSize={11} domain={[0, 12]} />
                   <Tooltip formatter={(v: number) => [`${v} ${s.hours}`, s.title]} />
-                  <ReferenceLine y={8} stroke="#f59e0b" strokeDasharray="4 4" />
-                  <Bar dataKey="hours" fill="#334155" radius={[6, 6, 0, 0]} />
+                  <ReferenceLine y={8} stroke={ACCENT} strokeDasharray="4 4" />
+                  <Bar dataKey="hours" fill={BRAND} radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
-          </Card>
+          </div>
           <section className="space-y-2">
-            <h3 className="font-medium">{s.recent}</h3>
+            <h3 className="px-1 text-[15px] font-bold">{s.recent}</h3>
             <ul className="space-y-2">
               {live.slice(0, 20).map((l) => (
                 <li key={l.id}>
                   <button type="button" onClick={() => setEditing(l)} className="w-full text-start">
-                    <Card className="flex items-center justify-between !p-3 hover:bg-brand-light">
+                    <div className={`${cardClass} flex min-h-20 items-center justify-between gap-2 px-3.5 py-2 hover:bg-brand-light`}>
                       <div>
-                        <div className="font-medium">{fmtDate(l.sleep_end)}</div>
-                        <div className="text-xs text-muted">{s.bedAt} {fmtTime(l.sleep_start)} · {s.wakeAt} {fmtTime(l.sleep_end)} · {l.source === 'watch' ? s.sourceWatch : s.sourceManual}{l.quality ? ` · ${l.quality}/5` : ''}</div>
+                        <div className="text-[15px] font-bold">{fmtDate(l.sleep_end)}</div>
+                        <div className="text-[13px] text-muted">{s.bedAt} {fmtTime(l.sleep_start)} · {s.wakeAt} {fmtTime(l.sleep_end)} · {l.source === 'watch' ? s.sourceWatch : s.sourceManual}{l.quality ? ` · ${l.quality}/5` : ''}</div>
                       </div>
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-sm">{fmtMinutes(sleepMinutes(l))}</span>
-                    </Card>
+                      <span className="shrink-0 rounded-full bg-fill px-2 py-0.5 text-[13px]">{fmtMinutes(sleepMinutes(l))}</span>
+                    </div>
                   </button>
                 </li>
               ))}

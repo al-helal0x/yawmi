@@ -3,8 +3,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { GoalDomainLabelAr, ActivityStatusLabelAr, ActivityStatusValues, type ActivityStatus, type GoalDomain } from '@/shared/types/enums';
 import type { Activity } from '@/shared/types/entities';
 import { toISODate } from '@/shared/lib/time';
-import { Button, Card, EmptyState, Input, Spinner } from '@/shared/ui';
-import { ErrorNote, Modal, Select, Textarea, fmtDate, fmtMinutes, fmtTime, fromLocalInput, toLocalInput } from '../ideas/ui';
+import { Button, EmptyState, Input, Spinner } from '@/shared/ui';
+import { ErrorNote, Modal, Select, Textarea, cardClass, fmtDate, fmtMinutes, fmtTime, fromLocalInput, toLocalInput } from '../ideas/ui';
 import { activityPayload, useActivities, useDeleteActivity, useGoals, useSaveActivity } from './hooks';
 import { strings as s } from './strings';
 import { pagesStrings as ps } from './strings.pages';
@@ -36,22 +36,22 @@ export default function ActivityLog({ newRequest = false, onNewOpened }: { newRe
   }, [newRequest, onNewOpened]);
 
   return (
-    <div className="space-y-4">
-      <div className="flex justify-end"><Button onClick={() => setEditing('new')}>{s.logActivity}</Button></div>
+    <div className="space-y-3">
+      <div className="flex justify-end"><Button className="min-h-11" onClick={() => setEditing('new')}>{s.logActivity}</Button></div>
       <ErrorNote error={error ?? del.error} />
-      {isLoading ? <Spinner /> : groups.length === 0 ? <EmptyState title={s.logEmpty} hint={s.logEmptyHint} /> : groups.map((g) => (
+      {isLoading ? <Spinner /> : groups.length === 0 ? <div className={cardClass}><EmptyState title={s.logEmpty} hint={s.logEmptyHint} /></div> : groups.map((g) => (
         <section key={g.day} className="space-y-2">
-          <div className="flex items-baseline justify-between text-sm"><h3 className="font-medium">{fmtDate(`${g.day}T12:00:00`)}</h3><span className="text-muted">{s.dayTotal(fmtMinutes(g.doneMin))}</span></div>
+          <div className="flex items-baseline justify-between px-1 text-[13px]"><h3 className="text-[15px] font-bold">{fmtDate(`${g.day}T12:00:00`)}</h3><span className="text-muted">{s.dayTotal(fmtMinutes(g.doneMin))}</span></div>
           <ul className="space-y-2">
             {g.items.map((a) => (
               <li key={a.id}>
-                <Card className="flex items-center justify-between gap-2 !p-3">
-                  <button type="button" className="min-w-0 flex-1 text-start" onClick={() => setEditing(a)}>
-                    <div className="truncate font-medium">{a.title}</div>
-                    <div className="text-xs text-muted">{fmtTime(a.started_at)} · {fmtMinutes(a.duration_min)} · {GoalDomainLabelAr[a.domain]} · {ActivityStatusLabelAr[a.status]}</div>
+                <div className={`${cardClass} flex min-h-20 items-center justify-between gap-2 py-2 pe-1.5 ps-3.5`}>
+                  <button type="button" className="min-h-11 min-w-0 flex-1 text-start" onClick={() => setEditing(a)}>
+                    <div className="truncate text-[15px] font-bold">{a.title}</div>
+                    <div className="text-[13px] text-muted">{fmtTime(a.started_at)} · {fmtMinutes(a.duration_min)} · {GoalDomainLabelAr[a.domain]} · {ActivityStatusLabelAr[a.status]}</div>
                   </button>
-                  <Button variant="ghost" onClick={() => { if (window.confirm(s.confirmDelete)) del.mutate(a.id); }}>{s.delete}</Button>
-                </Card>
+                  <Button variant="ghost" className="min-h-11" onClick={() => { if (window.confirm(s.confirmDelete)) del.mutate(a.id); }}>{s.delete}</Button>
+                </div>
               </li>
             ))}
           </ul>
@@ -118,8 +118,8 @@ function ActivityForm({ activity, onClose }: { activity?: Activity; onClose: () 
         <Textarea label={s.aNotes} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
         <ErrorNote error={err || null} />
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onClose}>{s.cancel}</Button>
-          <Button type="submit" disabled={save.isPending}>{s.save}</Button>
+          <Button type="button" variant="ghost" className="min-h-11" onClick={onClose}>{s.cancel}</Button>
+          <Button type="submit" className="min-h-11" disabled={save.isPending}>{s.save}</Button>
         </div>
       </form>
     </Modal>

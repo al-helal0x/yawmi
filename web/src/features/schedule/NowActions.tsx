@@ -1,6 +1,6 @@
 // OWNER: Member 2 — «تم» / «تخطَّ» / «تراجع» inside the now card (contracts/today_v2.md §1).
 import { useRef, useState } from 'react';
-import { CheckCheck, SkipForward, Undo2 } from 'lucide-react';
+import { Undo2 } from 'lucide-react';
 import { Button } from '@/shared/ui';
 import { useRows, useSoftDelete, useUpsertRow } from '@/shared/lib/useTable';
 import type { PrayerDay, UserSettings } from '@/shared/types/entities';
@@ -53,26 +53,22 @@ export default function NowActions({ todayISO, day, now }: {
   if (!routine && !last && !error) return null;
 
   return (
-    <div className="space-y-2 pt-1">
+    <div className="contents">
       {routine && block && (
-        <div className="flex flex-wrap gap-2">
-          <Button disabled={busy} aria-label={`${S.done}: ${block.title}`} onClick={() => void act({ type: 'finishNow', now: new Date() })}>
-            <CheckCheck size={16} className="me-1 inline" aria-hidden />{S.done}
-          </Button>
-          <Button variant="ghost" className="border border-brand/30" disabled={busy} aria-label={`${S.skip}: ${block.title}`} onClick={() => void act({ type: 'skip' })}>
-            <SkipForward size={16} className="me-1 inline" aria-hidden />{S.skip}
-          </Button>
-        </div>
+        <>
+          <Button className="order-1 min-h-11 flex-1 !bg-surface !text-brand" disabled={busy} aria-label={`${S.done}: ${block.title}`} onClick={() => void act({ type: 'finishNow', now: new Date() })}>{S.done}</Button>
+          <Button variant="ghost" className="order-3 min-h-11 flex-1 border border-white !text-white hover:!bg-brand-dark" disabled={busy} aria-label={`${S.skip}: ${block.title}`} onClick={() => void act({ type: 'skip' })}>{S.skip}</Button>
+        </>
       )}
       {last && (
-        <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-brand-light px-3 py-2 text-sm text-brand-dark">
+        <div role="status" className="order-4 flex w-full flex-wrap items-center justify-between gap-2 rounded-xl bg-brand-light px-3 py-2 text-sm text-brand-dark">
           <span>{last.message}</span>
           <Button variant="ghost" className="!px-3 !py-1" disabled={busy} onClick={() => void undo()}>
             <Undo2 size={14} className="me-1 inline" aria-hidden />{S.undo}
           </Button>
         </div>
       )}
-      {error && <div role="alert" className="text-xs text-red-600">{error}</div>}
+      {error && <div role="alert" className="order-4 w-full rounded-lg bg-surface px-2 py-1 text-xs text-red-600">{error}</div>}
     </div>
   );
 }

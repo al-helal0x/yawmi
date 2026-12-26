@@ -48,7 +48,7 @@ export default function AdherenceChart({ nights, targetBedtime, tolerance, ancho
           <Tooltip content={({ active, payload }) => {
             const p = active ? (payload?.[0]?.payload as Pt | undefined) : undefined;
             if (!p) return null;
-            return <div dir="rtl" className="rounded-xl border border-slate-200 bg-white p-2 text-xs shadow"><div className="font-medium">{a.nightOf(p.night)}</div><div>{a.bedAt} {hhmmOfKey(p.key)} — {p.dev === 0 ? '' : `${Math.abs(p.dev)} ${a.min} ${p.dev > 0 ? a.late : a.early}`}</div><div style={{ color: p.met ? GOOD : BAD }}>{p.met ? a.metLabel : a.missedLabel}</div></div>;
+            return <div dir="rtl" className="rounded-xl border border-line bg-surface p-2 text-xs"><div className="font-medium">{a.nightOf(p.night)}</div><div>{a.bedAt} {hhmmOfKey(p.key)} — {p.dev === 0 ? '' : `${Math.abs(p.dev)} ${a.min} ${p.dev > 0 ? a.late : a.early}`}</div><div style={{ color: p.met ? GOOD : BAD }}>{p.met ? a.metLabel : a.missedLabel}</div></div>;
           }} />
           <Line type="linear" dataKey="key" stroke="#94a3b8" strokeWidth={1.5} isAnimationActive={false}
             dot={(props: { cx?: number; cy?: number; payload?: Pt; index?: number }) => <circle key={props.index} cx={props.cx} cy={props.cy} r={6} fill={props.payload?.met ? GOOD : BAD} stroke="#fff" strokeWidth={2} />}

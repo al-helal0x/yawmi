@@ -1,6 +1,5 @@
 // OWNER: Member 2 — the now-and-next card at the top of «اليوم» (contract §8.1). All logic lives in the engine and nowAndNextView.
 import type { ReactNode } from 'react';
-import { Card } from '@/shared/ui';
 import type { UserSettings } from '@/shared/types/entities';
 import { nowAndNext } from './engine/nowAndNext';
 import type { EngineBlock } from './engine/types';
@@ -13,12 +12,12 @@ export default function NowAndNextCard({ day, now, settings, children }: {
   const v = nowAndNextView(nowAndNext(day, now, settings));
   return (
     <section aria-label={NOW_CARD.label}>
-      <Card className="space-y-1 !border-brand/30">
-        <div className="text-lg font-bold text-brand">{v.state}</div>
-        {v.next && <div className="text-sm">{v.next}</div>}
-        {v.suggestion && <div className="text-sm text-muted">{v.suggestion}</div>}
-        {children}
-      </Card>
+      <div className="rounded-2xl bg-brand p-4 text-white">
+        <div className="text-[22px] font-bold leading-8">{v.state}</div>
+        {v.next && <div className="text-[13px]">{v.next}</div>}
+        {v.suggestion && <div className="text-[13px]">{v.suggestion}</div>}
+        <div className="mt-2 flex flex-wrap gap-2 empty:hidden">{children}</div>
+      </div>
     </section>
   );
 }
