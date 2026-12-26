@@ -202,6 +202,32 @@ Conventions: `day_of_week` is ISO (1=Mon … 7=Sun). Times of day are `'HH:MM'` 
 | `other` | bool | false | `other` |
 | `error_ayat` | int[] | '{}' | `errorAyat` |
 
+## `habits`  (TS: `Habit`, Dart: `Habit`)
+| column | type | default | Dart field |
+|---|---|---|---|
+| `title` | text | required | `title` |
+| `color` | text? | — | `color` |
+| `freq` | text | 'daily' | `freq` |
+| `days_mask` | int | 0 | `daysMask` |
+| `weekly_count` | int | 0 | `weeklyCount` |
+| `time_mode` | text | 'any' | `timeMode` |
+| `prayer` | enum:prayer_name? | — | `prayer` |
+| `time_of_day` | text? | — | `timeOfDay` |
+| `measure` | text | 'check' | `measure` |
+| `target` | int | 1 | `target` |
+| `unit` | text? | — | `unit` |
+| `goal_id` | uuid? | — | `goalId` |
+| `start_date` | date | required | `startDate` |
+| `sort_order` | int | 0 | `sortOrder` |
+| `active` | bool | true | `active` |
+
+## `habit_logs`  (TS: `HabitLog`, Dart: `HabitLog`)
+| column | type | default | Dart field |
+|---|---|---|---|
+| `habit_id` | uuid? | — | `habitId` |
+| `date` | date | required | `date` |
+| `value` | int | 0 | `value` |
+
 ## Enums
 - **block_kind** (TS `BlockKind`, Dart `BlockKind`): `university`, `course`, `commute`, `prayer`, `sleep`, `free`, `work`, `other`
 - **start_mode** (TS `StartMode`, Dart `StartMode`): `fixed`, `prayer_relative`, `after_previous`

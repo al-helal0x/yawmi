@@ -182,6 +182,19 @@ QURAN_TABLES = {
 }
 E.update(QURAN_TABLES)
 
+# Round L: habits (contracts/habits.md). Two NEW tables; 0015 creates everything for them.
+HABIT_TABLES = {
+    "habits": [
+        ("title", "text", None), ("color", "text?", None), ("freq", "text", "'daily'"), ("days_mask", "int", "0"),
+        ("weekly_count", "int", "0"), ("time_mode", "text", "'any'"), ("prayer", "enum:prayer_name?", None),
+        ("time_of_day", "text?", None), ("measure", "text", "'check'"), ("target", "int", "1"), ("unit", "text?", None),
+        ("goal_id", "uuid?", None), ("start_date", "date", None), ("sort_order", "int", "0"), ("active", "bool", "true"),
+    ],
+    # habit_id is nullable only because of "on delete set null"; the app always writes it.
+    "habit_logs": [("habit_id", "uuid?", None), ("date", "date", None), ("value", "int", "0")],
+}
+E.update(HABIT_TABLES)
+
 COMMON = [("id", "uuid"), ("user_id", "uuid"), ("created_at", "timestamptz"),
           ("updated_at", "timestamptz"), ("deleted_at", "timestamptz?")]
 
@@ -195,11 +208,12 @@ FK = {("routines", "from_place_id"): "places", ("routines", "to_place_id"): "pla
       ("events", "place_id"): "places", ("events", "routine_id"): "routines",
       ("trips", "from_place_id"): "places", ("trips", "to_place_id"): "places",
       ("activities", "goal_id"): "goals", ("activities", "event_id"): "events",
-      ("quran_tests", "segment_id"): "quran_segments"}
+      ("quran_tests", "segment_id"): "quran_segments",
+      ("habits", "goal_id"): "goals", ("habit_logs", "habit_id"): "habits"}
 ORDER = ["user_settings", "places", "goals", "routines", "events", "trips", "sleep_logs",
          "activities", "journal_entries", "ideas", "prayer_cache"]
 BASE_ORDER = list(ORDER)                                  # the 11 tables of 0001 / 0012
-ORDER = BASE_ORDER + ["quran_segments", "quran_tests"]    # parents before children (sync and import order)
+ORDER = BASE_ORDER + ["quran_segments", "quran_tests", "habits", "habit_logs"]    # parents before children (sync and import order)
 
 
 def camel(s):
@@ -214,7 +228,8 @@ def pascal(s):
 CLASS = {"user_settings": "UserSettings", "places": "Place", "routines": "Routine", "events": "CalEvent",
          "trips": "Trip", "sleep_logs": "SleepLog", "goals": "Goal", "activities": "Activity",
          "journal_entries": "JournalEntry", "ideas": "Idea", "prayer_cache": "PrayerDay",
-         "quran_segments": "QuranSegmentRow", "quran_tests": "QuranTestRow"}   # "Row": the engines own QuranSegment / QuranTest
+         "quran_segments": "QuranSegmentRow", "quran_tests": "QuranTestRow",
+         "habits": "Habit", "habit_logs": "HabitLog"}   # "Row": the engines own QuranSegment / QuranTest
 
 
 def split_type(t):
@@ -625,14 +640,9 @@ def gen_migration_grants():
     return "\n".join(o)
 
 
-def gen_migration_quran():
-    """0014: the two Quran tables with everything an existing table has (RLS, grants, trigger, index, realtime, same-owner) + settings column."""
-    o = ["-- GENERATED from build/spec.py (round G: Quran memorization storage). DO NOT EDIT. Owner: Manager.",
-         "-- Additive only. Safe to re-run.", "",
-         "alter table user_settings add column if not exists quran jsonb;",
-         "alter table user_settings drop constraint if exists user_settings_quran_check;",
-         "alter table user_settings add constraint user_settings_quran_check check (quran is null or jsonb_typeof(quran) = 'object');", ""]
-    for tb, fs in QURAN_TABLES.items():
+def _new_tables(o, tables):
+    """A new synced table with everything an existing one has: index, trigger, RLS, grants, realtime."""
+    for tb, fs in tables.items():
         cols = ["  id uuid primary key default gen_random_uuid()",
                 "  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade",
                 "  created_at timestamptz not null default now()",
@@ -657,6 +667,16 @@ def gen_migration_quran():
         o.append("grant select, insert, update, delete on public.%s to authenticated;" % tb)
         o.append("do $$ begin\n  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = '%s') then\n    alter publication supabase_realtime add table %s;\n  end if;\nend $$;" % (tb, tb))
         o.append("")
+
+
+def gen_migration_quran():
+    """0014: the two Quran tables with everything an existing table has (RLS, grants, trigger, index, realtime, same-owner) + settings column."""
+    o = ["-- GENERATED from build/spec.py (round G: Quran memorization storage). DO NOT EDIT. Owner: Manager.",
+         "-- Additive only. Safe to re-run.", "",
+         "alter table user_settings add column if not exists quran jsonb;",
+         "alter table user_settings drop constraint if exists user_settings_quran_check;",
+         "alter table user_settings add constraint user_settings_quran_check check (quran is null or jsonb_typeof(quran) = 'object');", ""]
+    _new_tables(o, QURAN_TABLES)
     o += [
         "alter table quran_segments drop constraint if exists quran_segments_range_check;",
         "alter table quran_segments add constraint quran_segments_range_check check (",
@@ -672,6 +692,34 @@ def gen_migration_quran():
         "drop trigger if exists quran_tests_same_owner on quran_tests;",
         "create trigger quran_tests_same_owner before insert or update of user_id, segment_id",
         "  on quran_tests for each row execute function enforce_same_owner('segment_id','quran_segments');", ""]
+    return "\n".join(o)
+
+
+def gen_migration_habits():
+    """0015: the two habit tables (contracts/habits.md). No unique (habit, date): the newest row wins."""
+    o = ["-- GENERATED from build/spec.py (round L: habits). DO NOT EDIT. Owner: Manager.",
+         "-- Additive only. Safe to re-run.", ""]
+    _new_tables(o, HABIT_TABLES)
+    o += [
+        "alter table habits drop constraint if exists habits_values_check;",
+        "alter table habits add constraint habits_values_check check (",
+        "  char_length(title) between 1 and 80",
+        "  and freq in ('daily', 'days', 'weekly') and days_mask between 0 and 127 and weekly_count between 0 and 7",
+        "  and (freq <> 'days' or days_mask > 0) and (freq <> 'weekly' or weekly_count > 0)",
+        "  and time_mode in ('any', 'prayer', 'time') and (time_mode <> 'prayer' or prayer is not null)",
+        "  and (time_of_day is null or time_of_day ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$')",
+        "  and (time_mode <> 'time' or time_of_day is not null)",
+        "  and measure in ('check', 'count', 'minutes') and target >= 1 and (measure <> 'check' or target = 1));",
+        "alter table habit_logs drop constraint if exists habit_logs_value_check;",
+        "alter table habit_logs add constraint habit_logs_value_check check (value >= 0);",
+        "create index if not exists habit_logs_habit_date_idx on habit_logs (habit_id, date);",
+        "",
+        "drop trigger if exists habits_same_owner on habits;",
+        "create trigger habits_same_owner before insert or update of user_id, goal_id",
+        "  on habits for each row execute function enforce_same_owner('goal_id','goals');",
+        "drop trigger if exists habit_logs_same_owner on habit_logs;",
+        "create trigger habit_logs_same_owner before insert or update of user_id, habit_id",
+        "  on habit_logs for each row execute function enforce_same_owner('habit_id','habits');", ""]
     return "\n".join(o)
 
 

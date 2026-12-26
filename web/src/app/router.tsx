@@ -13,6 +13,7 @@ import { placesRoutes } from '@/features/places/routes';
 import { sleepRoutes } from '@/features/sleep/routes';
 import { quranLibraryRoutes } from '@/features/quran/library/routes';
 import { quranWardRoutes } from '@/features/quran/ward/routes';
+import { habitsRoutes } from '@/features/habits/routes';
 
 const protectedChildren: RouteObject[] = [
   { index: true, element: <Navigate to="/today" replace /> },
@@ -25,6 +26,7 @@ const protectedChildren: RouteObject[] = [
   ...sleepRoutes,
   ...quranLibraryRoutes,
   ...quranWardRoutes,
+  ...habitsRoutes,
   ...settingsRoutes,
 ];
 

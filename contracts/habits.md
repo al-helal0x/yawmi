@@ -18,7 +18,7 @@
 | `weekly_count` | int | 0 | لـ`weekly`: 1..7 |
 | `time_mode` | text | `any` | `any` · `prayer` · `time` |
 | `prayer` | prayer_name? | | لـ`prayer` |
-| `time` | text? | | `HH:mm` لـ`time` |
+| `time_of_day` | text? | | `HH:mm` لـ`time` |
 | `measure` | text | `check` | `check` · `count` · `minutes` |
 | `target` | int | 1 | ≥ 1. دائماً 1 لـ`check` |
 | `unit` | text? | | لـ`count` (مثل «أكواب») |
@@ -26,6 +26,8 @@
 | `start_date` | date | يوم الإنشاء | قبله لا تُحسب |
 | `sort_order` | int | 0 | |
 | `active` | bool | true | غير النشطة تختفي من كل الحسابات |
+
+الهجرة `0015_habits.sql`. الأسماء المولَّدة: `Habit` و`HabitLog`.
 
 `habit_logs`: `habit_id` (مطلوب) · `date` (التاريخ المحلي) · `value` int ≥ 0.
 لا قيد تفرّد: إن تكرر (عادة، يوم) من جهازين فالحَكَم الأحدث `updated_at` ثم الأكبر `id`. الكتابة تعدّل هذا الصف، وتنشئ صفاً إن لم يوجد.

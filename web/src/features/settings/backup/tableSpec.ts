@@ -64,6 +64,8 @@ const T: Record<TableName, Record<string, string>> = {
   prayer_cache: { date: 'date!', latitude: 'float!', longitude: 'float!', method: 'int!', fajr: 'text!', sunrise: 'text!', dhuhr: 'text!', asr: 'text!', maghrib: 'text!', isha: 'text!' },
   quran_segments: { surah: 'int!', ayah_from: 'int!', ayah_to: 'int!', page: 'int!', halves: 'int', rating10: 'int!', memorized_on: 'date!', is_new: 'bool' },
   quran_tests: { segment_id: 'uuid?', tested_on: 'date!', at: 'ts!', errors: 'int?', start: 'text?', other: 'bool', error_ayat: 'ayat' },
+  habits: { title: 'text!', color: 'text?', freq: 'text', days_mask: 'int', weekly_count: 'int', time_mode: 'text', prayer: 'e:prayer_name?', time_of_day: 'text?', measure: 'text', target: 'int', unit: 'text?', goal_id: 'uuid?', start_date: 'date!', sort_order: 'int', active: 'bool' },
+  habit_logs: { habit_id: 'uuid?', date: 'date!', value: 'int' },
 };
 
 /** Foreign keys: column → referenced table (all `on delete set null`). */
@@ -73,6 +75,8 @@ export const FKS: Partial<Record<TableName, Record<string, TableName>>> = {
   trips: { from_place_id: 'places', to_place_id: 'places' },
   activities: { goal_id: 'goals', event_id: 'events' },
   quran_tests: { segment_id: 'quran_segments' },
+  habits: { goal_id: 'goals' },
+  habit_logs: { habit_id: 'habits' },
 };
 
 export interface ColSpec { name: string; type: string; enumValues?: readonly string[]; required: boolean; nullable: boolean }
@@ -97,4 +101,5 @@ export const TABLE_LABEL_AR: Record<TableName, string> = {
   user_settings: 'الإعدادات', places: 'الأماكن', goals: 'الأهداف', routines: 'الروتين', events: 'الأحداث', trips: 'الرحلات',
   sleep_logs: 'سجلات النوم', activities: 'الأنشطة', journal_entries: 'اليوميات', ideas: 'الأفكار', prayer_cache: 'كاش أوقات الصلاة',
   quran_segments: 'مقاطع الحفظ', quran_tests: 'سجل التسميع',
+  habits: 'العادات', habit_logs: 'سجل العادات',
 };

@@ -30,7 +30,8 @@
       "web/src/features/quran/ranges/",
       "web/src/features/quran/library/",
       "web/src/features/quran/reader/",
-      "web/src/features/today/"
+      "web/src/features/today/",
+      "web/src/features/habits/"
     ],
     "4": [
       "mobile/lib/core/",
@@ -67,7 +68,9 @@
       "mobile/lib/features/quran/reader/",
       "mobile/test/quran/reader/",
       "mobile/lib/features/today/",
-      "mobile/test/today/"
+      "mobile/test/today/",
+      "mobile/lib/features/habits/",
+      "mobile/test/habits/"
     ],
     "6": [],
     "7": [],
@@ -82,7 +85,8 @@
     "supabase/migrations/0011_phase4_prayer.sql",
     "supabase/migrations/0012_api_grants.sql",
     "supabase/migrations/0013_phase4_field.sql",
-    "supabase/migrations/0014_quran.sql"
+    "supabase/migrations/0014_quran.sql",
+    "supabase/migrations/0015_habits.sql"
   ],
   "note": "Everything not listed belongs to the Manager (member 0)."
 }

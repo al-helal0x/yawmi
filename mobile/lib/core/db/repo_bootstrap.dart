@@ -43,6 +43,8 @@ Future<void> bootstrapRepos() async {
   _register<PrayerDay>('prayer_cache', PrayerDay.fromJson, db);
   _register<QuranSegmentRow>('quran_segments', QuranSegmentRow.fromJson, db);
   _register<QuranTestRow>('quran_tests', QuranTestRow.fromJson, db);
+  _register<Habit>('habits', Habit.fromJson, db);
+  _register<HabitLog>('habit_logs', HabitLog.fromJson, db);
 
   try {
     await SettingsGate.init();

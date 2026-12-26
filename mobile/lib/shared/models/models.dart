@@ -1136,3 +1136,155 @@ class QuranTestRow implements Entity {
   /// Patch with JSON keys (snake_case), e.g. item.copyWithJson({'status': 'done'}).
   QuranTestRow copyWithJson(Map<String, dynamic> patch) => QuranTestRow.fromJson({...toJson(), ...patch});
 }
+
+class Habit implements Entity {
+  static const table = 'habits';
+  final String id;
+  final String userId;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final String title;
+  final String? color;
+  final String freq;
+  final int daysMask;
+  final int weeklyCount;
+  final String timeMode;
+  final PrayerName? prayer;
+  final String? timeOfDay;
+  final String measure;
+  final int target;
+  final String? unit;
+  final String? goalId;
+  final String startDate;
+  final int sortOrder;
+  final bool active;
+  const Habit({required this.id, required this.userId, required this.createdAt, required this.updatedAt, this.deletedAt,
+    required this.title,
+    this.color,
+    this.freq = 'daily',
+    this.daysMask = 0,
+    this.weeklyCount = 0,
+    this.timeMode = 'any',
+    this.prayer,
+    this.timeOfDay,
+    this.measure = 'check',
+    this.target = 1,
+    this.unit,
+    this.goalId,
+    required this.startDate,
+    this.sortOrder = 0,
+    this.active = true,
+  });
+  /// New local row: id generated here, userId empty (server fills it from auth.uid()).
+  factory Habit.create({
+    required String title,
+    String? color,
+    String freq = 'daily',
+    int daysMask = 0,
+    int weeklyCount = 0,
+    String timeMode = 'any',
+    PrayerName? prayer,
+    String? timeOfDay,
+    String measure = 'check',
+    int target = 1,
+    String? unit,
+    String? goalId,
+    required String startDate,
+    int sortOrder = 0,
+    bool active = true,
+  }) {
+    final now = DateTime.now().toUtc();
+    return Habit(id: const Uuid().v4(), userId: '', createdAt: now, updatedAt: now,
+      title: title, color: color, freq: freq, daysMask: daysMask, weeklyCount: weeklyCount, timeMode: timeMode, prayer: prayer, timeOfDay: timeOfDay, measure: measure, target: target, unit: unit, goalId: goalId, startDate: startDate, sortOrder: sortOrder, active: active);
+  }
+  factory Habit.fromJson(Map<String, dynamic> j) => Habit(
+    id: j['id'] as String, userId: (j['user_id'] as String?) ?? '',
+    createdAt: DateTime.parse(j['created_at'] as String).toUtc(), updatedAt: DateTime.parse(j['updated_at'] as String).toUtc(),
+    deletedAt: j['deleted_at'] == null ? null : DateTime.parse(j['deleted_at'] as String).toUtc(),
+    title: j['title'] as String,
+    color: j['color'] as String?,
+    freq: j['freq'] == null ? 'daily' : j['freq'] as String,
+    daysMask: j['days_mask'] == null ? 0 : (j['days_mask'] as num).toInt(),
+    weeklyCount: j['weekly_count'] == null ? 0 : (j['weekly_count'] as num).toInt(),
+    timeMode: j['time_mode'] == null ? 'any' : j['time_mode'] as String,
+    prayer: j['prayer'] == null ? null : PrayerName.fromWire(j['prayer'] as String),
+    timeOfDay: j['time_of_day'] as String?,
+    measure: j['measure'] == null ? 'check' : j['measure'] as String,
+    target: j['target'] == null ? 1 : (j['target'] as num).toInt(),
+    unit: j['unit'] as String?,
+    goalId: j['goal_id'] as String?,
+    startDate: j['start_date'] as String,
+    sortOrder: j['sort_order'] == null ? 0 : (j['sort_order'] as num).toInt(),
+    active: j['active'] == null ? true : j['active'] as bool,
+  );
+  @override
+  Map<String, dynamic> toJson() => {
+    'id': id, if (userId.isNotEmpty) 'user_id': userId,
+    'created_at': createdAt.toUtc().toIso8601String(), 'updated_at': updatedAt.toUtc().toIso8601String(),
+    'deleted_at': deletedAt?.toUtc().toIso8601String(),
+    'title': title,
+    'color': color,
+    'freq': freq,
+    'days_mask': daysMask,
+    'weekly_count': weeklyCount,
+    'time_mode': timeMode,
+    'prayer': prayer?.wire,
+    'time_of_day': timeOfDay,
+    'measure': measure,
+    'target': target,
+    'unit': unit,
+    'goal_id': goalId,
+    'start_date': startDate,
+    'sort_order': sortOrder,
+    'active': active,
+  };
+  /// Patch with JSON keys (snake_case), e.g. item.copyWithJson({'status': 'done'}).
+  Habit copyWithJson(Map<String, dynamic> patch) => Habit.fromJson({...toJson(), ...patch});
+}
+
+class HabitLog implements Entity {
+  static const table = 'habit_logs';
+  final String id;
+  final String userId;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final String? habitId;
+  final String date;
+  final int value;
+  const HabitLog({required this.id, required this.userId, required this.createdAt, required this.updatedAt, this.deletedAt,
+    this.habitId,
+    required this.date,
+    this.value = 0,
+  });
+  /// New local row: id generated here, userId empty (server fills it from auth.uid()).
+  factory HabitLog.create({
+    String? habitId,
+    required String date,
+    int value = 0,
+  }) {
+    final now = DateTime.now().toUtc();
+    return HabitLog(id: const Uuid().v4(), userId: '', createdAt: now, updatedAt: now,
+      habitId: habitId, date: date, value: value);
+  }
+  factory HabitLog.fromJson(Map<String, dynamic> j) => HabitLog(
+    id: j['id'] as String, userId: (j['user_id'] as String?) ?? '',
+    createdAt: DateTime.parse(j['created_at'] as String).toUtc(), updatedAt: DateTime.parse(j['updated_at'] as String).toUtc(),
+    deletedAt: j['deleted_at'] == null ? null : DateTime.parse(j['deleted_at'] as String).toUtc(),
+    habitId: j['habit_id'] as String?,
+    date: j['date'] as String,
+    value: j['value'] == null ? 0 : (j['value'] as num).toInt(),
+  );
+  @override
+  Map<String, dynamic> toJson() => {
+    'id': id, if (userId.isNotEmpty) 'user_id': userId,
+    'created_at': createdAt.toUtc().toIso8601String(), 'updated_at': updatedAt.toUtc().toIso8601String(),
+    'deleted_at': deletedAt?.toUtc().toIso8601String(),
+    'habit_id': habitId,
+    'date': date,
+    'value': value,
+  };
+  /// Patch with JSON keys (snake_case), e.g. item.copyWithJson({'status': 'done'}).
+  HabitLog copyWithJson(Map<String, dynamic> patch) => HabitLog.fromJson({...toJson(), ...patch});
+}

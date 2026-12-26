@@ -49,5 +49,7 @@ class BackupStrings {
     'prayer_cache': 'مواقيت الصلاة (كاش)',
     'quran_segments': 'مقاطع الحفظ',
     'quran_tests': 'سجل التسميع',
+    'habits': 'العادات',
+    'habit_logs': 'سجل العادات',
   };
 }

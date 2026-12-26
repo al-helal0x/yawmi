@@ -55,6 +55,7 @@ supabase functions deploy --use-api # بلا Docker؛ التفاصيل في EDGE
 | 12 | `0012_api_grants.sql` | المدير (مولَّد) | `grant usage on schema public` + `select, insert, update, delete` على الجداول الـ11 للدور `authenticated` فقط (و`anon` لا شيء). مشاريع Supabase الجديدة لا تمنحها تلقائياً | 0001 |
 | 13 | `0013_phase4_field.sql` | المدير (مولَّد) | أعمدة الوضع الميداني وأهداف الصفحات وتذكيرات المهام (7 أعمدة) وقيودها | 0001 |
 | 14 | `0014_quran.sql` | المدير (مولَّد) | `user_settings.quran` وجدولا `quran_segments` و`quran_tests` مع RLS والقيود و`updated_at` وRealtime وصلاحيات `authenticated` ومشغّل المالك نفسه | 0001، و0010 (الدالة `enforce_same_owner`) |
+| 15 | `0015_habits.sql` | المدير (مولَّد) | جدولا `habits` و`habit_logs` بكل ما للجداول القائمة. تسبق أي APK أو نشر ويب من الجولة L، ثم يُعاد نشر `export-data` | 0001، و0010 |
 
 - **الإنتاج القائم**: `supabase db push` يطبّق ما لم يُطبَّق فقط (راجع `supabase migration list` أولاً)؛ قاعدة عند `0013` تتلقى `0014` وحده. (CLI 3.x: `supabase migration list --remote`؛ بلا `--remote` يعرض القاعدة المحلية.) خذ نسخة احتياطية قبل الدفع (§5).
 - **`0014` تسبق أي APK أو نشر ويب** فيه واجهة الحفظ، ثم `cloud_smoke.sql`، ثم إعادة نشر `export-data`. خطوات SQL Editor: `SUPABASE_CLOUD_QUICKSTART.md` §11.
