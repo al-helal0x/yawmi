@@ -2,7 +2,6 @@
 export const strings = {
   title: 'الأفكار',
   captureTitle: 'التقاط سريع',
-  captureFab: 'فكرة جديدة (Ctrl+K)',
   capturePlaceholder: 'اكتب الفكرة ثم Enter…',
   captureNote: 'ملاحظة (اختياري)',
   captureTags: 'وسوم (افصل بفاصلة)',

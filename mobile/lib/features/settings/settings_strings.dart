@@ -6,6 +6,22 @@ class SettingsStrings {
   static const onboardingIntro = 'أخبرنا بموقعك لنحسب مواقيت الصلاة ونرتّب يومك حولها.';
   static const start = 'ابدأ';
   static const save = 'حفظ';
+
+  // the groups of /settings
+  static const groupAccount = 'الحساب';
+  static const groupLocation = 'الموقع والصلاة';
+  static const groupDay = 'اليوم والنوم';
+  static const groupReminders = 'التذكيرات والتتبع';
+  static const groupAppearance = 'المظهر';
+  static const groupData = 'البيانات والمزامنة';
+  static const marginShort = 'هامش';
+  static const trackingShort = 'التتبع';
+  static const fieldShort = 'الميداني';
+  static const on = 'مفعّل';
+  static const off = 'متوقف';
+  static const backupShort = 'النسخ والتصدير';
+  static const noticeNoLocation = 'لم يُحدَّد الموقع بعد.';
+  static const noticeZone = 'المنطقة الزمنية المحفوظة تختلف عن توقيت هذا الجهاز.';
   static const saved = 'تم الحفظ';
 
   static const profile = 'الملف الشخصي';

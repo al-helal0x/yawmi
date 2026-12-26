@@ -2,18 +2,36 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../shared/time_utils.dart';
+import '../ideas/open_new.dart';
 import 'journal_audio.dart';
 import 'journal_editor.dart';
 import 'journal_providers.dart';
 import 'journal_strings.dart';
 
 class JournalPage extends ConsumerStatefulWidget {
-  const JournalPage({super.key});
+  const JournalPage({super.key, this.openNew = false});
+
+  /// From `?new=1`.
+  final bool openNew;
   @override
   ConsumerState<JournalPage> createState() => _JournalPageState();
 }
 
-class _JournalPageState extends ConsumerState<JournalPage> {
+class _JournalPageState extends ConsumerState<JournalPage> with OpenNewOnce<JournalPage> {
+  @override
+  bool get wantsNew => widget.openNew;
+  @override
+  String get cleanLocation => '/journal';
+
+  /// Today's editor. One entry per day: an entry of today is opened, not doubled.
+  @override
+  Future<void> openNewForm() async {
+    final all = await ref.read(journalProvider.future);
+    if (!mounted) return;
+    final iso = todayIso();
+    await showJournalEditor(context, entry: entryForDate(all, iso), date: iso);
+  }
+
   @override
   void initState() {
     super.initState();

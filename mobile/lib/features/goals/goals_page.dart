@@ -2,6 +2,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../shared/models/models.dart';
+import '../ideas/open_new.dart';
+import 'achievement_picker.dart';
 import 'activity_log_sheet.dart';
 import 'goal_form.dart';
 import 'goal_progress.dart';
@@ -11,11 +13,31 @@ import 'pace.dart';
 import 'pages_strings.dart';
 import 'quick_log.dart';
 
-class GoalsPage extends ConsumerWidget {
-  const GoalsPage({super.key});
+class GoalsPage extends ConsumerStatefulWidget {
+  const GoalsPage({super.key, this.openNew = false});
+
+  /// From `?new=1`.
+  final bool openNew;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<GoalsPage> createState() => _GoalsPageState();
+}
+
+class _GoalsPageState extends ConsumerState<GoalsPage> with OpenNewOnce<GoalsPage> {
+  @override
+  bool get wantsNew => widget.openNew;
+  @override
+  String get cleanLocation => '/goals';
+
+  @override
+  Future<void> openNewForm() async {
+    final goals = await ref.read(goalsProvider.future);
+    if (!mounted) return;
+    await showAchievementForm(context, goals);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final progress = ref.watch(goalProgressProvider);
     return Scaffold(
       appBar: AppBar(

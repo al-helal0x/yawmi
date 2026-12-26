@@ -18,10 +18,17 @@ void _bigScreen(WidgetTester tester) {
   addTearDown(tester.view.resetDevicePixelRatio);
 }
 
+/// Opens one of the two screens behind the buttons of the home page.
+Future<void> _openScreen(WidgetTester tester, String button) async {
+  await tester.tap(find.text(button));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUp(() {
     RepoRegistry.register<UserSettings>(InMemoryRepo<UserSettings>(UserSettings.fromJson));
     RepoRegistry.register<QuranSegmentRow>(InMemoryRepo<QuranSegmentRow>(QuranSegmentRow.fromJson));
+    RepoRegistry.register<QuranTestRow>(InMemoryRepo<QuranTestRow>(QuranTestRow.fromJson));
   });
 
   testWidgets('مطفأة: شرح قصير وزر تفعيل فقط، والعنوان ظاهر', (tester) async {
@@ -34,7 +41,7 @@ void main() {
     expect(find.text(QuranLibraryStrings.addTitle), findsNothing);
   });
 
-  testWidgets('التفعيل يكتب إعداد التفعيل ويُظهر الإعدادات والإضافة والرابط', (tester) async {
+  testWidgets('التفعيل يكتب إعداد التفعيل ويُظهر الورد والخريطة والزرين', (tester) async {
     _bigScreen(tester);
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
@@ -46,17 +53,20 @@ void main() {
     expect((rows.single.quran!['focus'] as Map).containsKey('5'), isTrue);
 
     expect(find.text(QuranLibraryStrings.todayLink), findsOneWidget);
+    expect(find.text(QuranLibraryStrings.juzMapTitle), findsOneWidget);
+    expect(find.text(QuranLibraryStrings.none), findsNWidgets(30));
     expect(find.text(QuranLibraryStrings.settingsTitle), findsOneWidget);
     expect(find.text(QuranLibraryStrings.addTitle), findsOneWidget);
     expect(find.text(QuranLibraryStrings.empty), findsOneWidget);
   });
 
-  testWidgets('إضافة محفوظ ثم ظهوره في القائمة ثم حذفه حذفاً ناعماً', (tester) async {
+  testWidgets('إضافة محفوظ ثم ظهور سورته في الصفحة الرئيسة', (tester) async {
     _bigScreen(tester);
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
     await tester.tap(find.text(QuranLibraryStrings.enable));
     await tester.pumpAndSettle();
+    await _openScreen(tester, QuranLibraryStrings.addTitle);
 
     final fields = find.widgetWithText(TextField, QuranLibraryStrings.ayahLabel);
     await tester.enterText(fields.first, '1');
@@ -69,18 +79,13 @@ void main() {
     final segs = await repoOf<QuranSegmentRow>().list();
     expect(segs.length, 1);
     expect([segs.single.surah, segs.single.ayahFrom, segs.single.ayahTo, segs.single.page, segs.single.rating10], [1, 1, 7, 1, 70]);
-    expect(find.text(QuranLibraryStrings.ayat(1, 7)), findsOneWidget);
-
     // adding the same range again is all skipped: the button is off and the message says so
     expect(find.text(QuranLibraryStrings.allExist), findsOneWidget);
 
-    await tester.tap(find.byTooltip(QuranLibraryStrings.delete));
+    await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text(QuranLibraryStrings.deleteTitle), findsOneWidget);
-    await tester.tap(find.text(QuranLibraryStrings.delete).last);
-    await tester.pumpAndSettle();
-    expect((await repoOf<QuranSegmentRow>().list()), isEmpty);
-    expect(find.text(QuranLibraryStrings.empty), findsOneWidget);
+    expect(find.byKey(const ValueKey('surah-1')), findsOneWidget);
+    expect(find.text(QuranLibraryStrings.solid), findsOneWidget); // juz 1, added today
   });
 
   testWidgets('مدى معكوس: رسالة محايدة ولا إضافة', (tester) async {
@@ -89,6 +94,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(QuranLibraryStrings.enable));
     await tester.pumpAndSettle();
+    await _openScreen(tester, QuranLibraryStrings.addTitle);
     final fields = find.widgetWithText(TextField, QuranLibraryStrings.ayahLabel);
     await tester.enterText(fields.first, '5');
     await tester.enterText(fields.last, '2');
@@ -106,6 +112,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(QuranLibraryStrings.enable));
     await tester.pumpAndSettle();
+    await _openScreen(tester, QuranLibraryStrings.settingsTitle);
 
     await tester.tap(find.text(QuranLibraryStrings.disable));
     await tester.pumpAndSettle();
@@ -123,6 +130,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(QuranLibraryStrings.enable));
     await tester.pumpAndSettle();
+    await _openScreen(tester, QuranLibraryStrings.settingsTitle);
 
     await tester.enterText(find.widgetWithText(TextField, QuranLibraryStrings.nearMin), '15');
     await tester.tap(find.text(QuranLibraryStrings.saveSettings));

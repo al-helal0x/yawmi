@@ -8,8 +8,8 @@ class QuranLibraryStrings {
 
   // off state
   static const offTitle = 'حفظ القرآن ومراجعته';
-  static const offBody = 'سجّل ما حفظتَه بأرقام السور والآيات فقط، ويقترح التطبيق كل يوم وِردك ومواضع للاستحضار. '
-      'لا يُحفظ أي نص قرآني، وكل شيء يعمل دون إنترنت.';
+  static const offBody = 'سجّل ما حفظتَه بأرقام السور والآيات، ويقترح التطبيق كل يوم وِردك ومواضع للاستحضار. '
+      'كل شيء يعمل دون إنترنت.';
   static const enable = 'تفعيل';
   static const disable = 'إيقاف الميزة';
   static const disableTitle = 'إيقاف حفظ القرآن؟';
@@ -27,6 +27,36 @@ class QuranLibraryStrings {
   static const settingsSaved = 'حُفظت الإعدادات';
   static const numberInvalid = 'أدخل رقماً صحيحاً ضمن الحدود';
   static const weekdays = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد']; // ISO 1..7
+
+  // the home of "محفوظي"
+  static const wardNoSegments = 'أضف محفوظك ليظهر وردك';
+  static const wardNothing = 'لا شيء لليوم';
+  static const wardNear = 'القريبة';
+  static const wardBlock = 'الكتلة';
+  static const wardPrompts = 'مواضع الاستحضار';
+  static String wardCount(String name, int done, int total) => '$name: $done من $total';
+  static const juzMapTitle = 'خريطة الأجزاء';
+  static const surahsTitle = 'السور (الأحوج أولاً)';
+  static const solid = 'متين';
+  static const soon = 'يقترب موعده';
+  static const weak = 'يحتاج تثبيتاً';
+  static const none = 'لا محفوظ';
+  static const unreadable = 'تعذّر عرض المحفوظ الآن';
+  static String segmentsOfSurah(int n) => n == 1 ? 'مقطع واحد' : (n == 2 ? 'مقطعان' : (n <= 10 ? '$n مقاطع' : '$n مقطعاً'));
+
+  // surah screen
+  static const noSuchSurah = 'لا توجد سورة بهذا الرقم';
+  static const openInMushaf = 'افتح في المصحف';
+  static const reciteSurah = 'سمّع هذه السورة';
+  static const neverRecited = 'لا تسميع بعد';
+  static const couldNotContinue = 'لم أستطع المتابعة';
+  static const stumblesTitle = 'آيات التعثر';
+  static const noStumbles = 'لا آيات معلّمة';
+  static String surahTitle(String name) => 'سورة $name';
+  static String errorCount(int n) => n == 0 ? 'بلا أخطاء' : 'الأخطاء: $n';
+  static String lastRecitation(String date, String? result) =>
+      result == null ? 'آخر تسميع: $date' : 'آخر تسميع: $date · $result';
+  static String stumble(int ayah, int times) => times == 1 ? 'الآية $ayah' : 'الآية $ayah (×$times)';
 
   // add
   static const addTitle = 'إضافة محفوظ';

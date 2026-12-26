@@ -3,6 +3,12 @@ class ScheduleStrings {
   ScheduleStrings._();
   static const today = 'اليوم';
 
+  // the short view of today (navigation_ui.md §3)
+  static const needsYou = 'يحتاجك اليوم';
+  static const restOfDay = 'بقية اليوم';
+  static const showFullDay = 'اعرض اليوم كاملاً';
+  static const showShortDay = 'اعرض المختصر';
+
   /// Title of a margin segment in "now and next" (phase 4 rule N).
   static const marginTitle = 'هامش';
 

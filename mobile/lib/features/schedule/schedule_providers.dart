@@ -14,6 +14,7 @@ import 'engine/ledger.dart';
 import 'engine/resolve_routines.dart';
 import 'late_apply.dart';
 import 'now_actions.dart';
+import 'today_connect.dart';
 
 final routinesProvider = StreamProvider<List<Routine>>((ref) => repoOf<Routine>().watch());
 final eventsProvider = StreamProvider<List<CalEvent>>((ref) => repoOf<CalEvent>().watch());
@@ -37,21 +38,21 @@ final nowUndoProvider = StateProvider<List<TodayUndo>>((ref) => const <TodayUndo
 
 /// `lateShift` of contracts/today_v2.md §6 (implemented outside this folder). Null until it is connected here:
 /// the «تأخرت» button is then not shown.
-final lateShiftProvider = Provider<LateShiftFn?>((ref) => null);
+final lateShiftProvider = Provider<LateShiftFn?>((ref) => connectedLateShift);
 
 /// `dayProgress` of contracts/today_v2.md §6 (implemented outside this folder). Step statuses are the names of
 /// `DayStepStatus`: `done` counts in X, and every step (skipped too) counts in Y.
 typedef DayProgressFn = ({int done, int total}) Function(List<String> stepStatuses, List<Idea> tasks, String todayIso);
 
 /// Null until the function is connected here: the "X of Y" line is then not shown.
-final dayProgressProvider = Provider<DayProgressFn?>((ref) => null);
+final dayProgressProvider = Provider<DayProgressFn?>((ref) => connectedDayProgress);
 
 /// `dayTasks` of contracts/today_v2.md §6 (implemented outside this folder). Null until it is connected here:
 /// the today page then keeps its earlier tasks panel.
-final dayTasksProvider = Provider<DayTasksFn?>((ref) => null);
+final dayTasksProvider = Provider<DayTasksFn?>((ref) => connectedDayTasks);
 
 /// `freeOptions` of §6. «ماذا أفعل؟» is shown only when this and [dayTasksProvider] are both connected.
-final freeOptionsProvider = Provider<FreeOptionsFn?>((ref) => null);
+final freeOptionsProvider = Provider<FreeOptionsFn?>((ref) => connectedFreeOptions);
 
 /// Offset (in weeks) of the Week page relative to the current week.
 final weekOffsetProvider = StateProvider<int>((ref) => 0);

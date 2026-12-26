@@ -38,27 +38,20 @@ class QuranWardStrings {
   static const startCued = 'بعد تذكير';
   static const startNone = 'لم أستحضرها';
 
-  static const details = 'تفاصيل اختيارية';
   static const other = 'سمّعتُ لغيري';
-  static const errorAyat = 'آيات الأخطاء';
 
   static const saved = 'تم التسجيل';
   static const saveError = 'تعذّر حفظ التسجيل، حاول مرة أخرى.';
-  static const recordAgain = 'سجّل مرة أخرى';
-  static const cancel = 'إلغاء';
-
-  /// The line shown under an item that has a test today.
-  static String result(int? errors, String? start) {
-    final parts = <String>[
-      if (errors == 0) zeroErrors,
-      if (errors == kCouldNotContinue) couldNotContinue,
-      if (errors != null && errors > 0 && errors != kCouldNotContinue) '$errorsLabel: $errors',
-      if (start == 'direct') startDirect,
-      if (start == 'cued') startCued,
-      if (start == 'none') startNone,
-    ];
-    return parts.isEmpty ? saved : 'سُجِّل اليوم: ${parts.join(' · ')}';
-  }
+  static const reveal = 'اكشف للتصحيح';
+  static const tapAyah = 'المس الآية التي فيها خطأ لتعليمها.';
+  static const textUnavailable = 'النص غير متاح الآن، ويمكنك تعليم الآيات بأرقامها.';
+  static const more = 'أكثر';
+  static const undo = 'تراجع';
+  static const postpone = 'أجّل';
+  static const sessionDone = 'اكتملت مقاطع هذه الجلسة.';
+  static const reciteAgain = 'سمّع من جديد';
+  static const noSurahSegments = 'لا يوجد محفوظ مضاف في هذه السورة.';
+  static String surahTitle(int number) => 'تسميع ${surah(number)}';
 
   static const newTitle = 'الحفظ الجديد';
   static const newAllowed = 'الحفظ الجديد متاح اليوم.';

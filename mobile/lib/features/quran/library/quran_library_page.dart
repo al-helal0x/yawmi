@@ -1,5 +1,5 @@
-// OWNER: Member 5. Route /quran ("محفوظي"): switch on/off + settings, add memorized ranges, the list, and a link to
-// /quran/today (contracts/quran_ui.md sections 2 and 3). Numbers and surah names only: no Quran text. Works offline.
+// OWNER: Member 5. Route /quran ("محفوظي"): today's ward, the juz map, surahs by need, then add and settings
+// (contracts/quran_reader.md section 3, quran_ui.md sections 2 and 3). No Quran text here. Works offline.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,6 +12,11 @@ import '../engine/quran_engine.dart' show QuranSettings;
 import 'quran_library_logic.dart';
 import 'quran_library_providers.dart';
 import 'quran_library_strings.dart';
+import 'quran_strength.dart';
+import 'quran_strength_ui.dart';
+import '../ward/quran_ward_logic.dart' show WardDay, WardItem, buildWardDay, doneCount;
+import '../ward/quran_ward_providers.dart' show QuranTodayState;
+import '../reader/quran_reader_strings.dart';
 
 void _snack(BuildContext context, String m) {
   ScaffoldMessenger.of(context)
@@ -19,36 +24,235 @@ void _snack(BuildContext context, String m) {
     ..showSnackBar(SnackBar(content: Text(m), duration: const Duration(seconds: 2)));
 }
 
-class QuranLibraryPage extends ConsumerWidget {
+class QuranLibraryPage extends ConsumerStatefulWidget {
   const QuranLibraryPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final settingsAsync = ref.watch(userSettingsProvider);
-    final quran = settingsAsync.valueOrNull?.quran;
+  ConsumerState<QuranLibraryPage> createState() => _QuranLibraryPageState();
+}
+
+class _QuranLibraryPageState extends ConsumerState<QuranLibraryPage> with QuranTodayState {
+  @override
+  Widget build(BuildContext context) {
+    final quran = ref.watch(userSettingsProvider).valueOrNull?.quran;
     return Scaffold(
-      appBar: AppBar(title: const Text(QuranLibraryStrings.title)),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (quran == null) const _OffCard() else ...[
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.today_outlined),
-                title: const Text(QuranLibraryStrings.todayLink),
-                subtitle: const Text(QuranLibraryStrings.todayLinkHint),
-                trailing: const Icon(Icons.chevron_left),
-                onTap: () => context.push('/quran/today'),
-              ),
-            ),
-            const SizedBox(height: 8),
-            _SettingsCard(quran: quran),
-            const SizedBox(height: 8),
-            const _AddCard(),
-            const SizedBox(height: 8),
-            const _SegmentsList(),
-          ],
+      appBar: AppBar(
+        title: const Text(QuranLibraryStrings.title),
+        actions: [
+          // Reading does not depend on the memorization switch.
+          IconButton(
+            tooltip: QuranReaderStrings.title,
+            icon: const Icon(Icons.auto_stories_outlined),
+            onPressed: () => context.push('/quran/read'),
+          ),
         ],
+      ),
+      body: ListView(
+        // room for the shell's floating button
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+        children: quran == null ? const [_OffCard()] : _enabled(quran),
+      ),
+    );
+  }
+
+  /// Order (contract): today's ward, the thirty juz, the surahs, then add and settings.
+  List<Widget> _enabled(Map<String, dynamic> quran) {
+    final segments = ref.watch(quranSegmentsProvider);
+    final tests = ref.watch(quranLibraryTestsProvider);
+    final buttons = Wrap(spacing: 8, runSpacing: 8, children: [
+      FilledButton.icon(
+        icon: const Icon(Icons.add),
+        label: const Text(QuranLibraryStrings.addTitle),
+        onPressed: () => _open(const _AddPage()),
+      ),
+      OutlinedButton.icon(
+        icon: const Icon(Icons.settings_outlined),
+        label: const Text(QuranLibraryStrings.settingsTitle),
+        onPressed: () => _open(const _SettingsPage()),
+      ),
+    ]);
+    final rows = segments.valueOrNull;
+    final history = tests.valueOrNull;
+    if (rows == null || history == null) {
+      return [
+        if (segments.hasError || tests.hasError)
+          const Text(QuranLibraryStrings.unreadable)
+        else
+          const Center(child: CircularProgressIndicator()),
+        const SizedBox(height: 12),
+        buttons,
+      ];
+    }
+    final strengths = segmentStrengths(rows, history, today, quran);
+    return [
+      _WardSummary(
+        day: buildWardDay(rows, history, quran, today),
+        onAdd: () => _open(const _AddPage()),
+      ),
+      const SizedBox(height: 8),
+      _JuzMap(juzStrengths(strengths)),
+      const SizedBox(height: 8),
+      _SurahList(surahStrengths(strengths)),
+      const SizedBox(height: 12),
+      buttons,
+    ];
+  }
+
+  void _open(Widget page) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (c) => Directionality(textDirection: TextDirection.rtl, child: page),
+    ));
+  }
+}
+
+// ------------------------------------------------------------------ today's ward
+
+class _WardSummary extends StatelessWidget {
+  const _WardSummary({required this.day, required this.onAdd});
+  final WardDay day;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final sections = <(String, List<WardItem>)>[
+      (QuranLibraryStrings.wardNear, day.near),
+      (QuranLibraryStrings.wardBlock, day.block),
+      (QuranLibraryStrings.wardPrompts, day.prompts),
+    ];
+    final Widget detail;
+    if (!day.hasSegments) {
+      detail = const Text(QuranLibraryStrings.wardNoSegments);
+    } else if (day.isListEmpty) {
+      detail = const Text(QuranLibraryStrings.wardNothing);
+    } else {
+      detail = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (final s in sections)
+          if (s.$2.isNotEmpty) Text(QuranLibraryStrings.wardCount(s.$1, doneCount(s.$2), s.$2.length)),
+      ]);
+    }
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.today_outlined),
+        title: const Text(QuranLibraryStrings.todayLink),
+        subtitle: detail,
+        trailing: const Icon(Icons.chevron_left),
+        onTap: day.hasSegments ? () => context.push('/quran/today') : onAdd,
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ the thirty juz and the surahs
+
+class _JuzMap extends StatelessWidget {
+  const _JuzMap(this.strengths);
+  final Map<int, QuranStrength> strengths;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(QuranLibraryStrings.juzMapTitle, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            padding: EdgeInsets.zero,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              mainAxisExtent: 60,
+              crossAxisSpacing: 6,
+              mainAxisSpacing: 6,
+            ),
+            itemCount: 30,
+            itemBuilder: (context, i) {
+              final strength = strengths[i + 1];
+              final color = strengthColor(strength);
+              return Container(
+                key: ValueKey('juz-${i + 1}'),
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: color.withAlpha(48),
+                  border: Border.all(color: color),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text(QuranReaderStrings.juz(i + 1)),
+                    Text(strengthName(strength), style: Theme.of(context).textTheme.bodySmall),
+                  ]),
+                ),
+              );
+            },
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _SurahList extends StatelessWidget {
+  const _SurahList(this.surahs);
+  final List<SurahStrength> surahs;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(QuranLibraryStrings.surahsTitle, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 4),
+          if (surahs.isEmpty) const Text(QuranLibraryStrings.empty),
+          for (final s in surahs)
+            ListTile(
+              key: ValueKey('surah-${s.surah}'),
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              leading: Icon(Icons.circle, size: 14, color: strengthColor(s.strength)),
+              title: Text(surahName(s.surah)),
+              subtitle: Text('${strengthName(s.strength)} · ${QuranLibraryStrings.segmentsOfSurah(s.count)}'),
+              trailing: const Icon(Icons.chevron_left),
+              onTap: () => context.push('/quran/surah/${s.surah}'),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ add and settings screens
+
+/// Adding only: the segments are listed (and deleted) on the screen of their surah.
+class _AddPage extends StatelessWidget {
+  const _AddPage();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text(QuranLibraryStrings.addTitle)),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+        children: const [_AddCard()],
+      ),
+    );
+  }
+}
+
+class _SettingsPage extends ConsumerWidget {
+  const _SettingsPage();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final quran = ref.watch(userSettingsProvider).valueOrNull?.quran;
+    return Scaffold(
+      appBar: AppBar(title: const Text(QuranLibraryStrings.settingsTitle)),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+        children: [if (quran != null) _SettingsCard(quran: quran)],
       ),
     );
   }
@@ -133,7 +337,11 @@ class _SettingsCardState extends State<_SettingsCard> {
         ],
       ),
     );
-    if (ok == true) await saveSettings({'quran': null});
+    if (ok != true || !mounted) return;
+    // taken before saving: this card leaves the tree as soon as the feature is off
+    final navigator = Navigator.of(context);
+    await saveSettings({'quran': null});
+    navigator.pop();
   }
 
   InputDecoration _dec(String label) => InputDecoration(
@@ -148,8 +356,6 @@ class _SettingsCardState extends State<_SettingsCard> {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(QuranLibraryStrings.settingsTitle, style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 12),
           TextField(controller: _near, keyboardType: TextInputType.number, decoration: _dec(QuranLibraryStrings.nearMin)),
           const SizedBox(height: 8),
           TextField(controller: _far, keyboardType: TextInputType.number, decoration: _dec(QuranLibraryStrings.farMin)),
@@ -325,74 +531,6 @@ class _AddCardState extends ConsumerState<_AddCard> {
           FilledButton(onPressed: canAdd ? () => _add(existing) : null, child: const Text(QuranLibraryStrings.add)),
         ]),
       ),
-    );
-  }
-}
-
-// ------------------------------------------------------------------ list
-
-class _SegmentsList extends ConsumerWidget {
-  const _SegmentsList();
-
-  Future<void> _delete(BuildContext context, QuranSegmentRow s) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text(QuranLibraryStrings.deleteTitle),
-        content: const Text(QuranLibraryStrings.deleteBody),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text(QuranLibraryStrings.cancel)),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text(QuranLibraryStrings.delete)),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    await repoOf<QuranSegmentRow>().softDelete(s.id);
-    if (context.mounted) _snack(context, QuranLibraryStrings.deleted);
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(quranSegmentsProvider);
-    return async.when(
-      skipLoadingOnReload: true,
-      loading: () => const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-      error: (e, _) => const Padding(padding: EdgeInsets.all(16), child: Text(QuranLibraryStrings.empty)),
-      data: (rows) {
-        final groups = groupBySurah(rows);
-        return Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(QuranLibraryStrings.listTitle, style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 8),
-              if (groups.isEmpty) const Text(QuranLibraryStrings.empty),
-              for (final g in groups) ...[
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text('${g.name} ${QuranLibraryStrings.segmentCount(g.segments.length)}', style: Theme.of(context).textTheme.titleSmall),
-                ),
-                for (final s in g.segments)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    dense: true,
-                    title: Text(QuranLibraryStrings.ayat(s.ayahFrom, s.ayahTo)),
-                    subtitle: Text([
-                      QuranLibraryStrings.pageNo(s.page),
-                      s.halves == 1 ? QuranLibraryStrings.halfPage : QuranLibraryStrings.fullPage,
-                      QuranLibraryStrings.rating('${ratingOutOfTen(s.rating10)}/10'),
-                    ].join(' · ')),
-                    trailing: IconButton(
-                      tooltip: QuranLibraryStrings.delete,
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () => _delete(context, s),
-                    ),
-                  ),
-              ],
-            ]),
-          ),
-        );
-      },
     );
   }
 }

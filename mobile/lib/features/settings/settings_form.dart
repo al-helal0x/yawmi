@@ -1,21 +1,31 @@
-// OWNER: Member 4. Shared form for /onboarding (first run) and /settings (same fields as the web version).
+// OWNER: Member 4. Shared form for /onboarding (first run) and the field pages of /settings/* (same fields as web).
+// On a settings page it shows, validates and writes the fields of its group only.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../../core/ui/leave_guard.dart';
 import '../../core/ui/picker_field.dart';
 import '../../shared/enums.dart';
 import '../../shared/models/models.dart';
 import '../prayer/prayer_providers.dart';
 import '../schedule/schedule_reminders.dart';
+import 'settings_groups.dart';
 import 'settings_logic.dart';
 import 'settings_providers.dart';
 import 'settings_strings.dart';
 
 class SettingsForm extends ConsumerStatefulWidget {
-  const SettingsForm({super.key, required this.initial, required this.onboarding, required this.onSaved});
+  const SettingsForm({super.key, required this.initial, this.onboarding = false, this.group, required this.onSaved, this.beforeSave})
+      : assert(onboarding || group != null);
   final UserSettings initial;
   final bool onboarding;
+
+  /// The settings page this form is on; null on onboarding.
+  final SettingsGroup? group;
+
+  /// Shown between the fields and the save button (the prayer timing section on /settings/location).
+  final Widget? beforeSave;
   final VoidCallback onSaved;
 
   @override
@@ -47,6 +57,16 @@ class _SettingsFormState extends ConsumerState<SettingsForm> {
   bool _saving = false;
   String? _locationError;
 
+  /// The draft as last loaded or saved.
+  late String _clean;
+
+  String _draft() => [
+        for (final c in [_name, _city, _lat, _lng, _afterIsha, _margin, _bedTol, _wakeTol, _bedOffset, _wakeOffset, _tripMargin]) c.text,
+        _method, _timezone, _weekStart, _theme, _bedtime, _wake, _bedPrayer, _wakePrayer,
+      ].join('\u0001');
+
+  bool _isDirty() => _draft() != _clean;
+
   @override
   void initState() {
     super.initState();
@@ -71,10 +91,13 @@ class _SettingsFormState extends ConsumerState<SettingsForm> {
     if (!SettingsStrings.timezones.contains(_timezone)) _timezone = 'UTC';
     _weekStart = s.weekStartDay;
     _theme = s.theme;
+    _clean = _draft();
+    if (!widget.onboarding) unsavedChecks.add(_isDirty);
   }
 
   @override
   void dispose() {
+    unsavedChecks.remove(_isDirty);
     for (final c in [_name, _city, _lat, _lng, _afterIsha, _margin, _bedTol, _wakeTol, _bedOffset, _wakeOffset, _tripMargin]) {
       c.dispose();
     }
@@ -109,8 +132,12 @@ class _SettingsFormState extends ConsumerState<SettingsForm> {
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
     setState(() => _saving = true);
+    // the page may be rebuilt as soon as the row changes: take what is needed from the context now
+    final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
+    final draft = _draft();
     try {
-      await saveSettings({
+      final all = <String, dynamic>{
         'display_name': _name.text.trim().isEmpty ? null : _name.text.trim(),
         'city': _city.text.trim().isEmpty ? null : _city.text.trim(),
         'latitude': parseBounded(_lat.text, min: -90, max: 90),
@@ -130,13 +157,14 @@ class _SettingsFormState extends ConsumerState<SettingsForm> {
         'wake_prayer': _wakePrayer?.wire,
         'wake_offset_min': parseIntBounded(_wakeOffset.text, min: -600, max: 600) ?? 0,
         'trip_margin_min': parseIntBounded(_tripMargin.text, min: 0, max: 120) ?? 15,
-      });
-      ref.invalidate(reminderSyncProvider);
-      ref.invalidate(prayerDayProvider);
+      };
+      final group = widget.group;
+      await saveSettings(group == null ? all : patchForGroup(all, group));
+      _clean = draft;
+      container.invalidate(reminderSyncProvider);
+      container.invalidate(prayerDayProvider);
+      if (!widget.onboarding) messenger.showSnackBar(const SnackBar(content: Text(SettingsStrings.saved)));
       if (!mounted) return;
-      if (!widget.onboarding) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(SettingsStrings.saved)));
-      }
       widget.onSaved();
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -200,13 +228,20 @@ class _SettingsFormState extends ConsumerState<SettingsForm> {
   @override
   Widget build(BuildContext context) {
     const gap = SizedBox(height: 14);
+    final account = widget.onboarding || widget.group == SettingsGroup.account;
+    final location = widget.onboarding || widget.group == SettingsGroup.location;
+    final day = widget.group == SettingsGroup.day;
+    final appearance = widget.group == SettingsGroup.appearance;
     return Form(
       key: _form,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _section(SettingsStrings.profile),
-          TextFormField(controller: _name, decoration: const InputDecoration(labelText: SettingsStrings.displayName, border: OutlineInputBorder())),
+          if (account) ...[
+            _section(SettingsStrings.profile),
+            TextFormField(controller: _name, decoration: const InputDecoration(labelText: SettingsStrings.displayName, border: OutlineInputBorder())),
+          ],
+          if (location) ...[
           _section(SettingsStrings.location),
           TextFormField(controller: _city, decoration: const InputDecoration(labelText: SettingsStrings.city, border: OutlineInputBorder())),
           gap,
@@ -259,7 +294,8 @@ class _SettingsFormState extends ConsumerState<SettingsForm> {
             onChanged: (v) => setState(() => _timezone = v),
             icon: Icons.public,
           ),
-          if (!widget.onboarding) ...[
+          ],
+          if (day) ...[
             _section(SettingsStrings.schedule),
             PickerField<int>(
               label: SettingsStrings.weekStartDay,
@@ -320,6 +356,8 @@ class _SettingsFormState extends ConsumerState<SettingsForm> {
               decoration: const InputDecoration(labelText: SettingsStrings.wakeTolerance, border: OutlineInputBorder()),
               validator: _tolerance,
             ),
+          ],
+          if (appearance) ...[
             _section(SettingsStrings.theme),
             SegmentedButton<ThemePref>(
               segments: const [
@@ -331,6 +369,7 @@ class _SettingsFormState extends ConsumerState<SettingsForm> {
               onSelectionChanged: (s) => setState(() => _theme = s.first),
             ),
           ],
+          if (widget.beforeSave != null) widget.beforeSave!,
           const SizedBox(height: 24),
           FilledButton(
             onPressed: _saving ? null : _save,

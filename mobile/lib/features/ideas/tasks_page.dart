@@ -8,18 +8,22 @@ import '../../shared/repo.dart';
 import 'idea_reminders.dart' show syncIdeaPrayerReminder;
 import 'ideas_providers.dart';
 import 'ideas_strings.dart';
+import 'open_new.dart';
 import 'task_form.dart';
 import 'task_groups.dart';
 import 'task_logic.dart';
 import 'task_strings.dart';
 
 class TasksPage extends ConsumerStatefulWidget {
-  const TasksPage({super.key});
+  const TasksPage({super.key, this.openNew = false});
+
+  /// From `?new=1`.
+  final bool openNew;
   @override
   ConsumerState<TasksPage> createState() => _TasksPageState();
 }
 
-class _TasksPageState extends ConsumerState<TasksPage> {
+class _TasksPageState extends ConsumerState<TasksPage> with OpenNewOnce<TasksPage> {
   final _ctrl = TextEditingController();
   final _focus = FocusNode();
 
@@ -29,6 +33,15 @@ class _TasksPageState extends ConsumerState<TasksPage> {
     _focus.dispose();
     super.dispose();
   }
+
+  @override
+  bool get wantsNew => widget.openNew;
+  @override
+  String get cleanLocation => '/tasks';
+
+  /// The existing add form of this page is the field at the top: focus it and bring up the keyboard.
+  @override
+  Future<void> openNewForm() async => _focus.requestFocus();
 
   Future<void> _add() async {
     final t = newTask(_ctrl.text);

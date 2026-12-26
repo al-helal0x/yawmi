@@ -18,6 +18,7 @@ class GoalsStrings {
   static const logAdd = 'إضافة';
   static const logDelete = 'حذف';
   static const minutesShort = 'د';
+  static const achievementTitle = 'ما أنجزته: اختر الهدف';
   static const fieldTitle = 'اسم الهدف';
   static const fieldDomain = 'المجال';
   static const fieldTarget = 'الهدف الأسبوعي (بالدقائق)';

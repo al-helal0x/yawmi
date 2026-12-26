@@ -1,5 +1,5 @@
 // Member 3 — activity log grouped by day + manual add/edit of achievements.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { GoalDomainLabelAr, ActivityStatusLabelAr, ActivityStatusValues, type ActivityStatus, type GoalDomain } from '@/shared/types/enums';
 import type { Activity } from '@/shared/types/entities';
 import { toISODate } from '@/shared/lib/time';
@@ -24,11 +24,16 @@ export function groupByDay(acts: Activity[]): { day: string; items: Activity[]; 
   }));
 }
 
-export default function ActivityLog() {
+export default function ActivityLog({ newRequest = false, onNewOpened }: { newRequest?: boolean; onNewOpened?: () => void }) {
   const { data: acts = [], isLoading, error } = useActivities();
   const del = useDeleteActivity();
   const [editing, setEditing] = useState<Activity | 'new' | null>(null);
   const groups = useMemo(() => groupByDay(acts), [acts]);
+  useEffect(() => {
+    if (!newRequest) return;
+    setEditing('new');
+    onNewOpened?.();
+  }, [newRequest, onNewOpened]);
 
   return (
     <div className="space-y-4">

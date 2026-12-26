@@ -22,7 +22,7 @@ const MAX_GOALS = 2;
 const taskOption = (t: Idea): Option => ({ kind: 'task', id: t.id, title: t.title });
 
 export function freeOptions(i: FreeOptionsInput): Option[] {
-  const quran: Option[] = i.quranRemaining > 0 ? [{ kind: 'quran', title: todayStrings.quranOption(i.quranRemaining) }] : [];
+  const quran: Option[] = i.quranRemaining > 0 ? [{ kind: 'quran', title: todayStrings.quran }] : [];
   return [
     ...i.today.slice(0, MAX_TODAY).map(taskOption),
     ...i.tomorrow.slice(0, MAX_TOMORROW).map(taskOption),

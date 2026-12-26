@@ -1,5 +1,5 @@
 // OWNER: Member 2 — the «الصلاة» section of the settings screen (contract §8.2). Logic: prayerSettingsDraft.ts.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Card, Input } from '@/shared/ui';
 import { PRAYERS, type PrayerSettings, type PrayerVenue } from '@/shared/constants/phase4';
 import { Field, Select, Toggle } from '@/features/schedule/formControls';
@@ -41,7 +41,7 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-export default function PrayerSettingsSection() {
+export default function PrayerSettingsSection({ onDirtyChange }: { onDirtyChange?: (dirty: boolean) => void } = {}) {
   const { settings } = useUserSettings();
   const { save, isPending } = useSavePrayerSettings();
   const stored = settings.prayer_settings;
@@ -50,6 +50,8 @@ export default function PrayerSettingsSection() {
   const [status, setStatus] = useState<'idle' | 'saved' | 'retry' | 'incomplete'>('idle');
   const on = !!stored;
   const d = edit ?? draftFromStored(stored);
+  const dirty = edit !== null && JSON.stringify(edit) !== JSON.stringify(draftFromStored(stored));
+  useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
   const change = (f: (x: PrayerSettings) => PrayerSettings) => { setEdit((x) => f(x ?? draftFromStored(stored))); setStatus('idle'); };
 
   const write = async (value: Record<string, unknown> | null) => {

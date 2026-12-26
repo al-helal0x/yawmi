@@ -1,7 +1,6 @@
-// Member 3 — QuickCaptureHost: floating button + Ctrl/Cmd+K capture dialog.
+// Member 3 — QuickCaptureHost: the capture dialog, opened by openQuickCapture() or Ctrl/Cmd+K.
 // Enter = save and stay open for the next idea; Ctrl/Cmd+Enter = save and close; Esc = close.
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { Plus } from 'lucide-react';
 import { IdeaKindValues, IdeaKindLabelAr, type IdeaKind } from '@/shared/types/enums';
 import { Button } from '@/shared/ui';
 import { newIdea, useSaveIdea } from './hooks';
@@ -10,8 +9,14 @@ import { Modal, Select, fieldClass } from './ui';
 import { strings as s } from './strings';
 
 export const QUICK_CAPTURE_EVENT = 'yawmi:quick-capture';
-/** Lets any page open the capture dialog (e.g. the "new idea" button on /ideas). */
-export const openQuickCapture = () => window.dispatchEvent(new Event(QUICK_CAPTURE_EVENT));
+// a request made before the host is listening (a page opened straight at ?new=1) waits for it
+let waiting = false;
+let hosts = 0;
+/** Opens the capture dialog from anywhere (the «+» menu, /ideas, /ideas?new=1). */
+export function openQuickCapture(): void {
+  if (hosts === 0) waiting = true;
+  else window.dispatchEvent(new Event(QUICK_CAPTURE_EVENT));
+}
 
 export function QuickCaptureHost() {
   const [open, setOpen] = useState(false);
@@ -36,7 +41,9 @@ export function QuickCaptureHost() {
     const onOpen = () => setOpen(true);
     window.addEventListener('keydown', onKey);
     window.addEventListener(QUICK_CAPTURE_EVENT, onOpen);
-    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener(QUICK_CAPTURE_EVENT, onOpen); };
+    hosts++;
+    if (waiting) { waiting = false; setOpen(true); }
+    return () => { hosts--; window.removeEventListener('keydown', onKey); window.removeEventListener(QUICK_CAPTURE_EVENT, onOpen); };
   }, []);
 
   useEffect(() => { if (open) { setStatus('idle'); setTimeout(() => titleRef.current?.focus(), 0); } }, [open]);
@@ -74,10 +81,6 @@ export function QuickCaptureHost() {
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label={s.captureFab} title={s.captureFab}
-        className="fixed bottom-20 end-6 z-40 md:bottom-6 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-white shadow-lg transition hover:scale-105 focus:outline-none focus:ring-2 focus:ring-brand">
-        <Plus size={28} />
-      </button>
       {open && (
         <Modal title={s.captureTitle} onClose={close}>
           <div className="space-y-3" onKeyDown={onKeyDown}>

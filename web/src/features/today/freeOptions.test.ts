@@ -25,9 +25,9 @@ describe('freeOptions', () => {
       .toEqual(['task:d1', 'task:d2', 'task:d3', 'task:t1', 'task:t2', 'task:t3', 'quran:', 'goal:1', 'goal:2', 'rest:']);
     expect(keys({ tomorrow: many('t') })).toEqual(['task:t1', 'task:t2', 'task:t3', 'rest:']);
   });
-  it('titles come from the task and the goal; the ward shows what is left', () => {
+  it('titles come from the task and the goal; the ward has a fixed title', () => {
     expect(freeOptions(input({ today: [task('a')], quranRemaining: 3, gapSuggestions: [goal('g')] })).map((x) => x.title))
-      .toEqual(['مهمة a', 'ورد القرآن — المتبقي: 3', 'هدف g', 'سأرتاح']);
+      .toEqual(['مهمة a', 'ورد القرآن', 'هدف g', 'سأرتاح']);
   });
   it('tasks and the ward are not filtered by the minutes', () => {
     for (const minutes of [10, 240]) expect(keys({ minutes, today: [task('a')], quranRemaining: 1 })).toEqual(['task:a', 'quran:', 'rest:']);

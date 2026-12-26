@@ -1,5 +1,5 @@
 // OWNER: Member 2 — day timeline: blocks, free gaps with suggestions, prayer strip, quick actions.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CalendarClock, CheckCheck, ChevronLeft, ChevronRight, Moon, Pencil, Plus, SkipForward, Timer } from 'lucide-react';
 import { Button, Card, EmptyState, PageHeader, Spinner } from '@/shared/ui';
@@ -16,6 +16,8 @@ import NowActions from './NowActions';
 import LateShiftPanel from './LateShiftPanel';
 import DayRoutine from './DayRoutine';
 import QuranTodayCard from './QuranTodayCard';
+import NeedsYou from './NeedsYou';
+import { consumeNewParam, restOfDay } from './todayView';
 import StartPicker from './timer/StartPicker';
 import TimerCard from './timer/TimerCard';
 import { useTimer, type StopResult } from './timer/useTimer';
@@ -26,7 +28,7 @@ import DayTasksPanel from './DayTasksPanel';
 import WhatNow from './WhatNow';
 import { tk } from './strings.tasks';
 import { addDaysISO, isValidISODate, weekStartISOFor } from './dates';
-import { buildTimeline, dayTotals, gapRemaining } from './engine/buildDay';
+import { buildTimeline, dayTotals, gapRemaining, type TimelineItem } from './engine/buildDay';
 import OccurrenceModal from './OccurrenceModal';
 import { availableActions, defaultTimes, type OccurrenceAction } from './occurrenceUi';
 import { useOccurrence } from './useOccurrence';
@@ -83,6 +85,16 @@ export default function TodayPage() {
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const [occModal, setOccModal] = useState<null | { mode: 'times' | 'dayOnly'; block: EngineBlock; routineId: string }>(null);
   const [occError, setOccError] = useState<{ key: string; msg: string } | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const full = !isToday || showAll;
+
+  // /today?new=1 (the (+) menu): open the existing event form once, then drop `new` from the address.
+  useEffect(() => {
+    const next = consumeNewParam(params);
+    if (!next) return;
+    setFormState({});
+    setParams(next, { replace: true });
+  }, [params, setParams]);
 
   const goals = useMemo(() => (goalsQ.data ?? []).filter((g) => g.active), [goalsQ.data]);
   const goalById = useMemo(() => new Map((goalsQ.data ?? []).map((g) => [g.id, g])), [goalsQ.data]);
@@ -131,6 +143,123 @@ export default function TodayPage() {
     </Button>
   );
 
+  const renderItem = (item: TimelineItem) => {
+    if (item.type === 'gap') {
+      const g = item.gap;
+      const rem = isToday ? gapRemaining(g, now, day.settings.safety_margin_pct) : { minutes: g.minutes, usableMinutes: g.usableMinutes, inProgress: false };
+      const past = isToday && rem === null;
+      const suggestions = rem && isToday
+        ? safeSuggest(suggestionInput(rem.usableMinutes, rem.usableMinutes))
+        : [];
+      return (
+        <li key={`g-${g.start}`} className={`rounded-xl border border-dashed p-3 ${past ? 'border-slate-200 bg-slate-50 text-muted' : 'border-kind-free/60 bg-green-50/60'}`}>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div className="font-medium">{strings.gap.title(formatDuration(g.minutes))}</div>
+            <div className="text-xs text-muted tabular-nums" dir="ltr">{formatClock(g.start)} – {formatClock(g.end)}</div>
+          </div>
+          <div className="text-xs text-muted">
+            {past ? strings.gap.past : rem?.inProgress ? strings.gap.remaining(formatDuration(rem.minutes)) : strings.gap.usable(formatDuration(g.usableMinutes))}
+          </div>
+          {isToday && rem && (
+            suggestions.length > 0 ? (
+              <ul className="mt-2 space-y-1.5">
+                {suggestions.map((s, i) => {
+                  const k = `${g.start}|${s.goalId ?? s.title}|${i}`;
+                  return (
+                    <li key={k} className="flex flex-wrap items-center gap-2 rounded-lg bg-white p-2 shadow-sm">
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-medium">{s.title} · {formatDuration(s.minutes)}</div>
+                        <div className="truncate text-xs text-muted">{s.reason}</div>
+                        {failedKey === k && <div role="alert" className="text-xs text-red-600">{strings.gap.startFailed}</div>}
+                      </div>
+                      <div className="flex shrink-0 gap-1.5">
+                        <Button variant="ghost" className="!px-3 !py-1 border border-brand/30" onClick={() => setPicker(picker === k ? null : k)}>{TIMER.start.open}</Button>
+                        <Button className="!px-3 !py-1" disabled={started.has(k) || logger.isPending} onClick={() => void start(k, s)}>
+                          {started.has(k) ? strings.gap.started : TIMER.start.quick}
+                        </Button>
+                      </div>
+                      {picker === k && rem && (
+                        <div className="basis-full">
+                          <StartPicker usableMin={rem.usableMinutes} running={!!timer.session} onClose={() => setPicker(null)}
+                            onStart={(i) => { timer.start({ ...i, goal: { goalId: s.goalId, title: s.title, domain: s.domain } }); setStopped(null); setPicker(null); }} />
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <div className="mt-1 text-xs text-muted">
+                {goals.length === 0 ? <>{strings.gap.noGoals} <Link to="/goals" className="text-brand hover:underline">{strings.gap.goalsLink}</Link></> : strings.gap.noSuggestions}
+              </div>
+            )
+          )}
+        </li>
+      );
+    }
+
+    const b = item.block as EngineBlock; // same object the engine produced (buildTimeline keeps the reference)
+    const routine = b.routineId ? routineById.get(b.routineId) : undefined;
+    const event = b.eventId ? eventById.get(b.eventId) : undefined;
+    const color = (!event && routine?.color) || BLOCK_KIND_COLORS[b.kind];
+    const mins = Math.round((new Date(b.end).getTime() - new Date(b.start).getTime()) / 60000);
+    const place = b.placeId ? placeById.get(b.placeId) : undefined;
+    const companion = b.kind === 'commute' && b.companionGoalId ? goalById.get(b.companionGoalId) : undefined;
+    const bk = `b-${b.routineId ?? ''}-${b.eventId ?? ''}-${b.start}`;
+    const avail = routine ? availableActions(dateISO, todayISO, event?.status) : null;
+    const active = isToday && now >= new Date(b.start) && now < new Date(b.end);
+    return (
+      <li key={bk} className={`rounded-xl border bg-surface p-3 shadow-sm ${active ? 'border-accent' : 'border-slate-100'} ${event?.status === 'skipped' ? 'opacity-60' : ''}`}>
+        <div className="flex gap-3">
+          <span className="w-1.5 shrink-0 rounded-full" style={{ background: color }} aria-hidden />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={`font-medium ${event?.status === 'done' ? 'line-through' : ''}`}>{b.title}</span>
+              <span className="rounded-full px-2 py-0.5 text-xs text-white" style={{ background: color }}>{BlockKindLabelAr[b.kind]}</span>
+              {event && <span className="rounded-full bg-canvas px-2 py-0.5 text-xs text-muted">{event.is_exception ? strings.block.exception : strings.block.event} · {EventStatusLabelAr[event.status]}</span>}
+              {event?.anchor_prayer && <span className="rounded-full bg-brand-light px-2 py-0.5 text-xs text-brand-dark" title={strings.eventForm.anchor}>{anchorBadge(event.anchor_prayer, event.anchor_offset_min)}</span>}
+            </div>
+            <div className="mt-0.5 text-xs text-muted">
+              <span className="tabular-nums" dir="ltr">{formatClock(b.start)} – {formatClock(b.end)}</span> · {formatDuration(mins)}{place ? ` · ${place.name}` : ''}
+            </div>
+            {(b.isActual || b.plannedEnd) && (
+              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
+                {b.isActual && <span className="rounded-full bg-brand-light px-2 py-0.5 text-brand-dark">{occ.block.actual}</span>}
+                {!b.isActual && b.plannedEnd && <span dir="auto">{occ.block.plannedAverage(formatClock(b.plannedEnd), formatClock(b.end))}</span>}
+              </div>
+            )}
+            {companion && (
+              <div className="mt-2 flex items-center gap-2 rounded-lg bg-slate-50 p-2">
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-medium text-brand">{strings.commute.investable}</div>
+                  <div className="truncate text-sm">{strings.commute.investIn(companion.title)}</div>
+                  {failedKey === bk && <div role="alert" className="text-xs text-red-600">{strings.gap.startFailed}</div>}
+                </div>
+                {isToday && <StartButton k={bk} s={{ goalId: companion.id, title: companion.title, domain: companion.domain, minutes: mins, reason: strings.commute.investable }} />}
+              </div>
+            )}
+            {routine && avail && (avail.finishNow || avail.editTimes || avail.skip || avail.dayOnly) && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {avail.finishNow && <Button className="!px-2.5 !py-1 !text-xs" disabled={occurrence.isPending} onClick={() => void doOccurrence(bk, routine.id, { type: 'finishNow', now: new Date() })}><CheckCheck size={14} className="me-1 inline" />{occ.actions.finishNow}</Button>}
+                {avail.editTimes && <Button variant="ghost" className="!px-2.5 !py-1 !text-xs border border-brand/30" onClick={() => { setOccError(null); setOccModal({ mode: 'times', block: b, routineId: routine.id }); }}><Timer size={14} className="me-1 inline" />{occ.actions.editTimes}</Button>}
+                {avail.dayOnly && <Button variant="ghost" className="!px-2.5 !py-1 !text-xs border border-brand/30" onClick={() => { setOccError(null); setOccModal({ mode: 'dayOnly', block: b, routineId: routine.id }); }}><CalendarClock size={14} className="me-1 inline" />{occ.actions.dayOnly}</Button>}
+                {avail.skip && <Button variant="ghost" className="!px-2.5 !py-1 !text-xs border border-red-200 !text-red-700" disabled={occurrence.isPending} onClick={() => void doOccurrence(bk, routine.id, { type: 'skip' })}><SkipForward size={14} className="me-1 inline" />{occ.actions.skipDay}</Button>}
+              </div>
+            )}
+            {occError?.key === bk && <div role="alert" className="mt-1 text-xs text-red-600">{occError.msg}</div>}
+          </div>
+          <div className="flex shrink-0 flex-col items-end gap-1">
+            {event ? (
+              <button aria-label={strings.block.editEvent} title={strings.block.editEvent} onClick={() => setFormState({ event })} className="rounded-lg p-1.5 text-muted hover:bg-slate-100"><Pencil size={16} /></button>
+            ) : null}
+          </div>
+        </div>
+      </li>
+    );
+  };
+
+  const rest = restOfDay(timeline, now);
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -164,170 +293,75 @@ export default function TodayPage() {
         <div className="font-medium">{formatDayLabel(dateISO)}</div>
       </div>
 
-      <PrayerStrip dateISO={dateISO} />
-
       {day.prayerUnavailable && <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">{S.prayerUnavailable}</p>}
 
-      <div className="grid grid-cols-3 gap-2 text-center">
-        <Card><div className="text-base font-bold text-kind-free tabular-nums sm:text-xl">{formatDuration(totals.usableMin)}</div><div className="text-xs text-muted">{S.free}</div></Card>
-        <Card><div className="text-base font-bold tabular-nums sm:text-xl">{formatDuration(totals.commuteMin)}</div><div className="text-xs text-muted">{S.commute}</div></Card>
-        <Card><div className="text-base font-bold tabular-nums sm:text-xl">{totals.blocksCount}</div><div className="text-xs text-muted">{S.blocks}</div></Card>
-      </div>
+      {isToday && <NeedsYou todayISO={todayISO} hidden={full} />}
 
-      <DayBar blocks={day.blocks} gaps={day.gaps} start={day.dayStart} end={day.dayEnd} now={now} showNow={isToday} />
+      {full ? (
+        <>
+        <PrayerStrip dateISO={dateISO} />
 
-      {timeline.length === 0 ? (
-        <Card>
-          <EmptyState title={S.emptyTitle} hint={S.emptyHint} />
-          <div className="pb-2 text-center"><Link to="/routines" className="text-sm font-medium text-brand hover:underline">{S.emptyCta}</Link></div>
-        </Card>
-      ) : (
-        <ol className="space-y-2">
-          {timeline.map((item) => {
-            if (item.type === 'gap') {
-              const g = item.gap;
-              const rem = isToday ? gapRemaining(g, now, day.settings.safety_margin_pct) : { minutes: g.minutes, usableMinutes: g.usableMinutes, inProgress: false };
-              const past = isToday && rem === null;
-              const suggestions = rem && isToday
-                ? safeSuggest(suggestionInput(rem.usableMinutes, rem.usableMinutes))
-                : [];
-              return (
-                <li key={`g-${g.start}`} className={`rounded-xl border border-dashed p-3 ${past ? 'border-slate-200 bg-slate-50 text-muted' : 'border-kind-free/60 bg-green-50/60'}`}>
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <div className="font-medium">{strings.gap.title(formatDuration(g.minutes))}</div>
-                    <div className="text-xs text-muted tabular-nums" dir="ltr">{formatClock(g.start)} – {formatClock(g.end)}</div>
-                  </div>
-                  <div className="text-xs text-muted">
-                    {past ? strings.gap.past : rem?.inProgress ? strings.gap.remaining(formatDuration(rem.minutes)) : strings.gap.usable(formatDuration(g.usableMinutes))}
-                  </div>
-                  {isToday && rem && (
-                    suggestions.length > 0 ? (
-                      <ul className="mt-2 space-y-1.5">
-                        {suggestions.map((s, i) => {
-                          const k = `${g.start}|${s.goalId ?? s.title}|${i}`;
-                          return (
-                            <li key={k} className="flex flex-wrap items-center gap-2 rounded-lg bg-white p-2 shadow-sm">
-                              <div className="min-w-0 flex-1">
-                                <div className="truncate text-sm font-medium">{s.title} · {formatDuration(s.minutes)}</div>
-                                <div className="truncate text-xs text-muted">{s.reason}</div>
-                                {failedKey === k && <div role="alert" className="text-xs text-red-600">{strings.gap.startFailed}</div>}
-                              </div>
-                              <div className="flex shrink-0 gap-1.5">
-                                <Button variant="ghost" className="!px-3 !py-1 border border-brand/30" onClick={() => setPicker(picker === k ? null : k)}>{TIMER.start.open}</Button>
-                                <Button className="!px-3 !py-1" disabled={started.has(k) || logger.isPending} onClick={() => void start(k, s)}>
-                                  {started.has(k) ? strings.gap.started : TIMER.start.quick}
-                                </Button>
-                              </div>
-                              {picker === k && rem && (
-                                <div className="basis-full">
-                                  <StartPicker usableMin={rem.usableMinutes} running={!!timer.session} onClose={() => setPicker(null)}
-                                    onStart={(i) => { timer.start({ ...i, goal: { goalId: s.goalId, title: s.title, domain: s.domain } }); setStopped(null); setPicker(null); }} />
-                                </div>
-                              )}
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    ) : (
-                      <div className="mt-1 text-xs text-muted">
-                        {goals.length === 0 ? <>{strings.gap.noGoals} <Link to="/goals" className="text-brand hover:underline">{strings.gap.goalsLink}</Link></> : strings.gap.noSuggestions}
-                      </div>
-                    )
-                  )}
+        <div className="grid grid-cols-3 gap-2 text-center">
+          <Card><div className="text-base font-bold text-kind-free tabular-nums sm:text-xl">{formatDuration(totals.usableMin)}</div><div className="text-xs text-muted">{S.free}</div></Card>
+          <Card><div className="text-base font-bold tabular-nums sm:text-xl">{formatDuration(totals.commuteMin)}</div><div className="text-xs text-muted">{S.commute}</div></Card>
+          <Card><div className="text-base font-bold tabular-nums sm:text-xl">{totals.blocksCount}</div><div className="text-xs text-muted">{S.blocks}</div></Card>
+        </div>
+
+        <DayBar blocks={day.blocks} gaps={day.gaps} start={day.dayStart} end={day.dayEnd} now={now} showNow={isToday} />
+
+        {timeline.length === 0 ? (
+          <Card>
+            <EmptyState title={S.emptyTitle} hint={S.emptyHint} />
+            <div className="pb-2 text-center"><Link to="/routines" className="text-sm font-medium text-brand hover:underline">{S.emptyCta}</Link></div>
+          </Card>
+        ) : (
+          <ol className="space-y-2">{timeline.map(renderItem)}</ol>
+        )}
+
+        {isToday && <QuranTodayCard todayISO={todayISO} />}
+        {isToday && <UpcomingTasks todayISO={todayISO} now={now} />}
+
+        {day.skipped.length > 0 && (
+          <section aria-label={tk.skippedTitle} className="rounded-xl border border-dashed border-slate-200 p-3" data-testid="skipped-events">
+            <div className="text-sm font-medium">{tk.skippedTitle}</div>
+            <div className="mb-1 text-xs text-muted">{tk.skippedHint}</div>
+            <ul className="space-y-1">
+              {day.skipped.map((e) => (
+                <li key={e.id} className="flex items-center gap-2 text-sm text-muted">
+                  <span className="line-through">{e.title}</span>
+                  <span className="text-xs tabular-nums" dir="ltr">{formatClock(e.starts_at)} – {formatClock(e.ends_at)}</span>
+                  <button aria-label={strings.block.editEvent} title={strings.block.editEvent} onClick={() => setFormState({ event: e })} className="ms-auto rounded-lg p-1 hover:bg-slate-100"><Pencil size={14} /></button>
                 </li>
-              );
-            }
+              ))}
+            </ul>
+          </section>
+        )}
 
-            const b = item.block as EngineBlock; // same object the engine produced (buildTimeline keeps the reference)
-            const routine = b.routineId ? routineById.get(b.routineId) : undefined;
-            const event = b.eventId ? eventById.get(b.eventId) : undefined;
-            const color = (!event && routine?.color) || BLOCK_KIND_COLORS[b.kind];
-            const mins = Math.round((new Date(b.end).getTime() - new Date(b.start).getTime()) / 60000);
-            const place = b.placeId ? placeById.get(b.placeId) : undefined;
-            const companion = b.kind === 'commute' && b.companionGoalId ? goalById.get(b.companionGoalId) : undefined;
-            const bk = `b-${b.routineId ?? ''}-${b.eventId ?? ''}-${b.start}`;
-            const avail = routine ? availableActions(dateISO, todayISO, event?.status) : null;
-            const active = isToday && now >= new Date(b.start) && now < new Date(b.end);
-            return (
-              <li key={bk} className={`rounded-xl border bg-surface p-3 shadow-sm ${active ? 'border-accent' : 'border-slate-100'} ${event?.status === 'skipped' ? 'opacity-60' : ''}`}>
-                <div className="flex gap-3">
-                  <span className="w-1.5 shrink-0 rounded-full" style={{ background: color }} aria-hidden />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className={`font-medium ${event?.status === 'done' ? 'line-through' : ''}`}>{b.title}</span>
-                      <span className="rounded-full px-2 py-0.5 text-xs text-white" style={{ background: color }}>{BlockKindLabelAr[b.kind]}</span>
-                      {event && <span className="rounded-full bg-canvas px-2 py-0.5 text-xs text-muted">{event.is_exception ? strings.block.exception : strings.block.event} · {EventStatusLabelAr[event.status]}</span>}
-                      {event?.anchor_prayer && <span className="rounded-full bg-brand-light px-2 py-0.5 text-xs text-brand-dark" title={strings.eventForm.anchor}>{anchorBadge(event.anchor_prayer, event.anchor_offset_min)}</span>}
-                    </div>
-                    <div className="mt-0.5 text-xs text-muted">
-                      <span className="tabular-nums" dir="ltr">{formatClock(b.start)} – {formatClock(b.end)}</span> · {formatDuration(mins)}{place ? ` · ${place.name}` : ''}
-                    </div>
-                    {(b.isActual || b.plannedEnd) && (
-                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
-                        {b.isActual && <span className="rounded-full bg-brand-light px-2 py-0.5 text-brand-dark">{occ.block.actual}</span>}
-                        {!b.isActual && b.plannedEnd && <span dir="auto">{occ.block.plannedAverage(formatClock(b.plannedEnd), formatClock(b.end))}</span>}
-                      </div>
-                    )}
-                    {companion && (
-                      <div className="mt-2 flex items-center gap-2 rounded-lg bg-slate-50 p-2">
-                        <div className="min-w-0 flex-1">
-                          <div className="text-xs font-medium text-brand">{strings.commute.investable}</div>
-                          <div className="truncate text-sm">{strings.commute.investIn(companion.title)}</div>
-                          {failedKey === bk && <div role="alert" className="text-xs text-red-600">{strings.gap.startFailed}</div>}
-                        </div>
-                        {isToday && <StartButton k={bk} s={{ goalId: companion.id, title: companion.title, domain: companion.domain, minutes: mins, reason: strings.commute.investable }} />}
-                      </div>
-                    )}
-                    {routine && avail && (avail.finishNow || avail.editTimes || avail.skip || avail.dayOnly) && (
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {avail.finishNow && <Button className="!px-2.5 !py-1 !text-xs" disabled={occurrence.isPending} onClick={() => void doOccurrence(bk, routine.id, { type: 'finishNow', now: new Date() })}><CheckCheck size={14} className="me-1 inline" />{occ.actions.finishNow}</Button>}
-                        {avail.editTimes && <Button variant="ghost" className="!px-2.5 !py-1 !text-xs border border-brand/30" onClick={() => { setOccError(null); setOccModal({ mode: 'times', block: b, routineId: routine.id }); }}><Timer size={14} className="me-1 inline" />{occ.actions.editTimes}</Button>}
-                        {avail.dayOnly && <Button variant="ghost" className="!px-2.5 !py-1 !text-xs border border-brand/30" onClick={() => { setOccError(null); setOccModal({ mode: 'dayOnly', block: b, routineId: routine.id }); }}><CalendarClock size={14} className="me-1 inline" />{occ.actions.dayOnly}</Button>}
-                        {avail.skip && <Button variant="ghost" className="!px-2.5 !py-1 !text-xs border border-red-200 !text-red-700" disabled={occurrence.isPending} onClick={() => void doOccurrence(bk, routine.id, { type: 'skip' })}><SkipForward size={14} className="me-1 inline" />{occ.actions.skipDay}</Button>}
-                      </div>
-                    )}
-                    {occError?.key === bk && <div role="alert" className="mt-1 text-xs text-red-600">{occError.msg}</div>}
-                  </div>
-                  <div className="flex shrink-0 flex-col items-end gap-1">
-                    {event ? (
-                      <button aria-label={strings.block.editEvent} title={strings.block.editEvent} onClick={() => setFormState({ event })} className="rounded-lg p-1.5 text-muted hover:bg-slate-100"><Pencil size={16} /></button>
-                    ) : null}
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-      )}
+        {bedtime && (
+          <div className="flex items-center gap-2 rounded-xl bg-indigo-50 px-3 py-2 text-sm text-indigo-900" role="note">
+            <Moon size={16} aria-hidden />
+            <span className="font-medium">{S.bedtime}</span>
+            <span className="tabular-nums" dir="ltr">{bedtime}</span>
+          </div>
+        )}
 
-      {isToday && <QuranTodayCard todayISO={todayISO} />}
-      {isToday && <UpcomingTasks todayISO={todayISO} now={now} />}
-
-      {day.skipped.length > 0 && (
-        <section aria-label={tk.skippedTitle} className="rounded-xl border border-dashed border-slate-200 p-3" data-testid="skipped-events">
-          <div className="text-sm font-medium">{tk.skippedTitle}</div>
-          <div className="mb-1 text-xs text-muted">{tk.skippedHint}</div>
-          <ul className="space-y-1">
-            {day.skipped.map((e) => (
-              <li key={e.id} className="flex items-center gap-2 text-sm text-muted">
-                <span className="line-through">{e.title}</span>
-                <span className="text-xs tabular-nums" dir="ltr">{formatClock(e.starts_at)} – {formatClock(e.ends_at)}</span>
-                <button aria-label={strings.block.editEvent} title={strings.block.editEvent} onClick={() => setFormState({ event: e })} className="ms-auto rounded-lg p-1 hover:bg-slate-100"><Pencil size={14} /></button>
-              </li>
-            ))}
-          </ul>
+        <div className="text-center"><Link to="/routines" className="text-sm text-brand hover:underline">{S.manageRoutines}</Link></div>
+        {isToday && <div className="text-center"><Button variant="ghost" className="min-h-11" onClick={() => setShowAll(false)}>{S.showLess}</Button></div>}
+        </>
+      ) : (
+        <section aria-label={S.restOfDay} className="space-y-2">
+          <h2 className="font-bold">{S.restOfDay}</h2>
+          {timeline.length === 0 ? (
+            <Card>
+              <EmptyState title={S.emptyTitle} hint={S.emptyHint} />
+              <div className="pb-2 text-center"><Link to="/routines" className="text-sm font-medium text-brand hover:underline">{S.emptyCta}</Link></div>
+            </Card>
+          ) : (
+            rest.length > 0 && <ol className="space-y-2">{rest.map(renderItem)}</ol>
+          )}
+          <div className="text-center"><Button variant="ghost" className="min-h-11 border border-brand/30" onClick={() => setShowAll(true)}>{S.showAll}</Button></div>
         </section>
       )}
-
-      {bedtime && (
-        <div className="flex items-center gap-2 rounded-xl bg-indigo-50 px-3 py-2 text-sm text-indigo-900" role="note">
-          <Moon size={16} aria-hidden />
-          <span className="font-medium">{S.bedtime}</span>
-          <span className="tabular-nums" dir="ltr">{bedtime}</span>
-        </div>
-      )}
-
-      <div className="text-center"><Link to="/routines" className="text-sm text-brand hover:underline">{S.manageRoutines}</Link></div>
 
       {formState && <EventForm dateISO={dateISO} event={formState.event} fromBlock={formState.block} onClose={() => setFormState(null)} />}
       {occModal && (

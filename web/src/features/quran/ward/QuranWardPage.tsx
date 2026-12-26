@@ -1,100 +1,65 @@
-// OWNER: Member 2 — «ورد اليوم» (/quran/today, contract quran_ui.md §4). Numbers and surah names only.
+// OWNER: Member 2 — the recitation session (/quran/today, contracts/quran_reader.md §4): one segment at a time.
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Button, Card, PageHeader, Spinner } from '@/shared/ui';
 import { SURAH_NAMES } from '@/shared/quran/data';
 import { toISODate } from '@/shared/lib/time';
 import { useNow } from '@/features/schedule/hooks';
-import type { StartResult } from '../engine/quranEngine';
+import RecitationCard from './RecitationCard';
+import { orderQueue, parseSurah, planQueue, postpone, surahQueue } from './session';
 import { WARD as T } from './strings';
 import { useWard, type WardApi } from './useWard';
-import { blockTest, CANNOT_CONTINUE, parseErrorAyat, parseErrors, promptLabel, promptTest, segmentLabel } from './wardLogic';
+import type { TestPayload } from './wardLogic';
 
-const btn = 'border border-brand/30 !px-3 !py-1 !text-sm';
+const link = 'text-sm font-medium text-brand hover:underline';
 
-function Options({ other, setOther, ayat, setAyat, withAyat }: { other: boolean; setOther: (v: boolean) => void; ayat: string; setAyat: (v: string) => void; withAyat: boolean }) {
-  return (
-    <details className="text-sm">
-      <summary className="cursor-pointer text-muted">{T.options}</summary>
-      <div className="mt-1 space-y-2">
-        <label className="flex items-center gap-2"><input type="checkbox" checked={other} onChange={(e) => setOther(e.target.checked)} />{T.other}</label>
-        {withAyat && (
-          <label className="block"><span className="mb-1 block text-muted">{T.ayatLabel}</span>
-            <input dir="ltr" inputMode="numeric" value={ayat} onChange={(e) => setAyat(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm" />
-            <span className="text-xs text-muted">{T.ayatHint}</span>
-          </label>
-        )}
-      </div>
-    </details>
-  );
-}
+function Session({ api, surah, todayISO }: { api: WardApi; surah: number | null; todayISO: string }) {
+  const [postponed, setPostponed] = useState<string[]>([]);
+  /** Tests recorded in this session, newest last. */
+  const [recorded, setRecorded] = useState<{ testId: string; itemId: string }[]>([]);
+  const [failed, setFailed] = useState<'save' | 'undo' | null>(null);
 
-function Item({ id, kind, api, todayISO }: { id: string; kind: 'block' | 'prompt'; api: WardApi; todayISO: string }) {
-  const row = api.rowById.get(id);
-  const [open, setOpen] = useState(false);
-  const [text, setText] = useState('');
-  const [hint, setHint] = useState<string | null>(null);
-  const [other, setOther] = useState(false);
-  const [ayat, setAyat] = useState('');
-  const [error, setError] = useState(false);
-  if (!row) return null;
-  const done = api.done.has(id) && !open;
+  const queue = surah === null ? planQueue(api.plan) : surahQueue([...api.rowById.values()], surah);
+  const done = surah === null ? api.done : new Set(recorded.map((r) => r.itemId));
+  const left = orderQueue(queue, postponed).filter((i) => !done.has(i.id) && api.rowById.has(i.id));
+  const current = left[0];
+  const doneCount = queue.filter((i) => done.has(i.id)).length;
 
-  const save = async (payload: ReturnType<typeof blockTest>) => {
-    const ok = await api.record(payload);
-    setError(!ok);
-    if (ok) { setOpen(false); setText(''); setAyat(''); setHint(null); }
+  const onRecord = async (itemId: string, p: TestPayload) => {
+    setFailed(null);
+    const testId = await api.record(p);
+    if (testId === null) return setFailed('save');
+    setRecorded((r) => [...r, { testId, itemId }]);
   };
-  const recordErrors = (n: number) => {
-    const list = parseErrorAyat(ayat, row.ayah_from, row.ayah_to);
-    if (list === null) { setHint(T.ayatHint); return; }
-    setHint(null);
-    void save(blockTest(id, n, todayISO, new Date(), { other, errorAyat: list }));
+  const onUndo = async () => {
+    const last = recorded[recorded.length - 1];
+    if (!last) return;
+    setFailed(null);
+    if (!(await api.undo(last.testId))) return setFailed('undo');
+    setRecorded((r) => r.slice(0, -1));
   };
-  const recordStart = (s: StartResult) => void save(promptTest(id, s, todayISO, new Date(), { other }));
+
+  if (queue.length === 0) return <p role="status" className="text-sm text-muted">{surah === null ? T.nothingToday : T.surahEmpty}</p>;
 
   return (
-    <li className="space-y-2 rounded-xl bg-white p-3 shadow-sm">
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-medium">{kind === 'block' ? segmentLabel(row, SURAH_NAMES) : promptLabel(row, SURAH_NAMES)}</span>
-        {done && <span className="rounded-full bg-brand-light px-2 py-0.5 text-xs text-brand-dark">{T.done}</span>}
+    <div className="space-y-3">
+      <div className="space-y-1">
+        <p className="text-sm text-muted" role="status">{T.progress(doneCount, queue.length)}</p>
+        <div role="progressbar" aria-label={T.progressLabel} aria-valuemin={0} aria-valuemax={queue.length} aria-valuenow={doneCount} className="h-2 overflow-hidden rounded-full bg-slate-100">
+          <div className="h-full bg-brand" style={{ width: `${(doneCount / queue.length) * 100}%` }} />
+        </div>
       </div>
-      {done ? (
-        <Button variant="ghost" className="!py-0.5 !text-xs" onClick={() => setOpen(true)}>{T.again}</Button>
-      ) : kind === 'block' ? (
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-end gap-1.5">
-            <Button disabled={api.isPending} onClick={() => recordErrors(0)}>{T.zero}</Button>
-            <label className="block text-sm"><span className="mb-1 block text-xs text-muted">{T.errorsLabel}</span>
-              <input dir="ltr" inputMode="numeric" value={text} onChange={(e) => setText(e.target.value)} className="w-20 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm" />
-            </label>
-            <Button variant="ghost" className={btn} disabled={api.isPending || parseErrors(text) === null} onClick={() => { const n = parseErrors(text); if (n !== null) recordErrors(n); }}>{T.record}</Button>
-            <Button variant="ghost" className={btn} disabled={api.isPending} onClick={() => recordErrors(CANNOT_CONTINUE)}>{T.cannotContinue}</Button>
-          </div>
-          {text.trim() !== '' && parseErrors(text) === null && <p className="text-xs text-muted">{T.errorsHint}</p>}
-          <Options other={other} setOther={setOther} ayat={ayat} setAyat={setAyat} withAyat />
-        </div>
-      ) : (
-        <div className="space-y-2">
-          <div className="flex flex-wrap gap-1.5">
-            {(['direct', 'cued', 'none'] as StartResult[]).map((s) => <Button key={s} variant="ghost" className={btn} disabled={api.isPending} onClick={() => recordStart(s)}>{T.start[s]}</Button>)}
-          </div>
-          <Options other={other} setOther={setOther} ayat="" setAyat={() => undefined} withAyat={false} />
-        </div>
-      )}
-      {hint && <p role="alert" className="text-xs text-muted">{hint}</p>}
-      {error && <p role="alert" className="text-sm text-muted">{T.saveRetry}</p>}
-    </li>
-  );
-}
 
-function Section({ title, ids, kind, api, todayISO }: { title: string; ids: string[]; kind: 'block' | 'prompt'; api: WardApi; todayISO: string }) {
-  if (ids.length === 0) return null;
-  return (
-    <section className="space-y-2" aria-label={title}>
-      <h2 className="text-sm font-bold">{title}</h2>
-      <ul className="space-y-2">{ids.map((id) => <Item key={id} id={id} kind={kind} api={api} todayISO={todayISO} />)}</ul>
-    </section>
+      {current
+        ? <RecitationCard key={current.id} row={api.rowById.get(current.id)!} kind={current.kind} todayISO={todayISO} busy={api.isPending} onRecord={(p) => void onRecord(current.id, p)} />
+        : <Card><p className="text-sm">{T.sessionDone}</p></Card>}
+
+      <div className="flex gap-2">
+        {current && <Button variant="ghost" className="min-h-11" disabled={left.length < 2 || api.isPending} onClick={() => setPostponed((x) => postpone(x, current.id))}>{T.postpone}</Button>}
+        {recorded.length > 0 && <Button variant="ghost" className="min-h-11" disabled={api.isPending} onClick={() => void onUndo()}>{T.undo}</Button>}
+      </div>
+      {failed && <p role="alert" className="text-sm text-muted">{failed === 'save' ? T.saveRetry : T.undoRetry}</p>}
+    </div>
   );
 }
 
@@ -102,26 +67,27 @@ export default function QuranWardPage() {
   const now = useNow();
   const todayISO = toISODate(now);
   const api = useWard(todayISO);
+  const [params] = useSearchParams();
+  const surah = parseSurah(params.get('surah'));
   if (api.isLoading) return <Spinner />;
 
   return (
     <div className="space-y-4">
-      <PageHeader title={T.title} actions={<Link to="/quran" className="text-sm font-medium text-brand hover:underline">{T.openLibrary}</Link>} />
+      <PageHeader title={surah === null ? T.title : T.surahTitle(SURAH_NAMES[surah - 1])} actions={<Link to="/quran" className={link}>{T.openLibrary}</Link>} />
       {!api.enabled ? (
-        <Card className="space-y-2"><p className="text-sm">{T.off}</p><Link to="/quran" className="text-sm font-medium text-brand hover:underline">{T.openLibrary}</Link></Card>
+        <Card className="space-y-2"><p className="text-sm">{T.off}</p><Link to="/quran" className={link}>{T.openLibrary}</Link></Card>
       ) : !api.hasSegments ? (
-        <Card className="space-y-2"><p className="text-sm">{T.empty}</p><Link to="/quran" className="text-sm font-medium text-brand hover:underline">{T.addCta}</Link></Card>
+        <Card className="space-y-2"><p className="text-sm">{T.empty}</p><Link to="/quran" className={link}>{T.addCta}</Link></Card>
       ) : (
         <>
           {api.plan.mode === 'assess' && <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">{T.mode.assess}</p>}
-          {api.counts.total > 0 ? <p className="text-sm text-muted" role="status">{T.progress(api.counts.done, api.counts.total)}</p> : <p className="text-sm text-muted">{T.nothingToday}</p>}
-          <Section title={T.sections.near} ids={api.plan.near} kind="block" api={api} todayISO={todayISO} />
-          <Section title={T.sections.block} ids={api.plan.block} kind="block" api={api} todayISO={todayISO} />
-          <Section title={T.sections.prompts} ids={api.plan.prompts} kind="prompt" api={api} todayISO={todayISO} />
-          <section className="space-y-1" aria-label={T.sections.fresh}>
-            <h2 className="text-sm font-bold">{T.sections.fresh}</h2>
-            <p className="text-sm text-muted">{api.plan.new_allowed ? T.newAllowed : T.newPaused[api.plan.new_paused_reason ?? ''] ?? ''}</p>
-          </section>
+          <Session key={`${surah}-${todayISO}`} api={api} surah={surah} todayISO={todayISO} />
+          {surah === null ? (
+            <section className="space-y-1" aria-label={T.sections.fresh}>
+              <h2 className="text-sm font-bold">{T.sections.fresh}</h2>
+              <p className="text-sm text-muted">{api.plan.new_allowed ? T.newAllowed : T.newPaused[api.plan.new_paused_reason ?? ''] ?? ''}</p>
+            </section>
+          ) : <Link to="/quran/today" className={link}>{T.wholeWard}</Link>}
         </>
       )}
     </div>

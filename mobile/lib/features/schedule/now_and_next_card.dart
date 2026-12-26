@@ -152,7 +152,7 @@ class _NowAndNextCardState extends ConsumerState<NowAndNextCard> with WidgetsBin
     final block = currentActionBlock(plan.blocks, now, windowStart: plan.dayStart, windowEnd: plan.dayEnd);
     final routine = block == null ? null : routines.where((r) => r.id == block.routineId).firstOrNull;
     final canBeLate = ref.watch(lateShiftProvider) != null && plan.blocks.any((b) => b.end.isAfter(now));
-    final freeMin = ref.watch(dayTasksProvider) == null || ref.watch(freeOptionsProvider) == null
+    final rawFreeMin = ref.watch(dayTasksProvider) == null || ref.watch(freeOptionsProvider) == null
         ? null
         : freeMinutesNow(
             now: now,
@@ -162,6 +162,9 @@ class _NowAndNextCardState extends ConsumerState<NowAndNextCard> with WidgetsBin
             tripMarginMin: settings.tripMarginMin,
             marginMinOf: routineMarginOf(routines),
           );
+    // N is the usable time (after the safety margin), as on the web and on the gap cards.
+    final usableMin = rawFreeMin == null ? 0 : rawFreeMin * (100 - settings.safetyMarginPct) ~/ 100;
+    final freeMin = usableMin >= kMinFreeAskMin ? usableMin : null;
     final dateIso = toIsoDate(plan.date);
     final undos = ref.watch(nowUndoProvider).where((u) => u.dateIso == dateIso).toList();
     final theme = Theme.of(context);

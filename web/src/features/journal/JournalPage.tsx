@@ -1,5 +1,5 @@
 // Member 3 — monthly calendar + journal editor.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { addMonths, eachDayOfInterval, endOfMonth, format, startOfMonth } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -9,6 +9,7 @@ import { Button, Card, EmptyState, PageHeader, Spinner } from '@/shared/ui';
 import JournalEditor from './JournalEditor';
 import { entryFor, useJournal } from './hooks';
 import { ErrorNote } from '../ideas/ui';
+import { useOpenOnNew } from '../ideas/openOnNew';
 import { strings as s } from './strings';
 
 const MOOD_DOT = ['', 'bg-red-500', 'bg-orange-400', 'bg-slate-400', 'bg-lime-500', 'bg-green-600'];
@@ -22,6 +23,17 @@ export default function JournalPage() {
   const todayISO = toISODate(new Date());
   const [month, setMonth] = useState(() => startOfMonth(new Date()));
   const [selected, setSelected] = useState<string>(todayISO);
+  // «يومية»: today's editor, with the cursor in its text once it is on screen
+  const editorRef = useRef<HTMLDivElement>(null);
+  const [focusRequest, setFocusRequest] = useState(false);
+  useOpenOnNew(() => { setMonth(startOfMonth(new Date())); setSelected(todayISO); setFocusRequest(true); });
+  useEffect(() => {
+    const text = editorRef.current?.querySelector('textarea');
+    if (!focusRequest || !text) return;
+    text.focus();
+    text.scrollIntoView({ block: 'center' });
+    setFocusRequest(false);
+  }, [focusRequest, isLoading, selected]);
 
   const days = useMemo(() => eachDayOfInterval({ start: startOfMonth(month), end: endOfMonth(month) }), [month]);
   const isoDow = (d: Date) => ((d.getDay() + 6) % 7) + 1;
@@ -60,9 +72,11 @@ export default function JournalPage() {
               })}
             </div>
           </Card>
-          <Card>
-            {selected ? <JournalEditor key={selected} date={selected} entry={current} onClose={() => setSelected('')} /> : <EmptyState title={s.noEntry} hint={s.recentEmptyHint} />}
-          </Card>
+          <div ref={editorRef} className="grid">
+            <Card>
+              {selected ? <JournalEditor key={selected} date={selected} entry={current} onClose={() => setSelected('')} /> : <EmptyState title={s.noEntry} hint={s.recentEmptyHint} />}
+            </Card>
+          </div>
           <div className="md:col-span-2">
             <h3 className="mb-2 font-medium">{s.recent}</h3>
             {recent.length === 0 ? <EmptyState title={s.recentEmpty} hint={s.recentEmptyHint} /> : (
