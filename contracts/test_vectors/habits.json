@@ -1,0 +1,1130 @@
+{
+ "habits": [
+  {
+   "id": "quran",
+   "freq": "daily",
+   "days_mask": 0,
+   "weekly_count": 0,
+   "target": 1,
+   "sort_order": 1,
+   "active": true,
+   "deleted": false,
+   "start_date": "2026-12-01"
+  },
+  {
+   "id": "water",
+   "freq": "daily",
+   "days_mask": 0,
+   "weekly_count": 0,
+   "target": 8,
+   "sort_order": 2,
+   "active": true,
+   "deleted": false,
+   "start_date": "2026-12-01"
+  },
+  {
+   "id": "sport",
+   "freq": "weekly",
+   "days_mask": 0,
+   "weekly_count": 3,
+   "target": 1,
+   "sort_order": 3,
+   "active": true,
+   "deleted": false,
+   "start_date": "2026-12-01"
+  },
+  {
+   "id": "study",
+   "freq": "days",
+   "days_mask": 5,
+   "weekly_count": 0,
+   "target": 1,
+   "sort_order": 4,
+   "active": true,
+   "deleted": false,
+   "start_date": "2026-12-10"
+  },
+  {
+   "id": "off",
+   "freq": "daily",
+   "days_mask": 0,
+   "weekly_count": 0,
+   "target": 1,
+   "sort_order": 5,
+   "active": false,
+   "deleted": false,
+   "start_date": "2026-12-01"
+  },
+  {
+   "id": "gone",
+   "freq": "daily",
+   "days_mask": 0,
+   "weekly_count": 0,
+   "target": 1,
+   "sort_order": 6,
+   "active": true,
+   "deleted": true,
+   "start_date": "2026-12-01"
+  }
+ ],
+ "logs": [
+  {
+   "id": "quran-2026-12-01",
+   "habit_id": "quran",
+   "date": "2026-12-01",
+   "value": 1,
+   "updated_at": "2026-12-01T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "quran-2026-12-02",
+   "habit_id": "quran",
+   "date": "2026-12-02",
+   "value": 1,
+   "updated_at": "2026-12-02T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "quran-2026-12-03",
+   "habit_id": "quran",
+   "date": "2026-12-03",
+   "value": 1,
+   "updated_at": "2026-12-03T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "quran-2026-12-04",
+   "habit_id": "quran",
+   "date": "2026-12-04",
+   "value": 1,
+   "updated_at": "2026-12-04T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "quran-2026-12-06",
+   "habit_id": "quran",
+   "date": "2026-12-06",
+   "value": 1,
+   "updated_at": "2026-12-06T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "quran-2026-12-07",
+   "habit_id": "quran",
+   "date": "2026-12-07",
+   "value": 1,
+   "updated_at": "2026-12-07T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "quran-2026-12-08",
+   "habit_id": "quran",
+   "date": "2026-12-08",
+   "value": 1,
+   "updated_at": "2026-12-08T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "quran-2026-12-09",
+   "habit_id": "quran",
+   "date": "2026-12-09",
+   "value": 1,
+   "updated_at": "2026-12-09T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "quran-2026-12-10",
+   "habit_id": "quran",
+   "date": "2026-12-10",
+   "value": 1,
+   "updated_at": "2026-12-10T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "quran-2026-12-11",
+   "habit_id": "quran",
+   "date": "2026-12-11",
+   "value": 1,
+   "updated_at": "2026-12-11T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "quran-2026-12-12",
+   "habit_id": "quran",
+   "date": "2026-12-12",
+   "value": 1,
+   "updated_at": "2026-12-12T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "quran-2026-12-13",
+   "habit_id": "quran",
+   "date": "2026-12-13",
+   "value": 1,
+   "updated_at": "2026-12-13T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "quran-2026-12-14",
+   "habit_id": "quran",
+   "date": "2026-12-14",
+   "value": 1,
+   "updated_at": "2026-12-14T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "quran-2026-12-15",
+   "habit_id": "quran",
+   "date": "2026-12-15",
+   "value": 1,
+   "updated_at": "2026-12-15T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "quran-2026-12-16",
+   "habit_id": "quran",
+   "date": "2026-12-16",
+   "value": 1,
+   "updated_at": "2026-12-16T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "quran-2026-12-18",
+   "habit_id": "quran",
+   "date": "2026-12-18",
+   "value": 1,
+   "updated_at": "2026-12-18T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "quran-2026-12-19",
+   "habit_id": "quran",
+   "date": "2026-12-19",
+   "value": 1,
+   "updated_at": "2026-12-19T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "quran-2026-12-20",
+   "habit_id": "quran",
+   "date": "2026-12-20",
+   "value": 1,
+   "updated_at": "2026-12-20T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "quran-2026-12-21",
+   "habit_id": "quran",
+   "date": "2026-12-21",
+   "value": 1,
+   "updated_at": "2026-12-21T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "quran-2026-12-22",
+   "habit_id": "quran",
+   "date": "2026-12-22",
+   "value": 1,
+   "updated_at": "2026-12-22T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "quran-2026-12-23",
+   "habit_id": "quran",
+   "date": "2026-12-23",
+   "value": 1,
+   "updated_at": "2026-12-23T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "quran-2026-12-24",
+   "habit_id": "quran",
+   "date": "2026-12-24",
+   "value": 1,
+   "updated_at": "2026-12-24T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "quran-2026-12-25",
+   "habit_id": "quran",
+   "date": "2026-12-25",
+   "value": 1,
+   "updated_at": "2026-12-25T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "quran-2026-12-17",
+   "habit_id": "quran",
+   "date": "2026-12-17",
+   "value": 1,
+   "updated_at": "2026-12-17T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "quran-2026-12-17-b",
+   "habit_id": "quran",
+   "date": "2026-12-17",
+   "value": 0,
+   "updated_at": "2026-12-17T12:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "water-2026-12-24",
+   "habit_id": "water",
+   "date": "2026-12-24",
+   "value": 8,
+   "updated_at": "2026-12-24T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "water-2026-12-25",
+   "habit_id": "water",
+   "date": "2026-12-25",
+   "value": 7,
+   "updated_at": "2026-12-25T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "water-2026-12-26",
+   "habit_id": "water",
+   "date": "2026-12-26",
+   "value": 9,
+   "updated_at": "2026-12-26T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "sport-2026-12-01",
+   "habit_id": "sport",
+   "date": "2026-12-01",
+   "value": 1,
+   "updated_at": "2026-12-01T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "sport-2026-12-02",
+   "habit_id": "sport",
+   "date": "2026-12-02",
+   "value": 1,
+   "updated_at": "2026-12-02T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "sport-2026-12-03",
+   "habit_id": "sport",
+   "date": "2026-12-03",
+   "value": 1,
+   "updated_at": "2026-12-03T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "sport-2026-12-04",
+   "habit_id": "sport",
+   "date": "2026-12-04",
+   "value": 1,
+   "updated_at": "2026-12-04T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "sport-2026-12-08",
+   "habit_id": "sport",
+   "date": "2026-12-08",
+   "value": 1,
+   "updated_at": "2026-12-08T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "sport-2026-12-14",
+   "habit_id": "sport",
+   "date": "2026-12-14",
+   "value": 1,
+   "updated_at": "2026-12-14T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "sport-2026-12-20",
+   "habit_id": "sport",
+   "date": "2026-12-20",
+   "value": 1,
+   "updated_at": "2026-12-20T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "sport-2026-12-22",
+   "habit_id": "sport",
+   "date": "2026-12-22",
+   "value": 1,
+   "updated_at": "2026-12-22T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "sport-2026-12-23",
+   "habit_id": "sport",
+   "date": "2026-12-23",
+   "value": 1,
+   "updated_at": "2026-12-23T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "study-2026-12-14",
+   "habit_id": "study",
+   "date": "2026-12-14",
+   "value": 1,
+   "updated_at": "2026-12-14T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "study-2026-12-15",
+   "habit_id": "study",
+   "date": "2026-12-15",
+   "value": 1,
+   "updated_at": "2026-12-15T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "study-2026-12-21",
+   "habit_id": "study",
+   "date": "2026-12-21",
+   "value": 1,
+   "updated_at": "2026-12-21T10:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "study-2026-12-23",
+   "habit_id": "study",
+   "date": "2026-12-23",
+   "value": 1,
+   "updated_at": "2026-12-23T10:00:00Z",
+   "deleted": true
+  }
+ ],
+ "cases": [
+  {
+   "fn": "day_progress",
+   "args": {
+    "date": "2026-12-22",
+    "week_start": 7
+   },
+   "expect": {
+    "items": [
+     {
+      "id": "quran",
+      "done": true
+     },
+     {
+      "id": "water",
+      "done": false
+     },
+     {
+      "id": "sport",
+      "done": true
+     }
+    ],
+    "done": 2,
+    "total": 3,
+    "pct": 67
+   }
+  },
+  {
+   "fn": "day_progress",
+   "args": {
+    "date": "2026-12-23",
+    "week_start": 7
+   },
+   "expect": {
+    "items": [
+     {
+      "id": "quran",
+      "done": true
+     },
+     {
+      "id": "water",
+      "done": false
+     },
+     {
+      "id": "sport",
+      "done": true
+     },
+     {
+      "id": "study",
+      "done": false
+     }
+    ],
+    "done": 2,
+    "total": 4,
+    "pct": 50
+   }
+  },
+  {
+   "fn": "day_progress",
+   "args": {
+    "date": "2026-12-26",
+    "week_start": 7
+   },
+   "expect": {
+    "items": [
+     {
+      "id": "quran",
+      "done": false
+     },
+     {
+      "id": "water",
+      "done": true
+     }
+    ],
+    "done": 1,
+    "total": 2,
+    "pct": 50
+   }
+  },
+  {
+   "fn": "day_progress",
+   "args": {
+    "date": "2026-11-30",
+    "week_start": 7
+   },
+   "expect": {
+    "items": [],
+    "done": 0,
+    "total": 0,
+    "pct": null
+   }
+  },
+  {
+   "fn": "period",
+   "args": {
+    "from": "2026-12-20",
+    "to": "2026-12-26",
+    "today": "2026-12-26",
+    "week_start": 7
+   },
+   "expect": {
+    "done": 12,
+    "expected": 18,
+    "pct": 67,
+    "top": [
+     {
+      "id": "quran",
+      "pct": 100
+     },
+     {
+      "id": "sport",
+      "pct": 100
+     },
+     {
+      "id": "study",
+      "pct": 50
+     }
+    ]
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-12-20",
+    "to": "2026-12-26",
+    "today": "2026-12-26",
+    "week_start": 7,
+    "habit_id": "quran"
+   },
+   "expect": {
+    "done": 6,
+    "expected": 6,
+    "pct": 100
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-12-20",
+    "to": "2026-12-26",
+    "today": "2026-12-26",
+    "week_start": 7,
+    "habit_id": "water"
+   },
+   "expect": {
+    "done": 2,
+    "expected": 7,
+    "pct": 29
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-12-20",
+    "to": "2026-12-26",
+    "today": "2026-12-26",
+    "week_start": 7,
+    "habit_id": "sport"
+   },
+   "expect": {
+    "done": 3,
+    "expected": 3,
+    "pct": 100
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-12-20",
+    "to": "2026-12-26",
+    "today": "2026-12-26",
+    "week_start": 7,
+    "habit_id": "study"
+   },
+   "expect": {
+    "done": 1,
+    "expected": 2,
+    "pct": 50
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-12-20",
+    "to": "2026-12-26",
+    "today": "2026-12-26",
+    "week_start": 7,
+    "habit_id": "off"
+   },
+   "expect": {
+    "done": 0,
+    "expected": 0,
+    "pct": null
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-12-20",
+    "to": "2026-12-26",
+    "today": "2026-12-26",
+    "week_start": 7,
+    "habit_id": "gone"
+   },
+   "expect": {
+    "done": 0,
+    "expected": 0,
+    "pct": null
+   }
+  },
+  {
+   "fn": "period",
+   "args": {
+    "from": "2026-12-01",
+    "to": "2026-12-31",
+    "today": "2026-12-26",
+    "week_start": 7
+   },
+   "expect": {
+    "done": 34,
+    "expected": 66,
+    "pct": 52,
+    "top": [
+     {
+      "id": "quran",
+      "pct": 92
+     },
+     {
+      "id": "sport",
+      "pct": 64
+     },
+     {
+      "id": "study",
+      "pct": 50
+     }
+    ]
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-12-01",
+    "to": "2026-12-31",
+    "today": "2026-12-26",
+    "week_start": 7,
+    "habit_id": "quran"
+   },
+   "expect": {
+    "done": 23,
+    "expected": 25,
+    "pct": 92
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-12-01",
+    "to": "2026-12-31",
+    "today": "2026-12-26",
+    "week_start": 7,
+    "habit_id": "water"
+   },
+   "expect": {
+    "done": 2,
+    "expected": 26,
+    "pct": 8
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-12-01",
+    "to": "2026-12-31",
+    "today": "2026-12-26",
+    "week_start": 7,
+    "habit_id": "sport"
+   },
+   "expect": {
+    "done": 7,
+    "expected": 11,
+    "pct": 64
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-12-01",
+    "to": "2026-12-31",
+    "today": "2026-12-26",
+    "week_start": 7,
+    "habit_id": "study"
+   },
+   "expect": {
+    "done": 2,
+    "expected": 4,
+    "pct": 50
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-12-01",
+    "to": "2026-12-31",
+    "today": "2026-12-26",
+    "week_start": 7,
+    "habit_id": "off"
+   },
+   "expect": {
+    "done": 0,
+    "expected": 0,
+    "pct": null
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-12-01",
+    "to": "2026-12-31",
+    "today": "2026-12-26",
+    "week_start": 7,
+    "habit_id": "gone"
+   },
+   "expect": {
+    "done": 0,
+    "expected": 0,
+    "pct": null
+   }
+  },
+  {
+   "fn": "period",
+   "args": {
+    "from": "2026-12-01",
+    "to": "2026-12-31",
+    "today": "2026-12-26",
+    "week_start": 6
+   },
+   "expect": {
+    "done": 34,
+    "expected": 66,
+    "pct": 52,
+    "top": [
+     {
+      "id": "quran",
+      "pct": 92
+     },
+     {
+      "id": "sport",
+      "pct": 64
+     },
+     {
+      "id": "study",
+      "pct": 50
+     }
+    ]
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-12-01",
+    "to": "2026-12-31",
+    "today": "2026-12-26",
+    "week_start": 6,
+    "habit_id": "quran"
+   },
+   "expect": {
+    "done": 23,
+    "expected": 25,
+    "pct": 92
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-12-01",
+    "to": "2026-12-31",
+    "today": "2026-12-26",
+    "week_start": 6,
+    "habit_id": "water"
+   },
+   "expect": {
+    "done": 2,
+    "expected": 26,
+    "pct": 8
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-12-01",
+    "to": "2026-12-31",
+    "today": "2026-12-26",
+    "week_start": 6,
+    "habit_id": "sport"
+   },
+   "expect": {
+    "done": 7,
+    "expected": 11,
+    "pct": 64
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-12-01",
+    "to": "2026-12-31",
+    "today": "2026-12-26",
+    "week_start": 6,
+    "habit_id": "study"
+   },
+   "expect": {
+    "done": 2,
+    "expected": 4,
+    "pct": 50
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-12-01",
+    "to": "2026-12-31",
+    "today": "2026-12-26",
+    "week_start": 6,
+    "habit_id": "off"
+   },
+   "expect": {
+    "done": 0,
+    "expected": 0,
+    "pct": null
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-12-01",
+    "to": "2026-12-31",
+    "today": "2026-12-26",
+    "week_start": 6,
+    "habit_id": "gone"
+   },
+   "expect": {
+    "done": 0,
+    "expected": 0,
+    "pct": null
+   }
+  },
+  {
+   "fn": "period",
+   "args": {
+    "from": "2026-11-01",
+    "to": "2026-11-30",
+    "today": "2026-12-26",
+    "week_start": 7
+   },
+   "expect": {
+    "done": 0,
+    "expected": 0,
+    "pct": null,
+    "top": []
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-11-01",
+    "to": "2026-11-30",
+    "today": "2026-12-26",
+    "week_start": 7,
+    "habit_id": "quran"
+   },
+   "expect": {
+    "done": 0,
+    "expected": 0,
+    "pct": null
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-11-01",
+    "to": "2026-11-30",
+    "today": "2026-12-26",
+    "week_start": 7,
+    "habit_id": "water"
+   },
+   "expect": {
+    "done": 0,
+    "expected": 0,
+    "pct": null
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-11-01",
+    "to": "2026-11-30",
+    "today": "2026-12-26",
+    "week_start": 7,
+    "habit_id": "sport"
+   },
+   "expect": {
+    "done": 0,
+    "expected": 0,
+    "pct": null
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-11-01",
+    "to": "2026-11-30",
+    "today": "2026-12-26",
+    "week_start": 7,
+    "habit_id": "study"
+   },
+   "expect": {
+    "done": 0,
+    "expected": 0,
+    "pct": null
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-11-01",
+    "to": "2026-11-30",
+    "today": "2026-12-26",
+    "week_start": 7,
+    "habit_id": "off"
+   },
+   "expect": {
+    "done": 0,
+    "expected": 0,
+    "pct": null
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-11-01",
+    "to": "2026-11-30",
+    "today": "2026-12-26",
+    "week_start": 7,
+    "habit_id": "gone"
+   },
+   "expect": {
+    "done": 0,
+    "expected": 0,
+    "pct": null
+   }
+  },
+  {
+   "fn": "period",
+   "args": {
+    "from": "2026-12-26",
+    "to": "2026-12-26",
+    "today": "2026-12-26",
+    "week_start": 7
+   },
+   "expect": {
+    "done": 1,
+    "expected": 1,
+    "pct": 100,
+    "top": [
+     {
+      "id": "water",
+      "pct": 100
+     }
+    ]
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-12-26",
+    "to": "2026-12-26",
+    "today": "2026-12-26",
+    "week_start": 7,
+    "habit_id": "quran"
+   },
+   "expect": {
+    "done": 0,
+    "expected": 0,
+    "pct": null
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-12-26",
+    "to": "2026-12-26",
+    "today": "2026-12-26",
+    "week_start": 7,
+    "habit_id": "water"
+   },
+   "expect": {
+    "done": 1,
+    "expected": 1,
+    "pct": 100
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-12-26",
+    "to": "2026-12-26",
+    "today": "2026-12-26",
+    "week_start": 7,
+    "habit_id": "sport"
+   },
+   "expect": {
+    "done": 0,
+    "expected": 0,
+    "pct": null
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-12-26",
+    "to": "2026-12-26",
+    "today": "2026-12-26",
+    "week_start": 7,
+    "habit_id": "study"
+   },
+   "expect": {
+    "done": 0,
+    "expected": 0,
+    "pct": null
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-12-26",
+    "to": "2026-12-26",
+    "today": "2026-12-26",
+    "week_start": 7,
+    "habit_id": "off"
+   },
+   "expect": {
+    "done": 0,
+    "expected": 0,
+    "pct": null
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-12-26",
+    "to": "2026-12-26",
+    "today": "2026-12-26",
+    "week_start": 7,
+    "habit_id": "gone"
+   },
+   "expect": {
+    "done": 0,
+    "expected": 0,
+    "pct": null
+   }
+  },
+  {
+   "fn": "weekday_pattern",
+   "args": {
+    "habit_id": "quran",
+    "from": "2026-12-01",
+    "to": "2026-12-31",
+    "today": "2026-12-26",
+    "week_start": 7
+   },
+   "expect": {
+    "1": 100,
+    "2": 100,
+    "3": 100,
+    "4": 75,
+    "5": 100,
+    "6": 67,
+    "7": 100
+   }
+  },
+  {
+   "fn": "weekday_pattern",
+   "args": {
+    "habit_id": "water",
+    "from": "2026-12-01",
+    "to": "2026-12-31",
+    "today": "2026-12-26",
+    "week_start": 7
+   },
+   "expect": {
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 25,
+    "5": 0,
+    "6": 25,
+    "7": 0
+   }
+  },
+  {
+   "fn": "weekday_pattern",
+   "args": {
+    "habit_id": "sport",
+    "from": "2026-12-01",
+    "to": "2026-12-31",
+    "today": "2026-12-26",
+    "week_start": 7
+   },
+   "expect": null
+  },
+  {
+   "fn": "weekday_pattern",
+   "args": {
+    "habit_id": "study",
+    "from": "2026-12-01",
+    "to": "2026-12-31",
+    "today": "2026-12-26",
+    "week_start": 7
+   },
+   "expect": {
+    "1": 100,
+    "2": null,
+    "3": 0,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null
+   }
+  }
+ ]
+}
