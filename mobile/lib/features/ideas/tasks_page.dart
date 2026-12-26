@@ -16,10 +16,13 @@ import 'task_logic.dart';
 import 'task_strings.dart';
 
 class TasksPage extends ConsumerStatefulWidget {
-  const TasksPage({super.key, this.openNew = false});
+  const TasksPage({super.key, this.openNew = false, this.newDate});
 
   /// From `?new=1`.
   final bool openNew;
+
+  /// From `&date=D`, unchecked. Read only together with [openNew].
+  final String? newDate;
   @override
   ConsumerState<TasksPage> createState() => _TasksPageState();
 }
@@ -27,6 +30,27 @@ class TasksPage extends ConsumerStatefulWidget {
 class _TasksPageState extends ConsumerState<TasksPage> with OpenNewOnce<TasksPage> {
   final _ctrl = TextEditingController();
   final _focus = FocusNode();
+
+  /// The due date of the tasks added here, shown above the add field until removed. Kept in the state because the
+  /// address is cleaned right after it is read.
+  String? _newDate;
+
+  @override
+  void initState() {
+    super.initState();
+    _readNewDate();
+  }
+
+  @override
+  void didUpdateWidget(TasksPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _readNewDate();
+  }
+
+  /// A new `?new=1` request replaces the date (one without `date` clears it).
+  void _readNewDate() {
+    if (widget.openNew) _newDate = newTaskDate(widget.newDate, todayIsoOf(DateTime.now()));
+  }
 
   @override
   void dispose() {
@@ -45,7 +69,8 @@ class _TasksPageState extends ConsumerState<TasksPage> with OpenNewOnce<TasksPag
   Future<void> openNewForm() async => _focus.requestFocus();
 
   Future<void> _add() async {
-    final t = newTask(_ctrl.text);
+    // checked again: the day may have changed since the page was opened
+    final t = newTask(_ctrl.text, remindDate: newTaskDate(_newDate, todayIsoOf(DateTime.now())));
     if (t == null) return;
     _ctrl.clear();
     await repoOf<Idea>().upsert(t);
@@ -75,6 +100,7 @@ class _TasksPageState extends ConsumerState<TasksPage> with OpenNewOnce<TasksPag
     final async = ref.watch(tasksProvider);
     final cs = Theme.of(context).colorScheme;
     final today = todayIsoOf(DateTime.now());
+    final newDate = newTaskDate(_newDate, today);
     // no AppBar: the section has one title, above the tabs (contracts/visual_style.md)
     return Scaffold(
       body: SafeArea(
@@ -134,6 +160,20 @@ class _TasksPageState extends ConsumerState<TasksPage> with OpenNewOnce<TasksPag
             },
           ),
         ),
+        if (newDate != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: InputChip(
+                key: const Key('task-new-date'),
+                avatar: const Icon(Icons.event, size: 18),
+                label: Text('${IdeasStrings.taskDue}: ${dueLabel(newDate, today)}'),
+                deleteButtonTooltipMessage: IdeasStrings.taskClearDue,
+                onDeleted: () => setState(() => _newDate = null),
+              ),
+            ),
+          ),
         // below the list, so that the cards start right under the tabs
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -153,7 +193,7 @@ class _TasksPageState extends ConsumerState<TasksPage> with OpenNewOnce<TasksPag
                 },
               ),
             ),
-            IconButton(tooltip: TaskStrings.addMany, icon: const Icon(Icons.playlist_add), onPressed: () => showBatchTasksForm(context)),
+            IconButton(tooltip: TaskStrings.addMany, icon: const Icon(Icons.playlist_add), onPressed: () => showBatchTasksForm(context, dateIso: newDate)),
           ]),
         ),
         ]),

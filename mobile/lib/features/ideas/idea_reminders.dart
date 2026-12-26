@@ -116,6 +116,14 @@ Future<void> syncIdeaPrayerReminder(Idea idea) async {
 Future<void> rescheduleIdeaReminders() async {
   try {
     final ideas = await repoOf<Idea>().list();
+    // `list()` hides deleted rows: cancel what is still recorded for a task that is gone (deleted elsewhere).
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload(); // the background isolate has its own cache
+    final live = {for (final i in ideas) i.id};
+    final gone = {for (final e in prefs.getStringList(_kTaskIdsKey) ?? const <String>[]) e.split('|').first}.difference(live);
+    for (final id in gone) {
+      await cancelTaskReminders(id);
+    }
     for (final i in ideas) {
       if (i.kind == IdeaKind.task) {
         // open tasks are re-planned (prayer times can change); closed ones are cleaned

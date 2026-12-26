@@ -132,6 +132,10 @@ class SyncCore {
   final int pushBatchSize;
   final int pageSize;
 
+  /// Tables a pull really wrote rows to, kept until the reader removes them. Unlike [SyncReport.changedTables] it
+  /// leaves out pushes, and it survives a run that ends with an error.
+  final Set<String> pulledTables = {};
+
   /// Canonical row for a table: only the contract's columns (drops server-only ones such as `ideas.search`).
   Map<String, dynamic> canonical(String table, Map<String, dynamic> row) => factories[table]!(row).toJson();
 
@@ -224,7 +228,10 @@ class SyncCore {
         final id = raw['id'] as String;
         if (ts == since && seen.contains(id)) continue; // boundary row already applied
         final row = canonical(table, raw);
-        if (await store.applyRemote(table, row)) written++;
+        if (await store.applyRemote(table, row)) {
+          written++;
+          pulledTables.add(table);
+        }
       }
       if (rows.isEmpty) break;
       final lastTs = normalizeTs(rows.last['updated_at'] as String);

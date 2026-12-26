@@ -6,6 +6,7 @@ import '../today/day_progress.dart' as logic;
 import '../today/day_tasks.dart' as logic;
 import '../today/free_options.dart' as logic;
 import '../today/late_shift.dart' as logic;
+import '../today/tasks_of_day.dart' as logic;
 import 'day_tasks.dart';
 import 'late_apply.dart';
 
@@ -27,6 +28,11 @@ LateResult connectedLateShift(List<LateBlock> blocks, int now, int delay) {
 DayTaskLists connectedDayTasks(List<Idea> tasks, String todayIso) {
   final r = logic.dayTasks(tasks, todayIso);
   return (today: r.today, tomorrow: r.tomorrow, doneToday: r.doneToday);
+}
+
+DayRows connectedTasksOfDay(List<Idea> tasks, String dayIso, String todayIso) {
+  final r = logic.tasksOfDay(tasks, dayIso, todayIso);
+  return (open: r.open, done: [for (final d in r.done) (task: d.task, early: d.early)]);
 }
 
 List<FreeOption> connectedFreeOptions({

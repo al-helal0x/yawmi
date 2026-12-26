@@ -160,6 +160,13 @@ class ScheduleStrings {
   static const tasksCardTitle = 'المهام';
   static const tasksTabToday = 'اليوم';
   static const tasksTabTomorrow = 'غداً';
+  static const tasksTabOther = 'يوم آخر';
+  static const tasksDoneEarly = 'تم مسبقاً';
+  static const tasksPrevDay = 'اليوم السابق';
+  static const tasksNextDay = 'اليوم التالي';
+
+  /// The date under the switch; the year is added when it is not this year's.
+  static String tasksDayLabel(DateTime day, DateTime today) => day.year == today.year ? dateLabel(day) : '${dateLabel(day)} ${day.year}';
   static const tasksTabEmpty = 'لا مهام هنا.';
   static const tasksNew = '+ مهمة';
   static const freeSheetTitle = 'ماذا أفعل؟';

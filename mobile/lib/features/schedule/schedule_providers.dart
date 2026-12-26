@@ -51,6 +51,9 @@ final dayProgressProvider = Provider<DayProgressFn?>((ref) => connectedDayProgre
 /// the today page then keeps its earlier tasks panel.
 final dayTasksProvider = Provider<DayTasksFn?>((ref) => connectedDayTasks);
 
+/// `tasksOfDay` of §6 (implemented outside this folder): the rows of the day chosen in the tasks card.
+final tasksOfDayProvider = Provider<TasksOfDayFn>((ref) => connectedTasksOfDay);
+
 /// `freeOptions` of §6. «ماذا أفعل؟» is shown only when this and [dayTasksProvider] are both connected.
 final freeOptionsProvider = Provider<FreeOptionsFn?>((ref) => connectedFreeOptions);
 
