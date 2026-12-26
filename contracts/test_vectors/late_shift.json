@@ -1,0 +1,238 @@
+{
+ "min_len": 10,
+ "cases": [
+  {
+   "name": "current block shrinks before a fixed one",
+   "blocks": [
+    {
+     "id": "review",
+     "start": 825,
+     "end": 885,
+     "fixed": false,
+     "status": "planned"
+    },
+    {
+     "id": "bus",
+     "start": 885,
+     "end": 1005,
+     "fixed": true,
+     "status": "planned"
+    },
+    {
+     "id": "read",
+     "start": 1230,
+     "end": 1260,
+     "fixed": false,
+     "status": "planned"
+    }
+   ],
+   "now": 830,
+   "delay": 30,
+   "expect": {
+    "changes": [
+     {
+      "id": "review",
+      "start": 855,
+      "end": 885
+     }
+    ],
+    "no_fit": []
+   }
+  },
+  {
+   "name": "contiguous flexible blocks move together",
+   "blocks": [
+    {
+     "id": "a",
+     "start": 600,
+     "end": 660,
+     "fixed": false,
+     "status": "planned"
+    },
+    {
+     "id": "b",
+     "start": 660,
+     "end": 720,
+     "fixed": false,
+     "status": "planned"
+    }
+   ],
+   "now": 610,
+   "delay": 15,
+   "expect": {
+    "changes": [
+     {
+      "id": "a",
+      "start": 615,
+      "end": 675
+     },
+     {
+      "id": "b",
+      "start": 675,
+      "end": 735
+     }
+    ],
+    "no_fit": []
+   }
+  },
+  {
+   "name": "a gap absorbs the delay",
+   "blocks": [
+    {
+     "id": "a",
+     "start": 600,
+     "end": 660,
+     "fixed": false,
+     "status": "planned"
+    },
+    {
+     "id": "b",
+     "start": 720,
+     "end": 750,
+     "fixed": false,
+     "status": "planned"
+    }
+   ],
+   "now": 600,
+   "delay": 30,
+   "expect": {
+    "changes": [
+     {
+      "id": "a",
+      "start": 630,
+      "end": 690
+     }
+    ],
+    "no_fit": []
+   }
+  },
+  {
+   "name": "too little room before the fixed block",
+   "blocks": [
+    {
+     "id": "a",
+     "start": 600,
+     "end": 640,
+     "fixed": false,
+     "status": "planned"
+    },
+    {
+     "id": "prayer",
+     "start": 640,
+     "end": 670,
+     "fixed": true,
+     "status": "planned"
+    }
+   ],
+   "now": 600,
+   "delay": 35,
+   "expect": {
+    "changes": [],
+    "no_fit": [
+     "a"
+    ]
+   }
+  },
+  {
+   "name": "done, skipped and past blocks are ignored",
+   "blocks": [
+    {
+     "id": "old",
+     "start": 400,
+     "end": 460,
+     "fixed": false,
+     "status": "planned"
+    },
+    {
+     "id": "d",
+     "start": 600,
+     "end": 660,
+     "fixed": false,
+     "status": "done"
+    },
+    {
+     "id": "s",
+     "start": 660,
+     "end": 690,
+     "fixed": false,
+     "status": "skipped"
+    },
+    {
+     "id": "a",
+     "start": 700,
+     "end": 730,
+     "fixed": false,
+     "status": "planned"
+    }
+   ],
+   "now": 650,
+   "delay": 10,
+   "expect": {
+    "changes": [
+     {
+      "id": "a",
+      "start": 710,
+      "end": 740
+     }
+    ],
+    "no_fit": []
+   }
+  },
+  {
+   "name": "only fixed blocks",
+   "blocks": [
+    {
+     "id": "class",
+     "start": 540,
+     "end": 660,
+     "fixed": true,
+     "status": "planned"
+    }
+   ],
+   "now": 500,
+   "delay": 30,
+   "expect": {
+    "changes": [],
+    "no_fit": []
+   }
+  },
+  {
+   "name": "push into the following flexible after a fixed block",
+   "blocks": [
+    {
+     "id": "a",
+     "start": 600,
+     "end": 660,
+     "fixed": false,
+     "status": "planned"
+    },
+    {
+     "id": "class",
+     "start": 700,
+     "end": 760,
+     "fixed": true,
+     "status": "planned"
+    },
+    {
+     "id": "b",
+     "start": 760,
+     "end": 790,
+     "fixed": false,
+     "status": "planned"
+    }
+   ],
+   "now": 600,
+   "delay": 60,
+   "expect": {
+    "changes": [
+     {
+      "id": "a",
+      "start": 660,
+      "end": 700
+     }
+    ],
+    "no_fit": []
+   }
+  }
+ ]
+}

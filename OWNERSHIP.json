@@ -29,7 +29,8 @@
       "web/src/features/sleep/",
       "web/src/features/quran/ranges/",
       "web/src/features/quran/library/",
-      "web/src/features/quran/reader/"
+      "web/src/features/quran/reader/",
+      "web/src/features/today/"
     ],
     "4": [
       "mobile/lib/core/",
@@ -64,7 +65,9 @@
       "mobile/lib/features/quran/library/",
       "mobile/test/quran/library/",
       "mobile/lib/features/quran/reader/",
-      "mobile/test/quran/reader/"
+      "mobile/test/quran/reader/",
+      "mobile/lib/features/today/",
+      "mobile/test/today/"
     ],
     "6": [],
     "7": [],
