@@ -38,3 +38,26 @@ python tools/merge.py ../delivery/*.zip               # يدمج
 
 ## 6) الإطلاق
 Supabase (إنتاج) ← نشر `migrations/` والدوال ← نشر الويب (Vercel/Netlify/Cloudflare Pages) بمتغيرات `VITE_*` ← بناء الهاتف (APK/TestFlight) بـ `--dart-define`.
+
+## 7) طريقة التسليم للمالك (إلزامية، دُوّنت بطلبه في 26 ديسمبر 2026)
+هذا القسم يحل محل ما يخالفه أعلاه (توزيع الحزم في §1).
+
+**لا ترسل للمالك حزم الأعضاء ولا رسائلهم.** أرسل ملف حزمة git للأساس أو الدمج وحده، ومعه الأوامر. هو يولّد حزم الأعضاء عنده من المستودع.
+
+- المالك على Windows (CMD). المستودع `S:\trake\journy\yawmi`، والتنزيلات `D:\Downloads`.
+- كل خطوة أمر من سطر واحد يبدأ بـ`cd /d`، ويربط الأوامر بـ`&&`، ومعه شرط نجاح واضح.
+- أرفق ملف الحزمة واذكر اسمه. إن قال Git إنه ليس مستودعاً فالملف غير موجود بهذا الاسم: `dir D:\Downloads\<الاسم>*`.
+
+**الخطوة 1: التطبيق والفحص** (مثال الجولة K):
+
+    cd /d S:\trake\journy\yawmi && git pull --ff-only D:\Downloads\yawmi-round-k-base.bundle round-k-base && tools\check_all.bat
+
+النجاح: `ALL CHECKS PASSED`.
+
+**الخطوة 2: بعد النجاح فقط: الوسم والرفع وتوليد الحزم:**
+
+    cd /d S:\trake\journy\yawmi && git tag phase4k-base && git push origin main phase4k-base && python tools\make_member_packs.py --tag phase4k-base --round K --members 2345 --deadline "الأربعاء 30 ديسمبر 2026"
+
+النجاح: أربعة أسطر `member N: ... files`، والحزم في `S:\trake\journy\yawmi-phase4-packs\round-k`.
+
+قبل إرسال الأوامر: أضف عنوان الجولة وملاحظتها و`PLATFORM_SKIP` في `tools/make_member_packs.py`، وتأكد أن وسم الأساس يحوي الدمج السابق.
