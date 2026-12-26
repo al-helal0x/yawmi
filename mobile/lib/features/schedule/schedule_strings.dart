@@ -27,6 +27,34 @@ class ScheduleStrings {
   static String gapMinutes(int usable, int raw) => 'متاح $usable د من $raw د';
   static const investableCommute = 'مواصلات قابلة للاستثمار';
   static const start = 'ابدأ';
+
+  // «تأخرت» (contracts/today_v2.md §3)
+  static const lateButton = 'تأخرت';
+  static const lateTitle = 'كم دقيقة نؤخّر؟';
+  static const lateOther = 'غيرها';
+  static const lateOtherHint = 'بالدقائق (1 إلى 180)';
+  static const lateFixed = 'ثابت';
+  static const lateFlexible = 'مرن';
+  static String lateNewTime(String range) => 'يصبح $range';
+  static const lateNoRoom = 'لم يبق لها وقت';
+  static const lateNoChange = 'لا تتغير أي كتلة';
+  static const lateApply = 'طبّق';
+  static const lateApplied = 'طُبّقت المواعيد الجديدة';
+
+  // steps and progress (contracts/today_v2.md §2)
+  static const stepsTitle = 'خطوات اليوم';
+  static const stepDone = 'تم';
+  static const stepNow = 'الآن';
+  static const stepUpcoming = 'قادم';
+  static const stepSkipped = 'تخطيته';
+  static String progress(int done, int total) => 'أنجزت $done من $total';
+
+  // now card (contracts/today_v2.md §1)
+  static const nowSkip = 'تخطَّ';
+  static const undo = 'تراجع';
+  static String nowDoneSaved(String title) => 'تم: $title';
+  static String nowSkippedSaved(String title) => 'تخطَّيت: $title';
+  static const saveRetry = 'لم يكتمل الحفظ، حاول مرة أخرى';
   static const done = 'تم';
   static const noSuggestions = 'لا توجد اقتراحات (أضف أهدافاً أسبوعية)';
   static const todayActivities = 'أنشطة اليوم';
@@ -117,6 +145,19 @@ class ScheduleStrings {
   static const taskUrgent = 'مستعجلة';
   static const taskDue = 'مستحقة';
   static const tasksEmpty = 'لا مهام مفتوحة. أضف أول مهمة من الحقل أعلاه';
+  static const tasksCardTitle = 'المهام';
+  static const tasksTabToday = 'اليوم';
+  static const tasksTabTomorrow = 'غداً';
+  static const tasksTabEmpty = 'لا مهام هنا.';
+  static const tasksNew = '+ مهمة';
+  static const freeSheetTitle = 'ماذا أفعل؟';
+  static const freeTaskToday = 'من مهام اليوم';
+  static const freeTaskTomorrow = 'من مهام الغد';
+  static String freeAsk(int minutes) {
+    final r = minutes % 100;
+    return 'ماذا أفعل في $minutes ${r >= 3 && r <= 10 ? 'دقائق' : 'دقيقة'}؟';
+  }
+
   static const confirmDelete = 'حذف هذا الروتين؟';
 
   static const weekDays = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد']; // ISO 1..7

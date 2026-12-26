@@ -15,6 +15,8 @@ import '../prayer/prayer_strip.dart';
 import '../settings/settings_providers.dart';
 import 'engine/sleep_targets.dart' show hasBedtimeTarget;
 import 'day_blocks.dart';
+import 'day_steps_card.dart';
+import 'day_tasks_card.dart';
 import 'engine/compute_gaps.dart';
 import 'engine/ledger.dart';
 import 'engine/prayer_blocks.dart';
@@ -71,6 +73,7 @@ class _Body extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(effectiveSettingsProvider);
+    final dayTasks = ref.watch(dayTasksProvider);
     final goals = ref.watch(scheduleGoalsProvider).valueOrNull ?? const <Goal>[];
     final activities = ref.watch(scheduleActivitiesProvider).valueOrNull ?? const <Activity>[];
     final weekStart = weekStartFor(plan.date, settings.weekStartDay);
@@ -105,6 +108,7 @@ class _Body extends ConsumerWidget {
       children: [
         const TimerCard(),
         if (isToday) NowAndNextCard(plan: plan),
+        if (isToday) DayStepsCard(plan: plan),
         if (isToday) const QuranWardCard(),
         PrayerStrip(day: plan.prayer, tomorrow: tomorrowPrayer),
         const SizedBox(height: 14),
@@ -115,7 +119,10 @@ class _Body extends ConsumerWidget {
         ]),
         const SizedBox(height: 10),
         _LedgerCard(ledger: plan.ledger),
-        if (isToday) ...[const SizedBox(height: 10), _TasksPanel(day: plan.date)],
+        if (isToday) ...[
+          const SizedBox(height: 10),
+          if (dayTasks == null) _TasksPanel(day: plan.date) else DayTasksCard(day: plan.date, dayTasks: dayTasks),
+        ],
         const SizedBox(height: 14),
         if (countedBlocks(plan.blocks) == 0)
           Card(

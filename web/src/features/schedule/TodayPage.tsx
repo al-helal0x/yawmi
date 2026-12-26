@@ -12,6 +12,9 @@ import PrayerStrip from '@/features/prayer/PrayerStrip';
 import { suggestForGap } from '@/features/goals/suggest';
 import EventForm from './EventForm';
 import NowAndNextCard from './NowAndNextCard';
+import NowActions from './NowActions';
+import LateShiftPanel from './LateShiftPanel';
+import DayRoutine from './DayRoutine';
 import QuranTodayCard from './QuranTodayCard';
 import StartPicker from './timer/StartPicker';
 import TimerCard from './timer/TimerCard';
@@ -19,7 +22,8 @@ import { useTimer, type StopResult } from './timer/useTimer';
 import { TIMER } from './strings.timer';
 import FieldQuestionPanel from './field/FieldQuestionPanel';
 import { MomentTasks, UpcomingTasks } from './field/MomentTasks';
-import TodayTasks from './TodayTasksPanel';
+import DayTasksPanel from './DayTasksPanel';
+import WhatNow from './WhatNow';
 import { tk } from './strings.tasks';
 import { addDaysISO, isValidISODate, weekStartISOFor } from './dates';
 import { buildTimeline, dayTotals, gapRemaining } from './engine/buildDay';
@@ -139,10 +143,17 @@ export default function TodayPage() {
 
       {isToday && (
         <NowAndNextCard day={day} now={now} settings={day.settings}>
+          <NowActions todayISO={todayISO} day={day} now={now} />
+          <LateShiftPanel todayISO={todayISO} day={day} />
+          <WhatNow todayISO={todayISO} gaps={day.gaps} marginPct={day.settings.safety_margin_pct} now={now} timer={timer}
+            suggest={(n) => safeSuggest(suggestionInput(n, n))} />
           <FieldQuestionPanel todayISO={todayISO} day={day} now={now} />
           <MomentTasks todayISO={todayISO} day={day} now={now} />
         </NowAndNextCard>
       )}
+
+      {isToday && <DayRoutine todayISO={todayISO} day={day} now={now} />}
+      {isToday && <DayTasksPanel todayISO={todayISO} />}
 
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1">
@@ -291,7 +302,6 @@ export default function TodayPage() {
 
       {isToday && <QuranTodayCard todayISO={todayISO} />}
       {isToday && <UpcomingTasks todayISO={todayISO} now={now} />}
-      {isToday && <TodayTasks todayISO={todayISO} />}
 
       {day.skipped.length > 0 && (
         <section aria-label={tk.skippedTitle} className="rounded-xl border border-dashed border-slate-200 p-3" data-testid="skipped-events">
