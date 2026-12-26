@@ -28,7 +28,7 @@ export const strings = {
   coordinates: 'الإحداثيات',
   settingsTitle: 'الإعدادات',
   groups: {
-    names: { account: 'الحساب', location: 'الموقع والصلاة', day: 'اليوم والنوم', reminders: 'التذكيرات والتتبع', data: 'البيانات والمزامنة' },
+    names: { account: 'الحساب', location: 'الموقع والصلاة', day: 'يومي', reminders: 'التذكيرات والتتبع', data: 'بياناتي' },
     noName: 'بلا اسم بعد',
     noLocation: 'لم يُحدَّد الموقع',
     weekStart: (d: string) => `الأسبوع من ${d}`,

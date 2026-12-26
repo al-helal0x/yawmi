@@ -19,8 +19,8 @@ export default function AppShell() {
   // Recorded during render (idempotent) so the bars below link to the up-to-date tab.
   rememberTab(pathname);
   const section = SECTIONS.find((x) => x.id === sectionFor(pathname));
-  // The recitation session is a focused screen: no section title or tabs.
-  const focused = pathname === '/quran/today';
+  // The recitation session and the surah page are focused screens (09, 10): no section title or tabs.
+  const focused = pathname === '/quran/today' || pathname.startsWith('/quran/surah/');
   const title = !focused && section && section.tabs.length > 0 ? section.label : null;
   // On a tab's own page the section title replaces the page heading; the page's actions stay.
   const isTabRoot = title !== null && tabFor(pathname) === pathname;

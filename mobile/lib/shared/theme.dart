@@ -35,6 +35,7 @@ ThemeData buildTheme(Brightness b) {
   return ThemeData(
     useMaterial3: true,
     brightness: b,
+    fontFamily: 'IBMPlexSansArabic',
     colorScheme: light ? seeded.copyWith(primary: kBrand, onPrimary: Colors.white, onSurface: kInk, onSurfaceVariant: kMuted, outlineVariant: kLine) : seeded,
     scaffoldBackgroundColor: light ? kCanvas : null,
     appBarTheme: AppBarTheme(backgroundColor: light ? kCanvas : null, scrolledUnderElevation: 0),

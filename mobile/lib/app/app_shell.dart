@@ -148,8 +148,8 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
     };
     final showBanner = banner != null && !onboarding;
     final tabs = section == null ? const <String>[] : kSectionTabs[section]!;
-    // the recitation session has its own title and no section tabs (screen 09)
-    final showTabs = tabs.length > 1 && path != '/quran/today';
+    // the recitation session and the surah page have their own title and no section tabs (screens 09, 10)
+    final showTabs = tabs.length > 1 && path != '/quran/today' && !path.startsWith('/quran/surah/');
     final hasHeader = showBanner || showTabs;
     // the header already names the tab: the title of the tab's own page is not drawn a second time
     final hidePageTitle = showTabs && path == tab && !_onSubPage;
