@@ -1,0 +1,323 @@
+{
+ "tasks": [
+  {
+   "id": "open-old",
+   "kind": "task",
+   "status": "active",
+   "priority": 0,
+   "remind_date": "2027-01-04",
+   "remind_at": null,
+   "created_at": "2026-12-02T12:00:00Z",
+   "updated_at": "2026-12-01T12:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "open-new",
+   "kind": "task",
+   "status": "inbox",
+   "priority": 0,
+   "remind_date": "2027-01-04",
+   "remind_at": null,
+   "created_at": "2026-12-03T12:00:00Z",
+   "updated_at": "2026-12-01T12:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "open-urgent",
+   "kind": "task",
+   "status": "active",
+   "priority": 3,
+   "remind_date": "2027-01-04",
+   "remind_at": null,
+   "created_at": "2026-12-01T12:00:00Z",
+   "updated_at": "2026-12-01T12:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "open-timed",
+   "kind": "task",
+   "status": "active",
+   "priority": 0,
+   "remind_date": null,
+   "remind_at": "2027-01-04T12:00:00Z",
+   "created_at": "2026-12-04T12:00:00Z",
+   "updated_at": "2026-12-01T12:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "done-early",
+   "kind": "task",
+   "status": "done",
+   "priority": 0,
+   "remind_date": "2027-01-04",
+   "remind_at": null,
+   "created_at": "2026-12-01T12:00:00Z",
+   "updated_at": "2026-12-28T12:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "done-early-today",
+   "kind": "task",
+   "status": "done",
+   "priority": 0,
+   "remind_date": "2027-01-04",
+   "remind_at": null,
+   "created_at": "2026-12-01T12:00:00Z",
+   "updated_at": "2026-12-30T12:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "deleted",
+   "kind": "task",
+   "status": "active",
+   "priority": 0,
+   "remind_date": "2027-01-04",
+   "remind_at": null,
+   "created_at": "2026-12-01T12:00:00Z",
+   "updated_at": "2026-12-01T12:00:00Z",
+   "deleted": true
+  },
+  {
+   "id": "idea",
+   "kind": "idea",
+   "status": "active",
+   "priority": 0,
+   "remind_date": "2027-01-04",
+   "remind_at": null,
+   "created_at": "2026-12-01T12:00:00Z",
+   "updated_at": "2026-12-01T12:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "archived",
+   "kind": "task",
+   "status": "archived",
+   "priority": 0,
+   "remind_date": "2027-01-04",
+   "remind_at": null,
+   "created_at": "2026-12-01T12:00:00Z",
+   "updated_at": "2026-12-01T12:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "tm-open",
+   "kind": "task",
+   "status": "active",
+   "priority": 0,
+   "remind_date": "2026-12-31",
+   "remind_at": null,
+   "created_at": "2026-12-01T12:00:00Z",
+   "updated_at": "2026-12-01T12:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "tm-done",
+   "kind": "task",
+   "status": "done",
+   "priority": 0,
+   "remind_date": "2026-12-31",
+   "remind_at": null,
+   "created_at": "2026-12-01T12:00:00Z",
+   "updated_at": "2026-12-30T12:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "today-open",
+   "kind": "task",
+   "status": "active",
+   "priority": 0,
+   "remind_date": "2026-12-30",
+   "remind_at": null,
+   "created_at": "2026-12-01T12:00:00Z",
+   "updated_at": "2026-12-01T12:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "today-done",
+   "kind": "task",
+   "status": "done",
+   "priority": 0,
+   "remind_date": "2026-12-30",
+   "remind_at": null,
+   "created_at": "2026-12-01T12:00:00Z",
+   "updated_at": "2026-12-30T12:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "today-done-early",
+   "kind": "task",
+   "status": "done",
+   "priority": 0,
+   "remind_date": "2026-12-30",
+   "remind_at": null,
+   "created_at": "2026-12-01T12:00:00Z",
+   "updated_at": "2026-12-27T12:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "late-open",
+   "kind": "task",
+   "status": "active",
+   "priority": 0,
+   "remind_date": "2026-12-20",
+   "remind_at": null,
+   "created_at": "2026-12-01T12:00:00Z",
+   "updated_at": "2026-12-01T12:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "late-done-today",
+   "kind": "task",
+   "status": "done",
+   "priority": 0,
+   "remind_date": "2026-12-20",
+   "remind_at": null,
+   "created_at": "2026-12-01T12:00:00Z",
+   "updated_at": "2026-12-30T12:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "undated-done-today",
+   "kind": "task",
+   "status": "done",
+   "priority": 0,
+   "remind_date": null,
+   "remind_at": null,
+   "created_at": "2026-12-01T12:00:00Z",
+   "updated_at": "2026-12-30T12:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "undated-done-before",
+   "kind": "task",
+   "status": "done",
+   "priority": 0,
+   "remind_date": null,
+   "remind_at": null,
+   "created_at": "2026-12-01T12:00:00Z",
+   "updated_at": "2026-12-29T12:00:00Z",
+   "deleted": false
+  },
+  {
+   "id": "undated-open",
+   "kind": "task",
+   "status": "active",
+   "priority": 0,
+   "remind_date": null,
+   "remind_at": null,
+   "created_at": "2026-12-01T12:00:00Z",
+   "updated_at": "2026-12-01T12:00:00Z",
+   "deleted": false
+  }
+ ],
+ "cases": [
+  {
+   "name": "a far day: open and done, timed tasks included",
+   "day": "2027-01-04",
+   "today": "2026-12-30",
+   "expected": {
+    "open": [
+     "open-urgent",
+     "open-timed",
+     "open-new",
+     "open-old"
+    ],
+    "done": [
+     {
+      "id": "done-early-today",
+      "early": true
+     },
+     {
+      "id": "done-early",
+      "early": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "tomorrow",
+   "day": "2026-12-31",
+   "today": "2026-12-30",
+   "expected": {
+    "open": [
+     "tm-open"
+    ],
+    "done": [
+     {
+      "id": "tm-done",
+      "early": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "today: early, today's, late and undated ticks",
+   "day": "2026-12-30",
+   "today": "2026-12-30",
+   "expected": {
+    "open": [
+     "today-open"
+    ],
+    "done": [
+     {
+      "id": "late-done-today",
+      "early": false
+     },
+     {
+      "id": "today-done",
+      "early": false
+     },
+     {
+      "id": "undated-done-today",
+      "early": false
+     },
+     {
+      "id": "today-done-early",
+      "early": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "the far day has become today",
+   "day": "2027-01-04",
+   "today": "2027-01-04",
+   "expected": {
+    "open": [
+     "open-urgent",
+     "open-timed",
+     "open-new",
+     "open-old"
+    ],
+    "done": [
+     {
+      "id": "done-early-today",
+      "early": true
+     },
+     {
+      "id": "done-early",
+      "early": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "an empty day",
+   "day": "2027-02-01",
+   "today": "2026-12-30",
+   "expected": {
+    "open": [],
+    "done": []
+   }
+  },
+  {
+   "name": "a day before today",
+   "day": "2026-12-29",
+   "today": "2026-12-30",
+   "expected": {
+    "open": [],
+    "done": []
+   }
+  }
+ ]
+}

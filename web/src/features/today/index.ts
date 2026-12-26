@@ -3,3 +3,4 @@ export * from './lateShift';
 export * from './dayProgress';
 export * from './dayTasks';
 export * from './freeOptions';
+export * from './tasksOfDay';
