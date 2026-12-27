@@ -1,0 +1,470 @@
+{
+ "ayat": [
+  {
+   "surah": 1,
+   "ayah": 1,
+   "basmala": false,
+   "tokensPerUnit": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "hidden": 2
+  },
+  {
+   "surah": 1,
+   "ayah": 7,
+   "basmala": false,
+   "tokensPerUnit": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "hidden": 7
+  },
+  {
+   "surah": 2,
+   "ayah": 1,
+   "basmala": true,
+   "tokensPerUnit": [
+    1
+   ],
+   "hidden": 0
+  },
+  {
+   "surah": 2,
+   "ayah": 2,
+   "basmala": false,
+   "tokensPerUnit": [
+    1,
+    1,
+    1,
+    2,
+    2,
+    1,
+    1
+   ],
+   "hidden": 5
+  },
+  {
+   "surah": 2,
+   "ayah": 26,
+   "basmala": false,
+   "tokensPerUnit": [
+    2,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "hidden": 37
+  },
+  {
+   "surah": 7,
+   "ayah": 206,
+   "basmala": false,
+   "tokensPerUnit": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2
+   ],
+   "hidden": 9
+  },
+  {
+   "surah": 9,
+   "ayah": 1,
+   "basmala": false,
+   "tokensPerUnit": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "hidden": 7
+  },
+  {
+   "surah": 67,
+   "ayah": 1,
+   "basmala": true,
+   "tokensPerUnit": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "hidden": 7
+  },
+  {
+   "surah": 67,
+   "ayah": 2,
+   "basmala": false,
+   "tokensPerUnit": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1
+   ],
+   "hidden": 9
+  },
+  {
+   "surah": 95,
+   "ayah": 1,
+   "basmala": true,
+   "tokensPerUnit": [
+    1,
+    1
+   ],
+   "hidden": 0
+  },
+  {
+   "surah": 97,
+   "ayah": 1,
+   "basmala": true,
+   "tokensPerUnit": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "hidden": 3
+  },
+  {
+   "surah": 112,
+   "ayah": 1,
+   "basmala": true,
+   "tokensPerUnit": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "hidden": 2
+  }
+ ],
+ "search": [
+  {
+   "q": "",
+   "page": null,
+   "surahs": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55,
+    56,
+    57,
+    58,
+    59,
+    60,
+    61,
+    62,
+    63,
+    64,
+    65,
+    66,
+    67,
+    68,
+    69,
+    70,
+    71,
+    72,
+    73,
+    74,
+    75,
+    76,
+    77,
+    78,
+    79,
+    80,
+    81,
+    82,
+    83,
+    84,
+    85,
+    86,
+    87,
+    88,
+    89,
+    90,
+    91,
+    92,
+    93,
+    94,
+    95,
+    96,
+    97,
+    98,
+    99,
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108,
+    109,
+    110,
+    111,
+    112,
+    113,
+    114
+   ]
+  },
+  {
+   "q": "الملك",
+   "page": null,
+   "surahs": [
+    67
+   ]
+  },
+  {
+   "q": "سورة الملك",
+   "page": null,
+   "surahs": [
+    67
+   ]
+  },
+  {
+   "q": "ملك",
+   "page": null,
+   "surahs": [
+    67
+   ]
+  },
+  {
+   "q": "البقره",
+   "page": null,
+   "surahs": [
+    2
+   ]
+  },
+  {
+   "q": "ال عمران",
+   "page": null,
+   "surahs": [
+    3
+   ]
+  },
+  {
+   "q": "الانسان",
+   "page": null,
+   "surahs": [
+    76
+   ]
+  },
+  {
+   "q": "562",
+   "page": 562,
+   "surahs": []
+  },
+  {
+   "q": "٥٦٢",
+   "page": 562,
+   "surahs": []
+  },
+  {
+   "q": "67",
+   "page": 67,
+   "surahs": [
+    67
+   ]
+  },
+  {
+   "q": "605",
+   "page": null,
+   "surahs": []
+  },
+  {
+   "q": "0",
+   "page": null,
+   "surahs": []
+  },
+  {
+   "q": "xyz",
+   "page": null,
+   "surahs": []
+  }
+ ],
+ "bookmarks": [
+  {
+   "start": [],
+   "surah": 67,
+   "ayah": 2,
+   "at": "t1",
+   "result": [
+    {
+     "surah": 67,
+     "ayah": 2,
+     "at": "t1"
+    }
+   ]
+  },
+  {
+   "start": [
+    {
+     "surah": 67,
+     "ayah": 2,
+     "at": "t1"
+    }
+   ],
+   "surah": 2,
+   "ayah": 255,
+   "at": "t2",
+   "result": [
+    {
+     "surah": 2,
+     "ayah": 255,
+     "at": "t2"
+    },
+    {
+     "surah": 67,
+     "ayah": 2,
+     "at": "t1"
+    }
+   ]
+  },
+  {
+   "start": [
+    {
+     "surah": 2,
+     "ayah": 255,
+     "at": "t2"
+    },
+    {
+     "surah": 67,
+     "ayah": 2,
+     "at": "t1"
+    }
+   ],
+   "surah": 67,
+   "ayah": 2,
+   "at": "t3",
+   "result": [
+    {
+     "surah": 2,
+     "ayah": 255,
+     "at": "t2"
+    }
+   ]
+  }
+ ]
+}

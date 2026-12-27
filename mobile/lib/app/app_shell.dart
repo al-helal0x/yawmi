@@ -149,7 +149,9 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
     final showBanner = banner != null && !onboarding;
     final tabs = section == null ? const <String>[] : kSectionTabs[section]!;
     // the recitation session and the surah page have their own title and no section tabs (screens 09, 10)
-    final showTabs = tabs.length > 1 && path != '/quran/today' && !path.startsWith('/quran/surah/');
+    // the mushaf (contracts/mushaf.md) draws its own bars: no section tabs or bottom bar
+    final reading = path == '/quran/read';
+    final showTabs = !reading && tabs.length > 1 && path != '/quran/today' && !path.startsWith('/quran/surah/');
     final hasHeader = showBanner || showTabs;
     // the header already names the tab: the title of the tab's own page is not drawn a second time
     final hidePageTitle = showTabs && path == tab && !_onSubPage;
@@ -209,7 +211,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
           ),
         ],
       ),
-      bottomNavigationBar: onboarding ? null : _BottomBar(selected: section, onSection: _openSection, onAdd: _openAdd),
+      bottomNavigationBar: onboarding || reading ? null : _BottomBar(selected: section, onSection: _openSection, onAdd: _openAdd),
     );
   }
 }
