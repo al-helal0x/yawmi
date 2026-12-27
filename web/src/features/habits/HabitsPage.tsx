@@ -24,6 +24,14 @@ export default function HabitsPage() {
         <h1 className="text-[22px] font-bold">{s.title}</h1>
         <Button className="min-h-11" onClick={() => setAdding(true)}>{s.add}</Button>
       </div>
+      <nav className="grid grid-cols-2 gap-2">
+        {[
+          { to: '/habits/routines', label: s.routine.title },
+          { to: '/habits/review', label: s.review.link },
+          { to: '/habits/year', label: s.year.link },
+          { to: '/habits/week-stats', label: s.stats.link },
+        ].map((x) => <Link key={x.to} to={x.to} className="flex min-h-11 items-center justify-center rounded-xl bg-surface text-sm">{x.label}</Link>)}
+      </nav>
       <ErrorNote error={error} />
       {loading ? <Spinner /> : list.length === 0 ? (
         <div className={cardClass}><EmptyState title={s.empty} hint={s.emptyHint} /></div>

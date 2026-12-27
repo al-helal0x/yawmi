@@ -101,6 +101,20 @@ class _HabitsPageState extends ConsumerState<HabitsPage> with WidgetsBindingObse
             child: const Text(HabitsStrings.showMonth),
           ),
         ],
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
+          for (final link in const [
+            (path: '/habits/routines', label: HabitsStrings.routines),
+            (path: '/habits/year', label: HabitsStrings.yearLink),
+            (path: '/habits/review', label: HabitsStrings.reviewTitle),
+            (path: '/habits/week-stats', label: HabitsStrings.statsLink),
+          ])
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(44, 44)),
+              onPressed: () => context.push(link.path),
+              child: Text(link.label),
+            ),
+        ]),
       ],
     );
   }

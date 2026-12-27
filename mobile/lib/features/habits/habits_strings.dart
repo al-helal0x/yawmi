@@ -92,4 +92,98 @@ class HabitsStrings {
     'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', //
     'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
   ];
+
+  // Routines (round M).
+  static const routines = 'الروتين';
+  static const addRoutineShort = '+ قائمة';
+  static const noRoutines = 'لا توجد قوائم بعد';
+  static const noRoutinesHint = 'رتّب خطواتك بالترتيب الذي يناسبك.';
+  static const newRoutine = 'قائمة جديدة';
+  static const editRoutine = 'تعديل القائمة';
+  static const routineName = 'اسم القائمة';
+  static const routineNameRequired = 'اكتب اسم القائمة';
+  static const startsAt = 'تبدأ الساعة';
+  static const days = 'الأيام';
+  static const steps = 'الخطوات';
+  static const stepName = 'عنوان الخطوة';
+  static const stepMinutes = 'دقائق';
+  static const addStep = '+ خطوة';
+  static const moveUp = 'إلى الأعلى';
+  static const moveDown = 'إلى الأسفل';
+  static const removeStep = 'إزالة الخطوة';
+  static const stepsInvalid = 'أضف خطوة على الأقل، ولكل خطوة عنوان ومدة من 1 إلى 240 دقيقة';
+  static const saveRoutine = 'حفظ القائمة';
+  static const deleteRoutine = 'حذف القائمة';
+  static const deleteRoutineQuestion = 'حذف القائمة؟';
+  static const deleteRoutineBody = 'ستُحذف القائمة ولن يظهر سجلها.';
+  static const routineNotFound = 'هذه القائمة غير موجودة.';
+  static const stepDone = 'تم';
+  static const stepSkip = 'تخطَّ';
+  static const stepSkipped = 'متخطّاة';
+  static const undo = 'تراجع';
+  static const now = 'الآن';
+  static const nextStep = 'الخطوة الحالية';
+  static const notToday = 'ليست من قوائم اليوم.';
+  static const doneSteps = 'الخطوات المنجزة';
+  static String minutesLeft(int n) => 'الآن · بقي $n دقيقة';
+  static String stepCount(int n) => 'عدد الخطوات: $n';
+  static String stepsSummary(int done, int total, String end) => '$done من $total · ينتهي $end';
+  static String todayCount(int done, int total) => 'اليوم $done من $total';
+  static String shortMinutes(int n) => '$n د';
+
+  // Year, review and week stats (round M).
+  static const yearLink = 'سنتك';
+  static const statsLink = 'إحصاءات الأسبوع';
+  static String yearTitle(int year) => 'سنتك $year';
+  static String bestMonth(String month) => 'أعلى شهر: $month';
+  static String yearSpan(int from, String fromMonth, int to, String toMonth) =>
+      'من $from% في $fromMonth إلى $to% في $toMonth';
+
+  static const reviewTitle = 'مراجعة أسبوعك';
+  static const later = 'لاحقاً';
+  static String youDid(int done, int expected) => 'أنجزت $done من $expected';
+  static const emptyWeek = 'لا عادات محسوبة في هذا الأسبوع.';
+  static const wentWell = 'ما سار جيداً';
+  static const betterPlace = 'يحتاج مكاناً أنسب';
+  static const moveToMorning = 'انقلها إلى الصباح';
+  static String times(int n) => n == 1
+      ? 'مرة واحدة'
+      : n == 2
+          ? 'مرتين'
+          : n <= 10
+              ? '$n مرات'
+              : '$n مرة';
+  static String lowerTo(int n) => 'خفّضها إلى ${times(n)}';
+  static String lowerBody(int n) => 'ستصبح العادة ${times(n)} في الأسبوع.';
+  static const lowerConfirm = 'تأكيد';
+  static const howWasWeek = 'كيف كان أسبوعك؟';
+  static const moods = {2: 'متعب', 3: 'عادي', 4: 'جيد', 5: 'ممتاز'};
+  static const startNewWeek = 'ابدأ الأسبوع الجديد';
+
+  static const statsTitle = 'أسبوعك';
+  static const previousWeek = 'السابق';
+  static const nextWeek = 'التالي';
+  static const timeOnAreas = 'وقت على مجالاتك';
+  static String lastWeek(String duration) => 'الأسبوع السابق: $duration';
+  static const dayByDay = 'يوماً بيوم';
+  static const hours = 'ساعات';
+  static const whereTime = 'أين ذهب وقتك';
+  static const noTime = 'لا يوجد وقت مسجّل في هذا الأسبوع.';
+  static const earlierGoal = 'هدف سابق';
+  static String topDay(String day) => '$day أكثر أيامك وقتاً';
+  static String topDayBody(String total, String part, String area) => '$total، منها $part في «$area».';
+  static String duration(int minutes) {
+    final h = minutes ~/ 60;
+    final m = minutes % 60;
+    if (h == 0) return '$m د';
+    return m == 0 ? '$h س' : '$h س $m د';
+  }
+
+  // Today card (round M).
+  static const addRoutine = 'أضف روتيناً';
+  static const openRoutines = 'كل القوائم';
+  static String stepsDone(int done, int total) => '$done من $total';
+  static const noRoutineToday = 'الروتين: لا قوائم لهذا اليوم';
+  static const noStepLeft = 'لا خطوات متبقية اليوم.';
+  static String currentStep(String title) => 'الخطوة الحالية: $title';
 }

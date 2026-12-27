@@ -30,6 +30,15 @@ mixin RefreshOnResume<T extends StatefulWidget> on State<T>, WidgetsBindingObser
   }
 }
 
+/// Back to where the page was opened from, or to the list.
+void closeHabitsPage(BuildContext context) {
+  if (Navigator.of(context).canPop()) {
+    Navigator.of(context).pop();
+  } else {
+    context.go('/habits');
+  }
+}
+
 /// Title row with a way back to the list.
 class HabitsHeader extends StatelessWidget {
   const HabitsHeader({super.key, required this.title, this.actions = const []});
@@ -38,15 +47,7 @@ class HabitsHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(children: [
-        BackButton(
-          onPressed: () {
-            if (Navigator.of(context).canPop()) {
-              Navigator.of(context).pop();
-            } else {
-              context.go('/habits');
-            }
-          },
-        ),
+        BackButton(onPressed: () => closeHabitsPage(context)),
         Expanded(child: Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
         ...actions,
       ]);
@@ -97,6 +98,42 @@ class HabitsTiles extends StatelessWidget {
                 ),
               ),
             ),
+        ]),
+      );
+}
+
+/// The error, a spinner until every value is there, then [builder].
+Widget habitsBody(List<({bool hasValue, Object? error})> sources, Widget Function() builder) {
+  for (final s in sources) {
+    if (s.error != null) return Center(child: Text('${s.error}'));
+  }
+  if (sources.any((s) => !s.hasValue)) return const Center(child: CircularProgressIndicator());
+  return builder();
+}
+
+/// A labelled bar: [value] out of [max], with the figure at the end.
+class HabitsBar extends StatelessWidget {
+  const HabitsBar({super.key, required this.label, required this.value, required this.max, required this.figure});
+  final String label;
+  final int value;
+  final int max;
+  final String figure;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(children: [
+          SizedBox(width: 84, child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
+          Expanded(
+            child: LinearProgressIndicator(
+              value: max == 0 ? 0 : value / max,
+              minHeight: 8,
+              color: kBrand,
+              backgroundColor: kTrack,
+            ),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(width: 72, child: Text(figure, textAlign: TextAlign.end, style: const TextStyle(fontSize: 12))),
         ]),
       );
 }
