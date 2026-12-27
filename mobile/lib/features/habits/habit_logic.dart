@@ -138,7 +138,11 @@ Tally habitPeriod(Habit habit, List<HabitLog> logs, String fromIso, String toIso
       if (!today.isBefore(week) && !today.isAfter(last)) {
         // Current week: the share covers the days before today, and is never below what is done.
         weekDone = count < n ? count : n;
-        final share = (2 * n * today.difference(low).inDays + 7) ~/ 14;
+        // Days before today, but only those inside the period.
+        final inPeriod = high.difference(low).inDays + 1;
+        final before = today.difference(low).inDays;
+        final elapsed = before < inPeriod ? before : inPeriod;
+        final share = (2 * n * elapsed + 7) ~/ 14;
         weekExpected = share > weekDone ? share : weekDone;
       } else {
         final days = high.difference(low).inDays + 1;

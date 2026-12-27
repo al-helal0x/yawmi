@@ -1059,6 +1059,124 @@
    }
   },
   {
+   "fn": "period",
+   "args": {
+    "from": "2026-12-20",
+    "to": "2026-12-21",
+    "today": "2026-12-26",
+    "week_start": 7
+   },
+   "expect": {
+    "done": 4,
+    "expected": 6,
+    "pct": 67,
+    "top": [
+     {
+      "id": "quran",
+      "pct": 100
+     },
+     {
+      "id": "sport",
+      "pct": 100
+     },
+     {
+      "id": "study",
+      "pct": 100
+     }
+    ]
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-12-20",
+    "to": "2026-12-21",
+    "today": "2026-12-26",
+    "week_start": 7,
+    "habit_id": "quran"
+   },
+   "expect": {
+    "done": 2,
+    "expected": 2,
+    "pct": 100
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-12-20",
+    "to": "2026-12-21",
+    "today": "2026-12-26",
+    "week_start": 7,
+    "habit_id": "water"
+   },
+   "expect": {
+    "done": 0,
+    "expected": 2,
+    "pct": 0
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-12-20",
+    "to": "2026-12-21",
+    "today": "2026-12-26",
+    "week_start": 7,
+    "habit_id": "sport"
+   },
+   "expect": {
+    "done": 1,
+    "expected": 1,
+    "pct": 100
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-12-20",
+    "to": "2026-12-21",
+    "today": "2026-12-26",
+    "week_start": 7,
+    "habit_id": "study"
+   },
+   "expect": {
+    "done": 1,
+    "expected": 1,
+    "pct": 100
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-12-20",
+    "to": "2026-12-21",
+    "today": "2026-12-26",
+    "week_start": 7,
+    "habit_id": "off"
+   },
+   "expect": {
+    "done": 0,
+    "expected": 0,
+    "pct": null
+   }
+  },
+  {
+   "fn": "habit_period",
+   "args": {
+    "from": "2026-12-20",
+    "to": "2026-12-21",
+    "today": "2026-12-26",
+    "week_start": 7,
+    "habit_id": "gone"
+   },
+   "expect": {
+    "done": 0,
+    "expected": 0,
+    "pct": null
+   }
+  },
+  {
    "fn": "weekday_pattern",
    "args": {
     "habit_id": "quran",

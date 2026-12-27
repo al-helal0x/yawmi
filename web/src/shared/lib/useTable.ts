@@ -12,16 +12,27 @@ const demo: Record<string, any[]> = {};
 const demoRows = (t: string) => (demo[t] ??= []);
 const nowISO = () => new Date().toISOString();
 
+/** Supabase returns at most 1000 rows per request: read page by page until a short page. */
+export async function fetchAll<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>, size = 1000): Promise<T[]> {
+  const rows: T[] = [];
+  for (;;) {
+    const { data, error } = await page(rows.length, rows.length + size - 1);
+    if (error) throw error;
+    rows.push(...(data ?? []));
+    if ((data?.length ?? 0) < size) return rows;
+  }
+}
+
 export function useRows<K extends TableName>(table: K, opts?: { includeDeleted?: boolean }) {
   return useQuery({
     queryKey: [table],
     queryFn: async (): Promise<TableMap[K][]> => {
       if (isDemo) return demoRows(table).filter((r) => opts?.includeDeleted || !r.deleted_at) as TableMap[K][];
-      let q = supabase.from(table).select('*');
-      if (!opts?.includeDeleted) q = q.is('deleted_at', null);
-      const { data, error } = await q.order('updated_at', { ascending: false });
-      if (error) throw error;
-      return data as TableMap[K][];
+      return (await fetchAll((from, to) => {
+        let q = supabase.from(table).select('*');
+        if (!opts?.includeDeleted) q = q.is('deleted_at', null);
+        return q.order('updated_at', { ascending: false }).order('id').range(from, to);
+      })) as TableMap[K][];
     },
   });
 }

@@ -88,7 +88,7 @@ def habit_period(h, logs, start, end, today, ws):
             count = sum(1 for x in days(lo, hi) if x in done)
             if w <= t <= w + 6 * ONE:  # unfinished week: only the days before today are expected
                 got = min(count, N)
-                exp = max(half_up(N * (t - lo).days, 7), got)
+                exp = max(half_up(N * (min(t, hi + ONE) - lo).days, 7), got)
             else:
                 exp = half_up(N * ((hi - lo).days + 1), 7)
                 got = min(count, exp)
@@ -151,7 +151,8 @@ def build():
                       "expect": day_progress(habits, logs, date, ws)})
     for start, end, w in (("2026-12-20", "2026-12-26", 7), ("2026-12-01", "2026-12-31", 7),
                           ("2026-12-01", "2026-12-31", 6), ("2026-11-01", "2026-11-30", 7),
-                          ("2026-12-26", "2026-12-26", 7)):
+                          ("2026-12-26", "2026-12-26", 7),
+                          ("2026-12-20", "2026-12-21", 7)):  # current week, period ends before today
         args = {"from": start, "to": end, "today": today, "week_start": w}
         cases.append({"fn": "period", "args": args, "expect": period(habits, logs, start, end, today, w)})
         for h in habits:

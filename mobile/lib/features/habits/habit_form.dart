@@ -7,7 +7,7 @@ import 'habits_data.dart';
 import 'habits_strings.dart';
 import 'habits_widgets.dart';
 
-const List<String> kHabitColors = ['#0F5C5C', '#8A5A14', '#5B4B8A', '#2F6B3C', '#9A4A3A'];
+const List<String> kHabitColors = ['#0f5c5c', '#8a5a14', '#5b4b8a', '#2f6b3c', '#9a4a3a'];
 
 /// [today] becomes start_date of a new habit; [sortOrder] puts it at the end of the list.
 Future<void> openHabitForm(BuildContext context, {Habit? habit, required int sortOrder, required String today}) =>

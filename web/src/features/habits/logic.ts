@@ -98,7 +98,7 @@ export function habitPeriod(habit: Habit, logs: readonly HabitLog[], fromISO: st
         // Current week: the share covers the days before today, and never drops below what is done.
         const got = Math.min(count, quota);
         n += got;
-        expected += Math.max(halfUp(quota * (today - low), 7), got);
+        expected += Math.max(halfUp(quota * (Math.min(today, high + 1) - low), 7), got);
       } else {
         const share = halfUp(quota * (high - low + 1), 7);
         n += Math.min(count, share);
