@@ -22,7 +22,9 @@ export default function AppShell() {
   rememberTab(pathname);
   const section = SECTIONS.find((x) => x.id === sectionFor(pathname));
   // The recitation session and the surah page are focused screens (09, 10): no section title or tabs.
-  const focused = reading || pathname === '/quran/today' || pathname.startsWith('/quran/surah/');
+  // contracts/hifz_daily.md §0: these screens have their own title and back button.
+  const hifz = ['/quran/add', '/quran/mistakes', '/quran/quiz'].includes(pathname);
+  const focused = reading || hifz || pathname === '/quran/today' || pathname.startsWith('/quran/surah/');
   const title = !focused && section && section.tabs.length > 0 ? section.label : null;
   // On a tab's own page the section title replaces the page heading; the page's actions stay.
   const isTabRoot = title !== null && tabFor(pathname) === pathname;
@@ -30,7 +32,7 @@ export default function AppShell() {
   return (
     <div className="flex h-full flex-col md:flex-row">
       <Sidebar onAdd={openAdd} />
-      <main className={`min-h-0 flex-1 overflow-y-auto p-4 md:p-6 md:pb-6 ${reading ? '' : 'pb-24'}`}>
+      <main className={`min-h-0 flex-1 overflow-y-auto p-4 md:p-6 md:pb-6 ${reading || hifz ? '' : 'pb-24'}`}>
         <div className="mx-auto w-full max-w-5xl space-y-3">
           <ConnectionBanner />
           {title && <h1 className="text-[22px] font-bold leading-[26px]">{title}</h1>}
@@ -42,7 +44,7 @@ export default function AppShell() {
           </div>
         </div>
       </main>
-      {!reading && <BottomBar onAdd={openAdd} />}
+      {!reading && !hifz && <BottomBar onAdd={openAdd} />}
       {adding && <AddMenu onClose={closeAdd} />}
       <QuickCaptureHost />
     </div>
