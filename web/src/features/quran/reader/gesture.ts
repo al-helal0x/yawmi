@@ -4,7 +4,8 @@ export type Gesture = 'next' | 'prev' | 'tap' | null;
 
 const SWIPE_PX = 50;
 const TAP_PX = 10;
-const TAP_MS = 500;
+/** a still press this long opens the ayah options */
+export const TAP_MS = 500;
 
 /** Swipe to the right = next page, as in a mushaf. A long or wandering press is nothing. */
 export function classifyGesture(dx: number, dy: number, ms: number): Gesture {
