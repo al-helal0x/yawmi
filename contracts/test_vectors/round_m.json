@@ -1164,6 +1164,41 @@
    ]
   },
   {
+   "fn": "routine_week",
+   "args": {
+    "list_id": "m",
+    "today": "2026-12-26",
+    "week_start": 7
+   },
+   "expect": [
+    {
+     "date": "2026-12-21",
+     "done": 0,
+     "total": 5
+    },
+    {
+     "date": "2026-12-22",
+     "done": 0,
+     "total": 5
+    },
+    {
+     "date": "2026-12-23",
+     "done": 0,
+     "total": 5
+    },
+    {
+     "date": "2026-12-24",
+     "done": 5,
+     "total": 5
+    },
+    {
+     "date": "2026-12-25",
+     "done": 0,
+     "total": 5
+    }
+   ]
+  },
+  {
    "fn": "year",
    "args": {
     "year": 2026,

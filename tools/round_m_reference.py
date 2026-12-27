@@ -152,7 +152,7 @@ def build():
                            ("m", "2026-12-26", "06:30"), ("m", "2026-12-20", None), ("n", "2026-12-27", "23:55")):
         l = lst if lid == "m" else night
         add("routine_day", {"list_id": lid, "date": date, "now": now}, routine_day(l, slogs, date, now))
-    for today, ws in (("2026-12-27", 7), ("2026-12-27", 6)):
+    for today, ws in (("2026-12-27", 7), ("2026-12-27", 6), ("2026-12-26", 7)):
         add("routine_week", {"list_id": "m", "today": today, "week_start": ws}, routine_week(lst, slogs, today, ws))
     for y, today in ((2026, "2026-12-27"), (2027, "2027-01-02")):
         add("year", {"year": y, "today": today, "week_start": 7}, year(habits, logs, y, today, 7))
