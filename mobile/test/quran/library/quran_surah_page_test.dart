@@ -6,7 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yawmi/features/quran/library/quran_library_routes.dart';
 import 'package:yawmi/features/quran/library/quran_library_strings.dart';
-import 'package:yawmi/features/quran/reader/quran_reader_strings.dart';
+import 'package:yawmi/features/quran/reader/mushaf_pages.dart';
 import 'package:yawmi/features/quran/reader/quran_text.dart';
 import 'package:yawmi/shared/models/models.dart';
 import 'package:yawmi/shared/quran_data.dart';
@@ -17,7 +17,8 @@ Widget _app(String location) => ProviderScope(
       child: MaterialApp.router(
         routerConfig: GoRouter(initialLocation: location, routes: [
           ...quranLibraryRoutes,
-          GoRoute(path: '/quran/today', builder: (c, s) => Scaffold(body: Text('today:${s.uri.queryParameters['surah']}'))),
+          GoRoute(
+              path: '/quran/today', builder: (c, s) => Scaffold(body: Text('today:${s.uri.queryParameters['surah']}'))),
         ]),
       ),
     );
@@ -36,8 +37,8 @@ void main() {
     RepoRegistry.register<UserSettings>(InMemoryRepo<UserSettings>(UserSettings.fromJson));
     RepoRegistry.register<QuranSegmentRow>(InMemoryRepo<QuranSegmentRow>(QuranSegmentRow.fromJson));
     RepoRegistry.register<QuranTestRow>(InMemoryRepo<QuranTestRow>(QuranTestRow.fromJson));
-    await repoOf<QuranSegmentRow>()
-        .upsert(QuranSegmentRow.create(surah: 1, ayahFrom: 1, ayahTo: 7, page: 1, rating10: 70, memorizedOn: '2026-01-01'));
+    await repoOf<QuranSegmentRow>().upsert(
+        QuranSegmentRow.create(surah: 1, ayahFrom: 1, ayahTo: 7, page: 1, rating10: 70, memorizedOn: '2026-01-01'));
   });
   tearDown(() => setQuranTextSourceForTest(null));
 
@@ -49,7 +50,7 @@ void main() {
     expect(find.textContaining(QuranLibraryStrings.neverRecited), findsOneWidget);
     await tester.tap(find.text(QuranLibraryStrings.openInMushaf));
     await tester.pumpAndSettle();
-    expect(find.textContaining(QuranReaderStrings.page(1)), findsOneWidget);
+    expect(find.text(arabicDigits(1)), findsOneWidget);
   });
 
   testWidgets('حذف المقطع حذفاً ناعماً', (tester) async {

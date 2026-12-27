@@ -34,3 +34,7 @@ export function parsePage(raw: string | null): number | null {
   const n = Number(t);
   return n >= 1 && n <= PAGE_COUNT ? n : null;
 }
+
+const ayahPages = new Map<string, number>();
+for (const [surah, ayah, page] of QURAN_ROWS) ayahPages.set(`${surah}:${ayah}`, page);
+export const pageOfAyah = (surah: number, ayah: number): number | null => ayahPages.get(`${surah}:${ayah}`) ?? null;

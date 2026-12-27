@@ -1,11 +1,21 @@
-// OWNER: Member 5. Route /quran/read (contracts/quran_reader.md section 2): surah and juz index, one mushaf page per
-// view as flowing text (it does not imitate printed lines), font size, dark mode, resume. Works offline.
+// OWNER: Member 5. Route /quran/read (contracts/mushaf.md): index (surahs, juz, bookmarks), one mushaf page per view as flowing
+// text (it does not imitate printed lines), turned by swiping. A tap shows or hides the tools, a long press on an
+// ayah opens its options, and the page can be recited with its words hidden. Works offline.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import '../../../shared/quran_data.dart';
 import '../../../shared/theme.dart';
-import '../library/quran_library_logic.dart' show parseWholeNumber, surahName;
+import '../library/quran_library_logic.dart' show surahName;
+import 'mushaf_ayah_sheet.dart';
+import 'mushaf_index.dart';
+import 'mushaf_logic.dart';
+import 'mushaf_marks.dart';
+import 'mushaf_page_view.dart';
+import 'mushaf_tools.dart';
 import 'mushaf_pages.dart';
+import 'mushaf_recite.dart';
+import 'mushaf_recite_bars.dart';
 import 'quran_reader_prefs.dart';
 import 'quran_reader_strings.dart';
 import 'quran_text.dart';
@@ -26,8 +36,18 @@ class _QuranReaderPageState extends State<QuranReaderPage> {
   /// null while the index is shown.
   int? _page;
   int? _saved;
+  bool _tools = false;
   double _font = kFontDefault;
-  bool? _dark;
+  ReaderTheme? _theme;
+
+  /// null until read from the device, so that nothing is written over the saved ones.
+  List<Bookmark>? _marks;
+
+  /// The ayah whose options are open.
+  AyahRef? _selected;
+
+  /// null while reading.
+  ReciteSession? _recite;
   PageController? _controller;
   late Future<QuranText> _text = loadQuranText();
 
@@ -54,11 +74,13 @@ class _QuranReaderPageState extends State<QuranReaderPage> {
 
   Future<void> _restore() async {
     final prefs = await loadReaderPrefs();
+    final marks = await loadMarks();
     if (!mounted) return;
     setState(() {
       _saved ??= prefs.page;
       _font = prefs.font;
-      _dark = prefs.dark;
+      _theme ??= prefs.theme;
+      _marks = marks;
     });
   }
 
@@ -68,6 +90,8 @@ class _QuranReaderPageState extends State<QuranReaderPage> {
     _controller = PageController(initialPage: page - 1);
     _page = page;
     _saved = page;
+    _tools = false;
+    _recite = null;
     saveReaderPage(page);
   }
 
@@ -83,25 +107,91 @@ class _QuranReaderPageState extends State<QuranReaderPage> {
   void _onPageChanged(int index) {
     setState(() {
       _page = index + 1;
+      _recite = null;
       _saved = index + 1;
     });
     saveReaderPage(index + 1);
   }
 
-  void _setFont(double value) {
-    final font = value.clamp(kFontMin, kFontMax).toDouble();
+  void _setFont(double font) {
     setState(() => _font = font);
     saveReaderFont(font);
   }
 
-  void _setDark(bool value) {
-    setState(() => _dark = value);
-    saveReaderDark(value);
+  void _setTheme(ReaderTheme theme) {
+    setState(() => _theme = theme);
+    saveReaderTheme(theme);
   }
 
-  Future<void> _askPage() async {
-    final page = await showDialog<int>(context: context, builder: (c) => const _PageDialog());
-    if (page != null && mounted) _open(page);
+  void _showIndex() => setState(() {
+        _page = null;
+        _recite = null;
+      });
+
+  Future<void> _startRecite(int number, [AyahRef? from]) async {
+    try {
+      final text = await _text;
+      if (!mounted || _page != number) return;
+      final session = startRecite(_mushaf.page(number), text, from);
+      setState(() {
+        _recite = session;
+        _tools = false;
+      });
+    } catch (_) {
+      // without the text the page already says so
+    }
+  }
+
+  Future<void> _ayahOptions(AyahRef ref, MushafPalette palette) async {
+    final number = _page;
+    if (number == null) return;
+    setState(() => _selected = ref);
+    final action = await showAyahSheet(
+      context,
+      palette: palette,
+      title: QuranReaderStrings.markTitle(surahName(ref.surah), ref.ayah),
+      marked: _isMarked(ref.surah, ref.ayah),
+    );
+    if (!mounted) return;
+    setState(() => _selected = null);
+    if (action == null) return;
+    switch (action) {
+      case AyahAction.mark:
+        _toggleMark(ref.surah, ref.ayah);
+      case AyahAction.recite:
+        await _startRecite(number, ref);
+      case AyahAction.copy:
+        await _copyAyah(ref);
+    }
+  }
+
+  /// The ayah exactly as in the file, then the surah name and the ayah number.
+  Future<void> _copyAyah(AyahRef ref) async {
+    final ayah = (await _text).ayat(ref.surah, ref.ayah, ref.ayah).single;
+    final where = QuranReaderStrings.markTitle(surahName(ref.surah), ref.ayah);
+    await Clipboard.setData(ClipboardData(text: '$ayah\n$where'));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(QuranReaderStrings.ayahCopied)));
+  }
+
+  bool _isMarked(int surah, int ayah) => (_marks ?? <Bookmark>[]).any((m) => m.surah == surah && m.ayah == ayah);
+
+  void _toggleMark(int surah, int ayah) {
+    final marks = _marks;
+    if (marks == null) return;
+    final next = toggle(marks, surah, ayah, DateTime.now().toUtc().toIso8601String());
+    setState(() => _marks = next);
+    saveMarks(next);
+  }
+
+  /// Leaves the mushaf: back to the screen it was opened from, or to the Quran tab.
+  void _leave() {
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+    } else {
+      GoRouter.maybeOf(context)?.go('/quran');
+    }
   }
 
   void _openAbout() {
@@ -110,140 +200,123 @@ class _QuranReaderPageState extends State<QuranReaderPage> {
 
   @override
   Widget build(BuildContext context) {
-    final dark = _dark ?? Theme.of(context).brightness == Brightness.dark;
+    final appDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = _theme ?? (appDark ? ReaderTheme.night : ReaderTheme.paper);
     final page = _page;
     return Theme(
-      data: buildTheme(dark ? Brightness.dark : Brightness.light),
+      data: buildTheme(theme == ReaderTheme.night ? Brightness.dark : Brightness.light),
       child: Directionality(
         textDirection: TextDirection.rtl,
-        child: page == null ? _buildIndex() : _buildReader(page, dark),
+        child: page == null ? _buildIndex(theme) : _buildReader(page, theme),
       ),
     );
   }
 
   // ---------------------------------------------------------------- index
 
-  Widget _buildIndex() {
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text(QuranReaderStrings.title),
-          actions: [
-            IconButton(tooltip: QuranReaderStrings.goToPage, icon: const Icon(Icons.pin_outlined), onPressed: _askPage),
-            IconButton(tooltip: QuranReaderStrings.about, icon: const Icon(Icons.info_outline), onPressed: _openAbout),
-          ],
-          bottom: const TabBar(tabs: [Tab(text: QuranReaderStrings.surahsTab), Tab(text: QuranReaderStrings.juzTab)]),
-        ),
-        body: Column(children: [
-          if (_saved != null)
-            Card(
-              margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-              child: ListTile(
-                leading: const Icon(Icons.bookmark_outline),
-                title: const Text(QuranReaderStrings.resume),
-                subtitle: Text(QuranReaderStrings.page(_saved!)),
-                onTap: () => _open(_saved!),
-              ),
-            ),
-          Expanded(
-            child: TabBarView(children: [
-              ListView.builder(
-                padding: const EdgeInsets.only(bottom: 96),
-                itemCount: _mushaf.surahStart.length,
-                itemBuilder: (c, i) {
-                  final surah = i + 1;
-                  final start = _mushaf.surahStart[surah]!;
-                  return ListTile(
-                    title: Text('$surah. ${surahName(surah)}'),
-                    trailing: Text(QuranReaderStrings.page(start)),
-                    onTap: () => _open(start),
-                  );
-                },
-              ),
-              ListView.builder(
-                padding: const EdgeInsets.only(bottom: 96),
-                itemCount: _mushaf.juzStart.length,
-                itemBuilder: (c, i) {
-                  final juz = i + 1;
-                  final start = _mushaf.juzStart[juz]!;
-                  return ListTile(
-                    title: Text(QuranReaderStrings.juz(juz)),
-                    trailing: Text(QuranReaderStrings.page(start)),
-                    onTap: () => _open(start),
-                  );
-                },
-              ),
-            ]),
-          ),
-        ]),
-      ),
+  Widget _buildIndex(ReaderTheme theme) {
+    return MushafIndex(
+      mushaf: _mushaf,
+      theme: theme,
+      saved: _saved,
+      marks: _marks ?? const <Bookmark>[],
+      onOpen: _open,
+      onDelete: (mark) => _toggleMark(mark.surah, mark.ayah),
+      onAbout: _openAbout,
+      onBack: _leave,
     );
   }
 
   // ---------------------------------------------------------------- one page
 
-  Widget _buildReader(int number, bool dark) {
-    final page = _mushaf.page(number);
-    final names = page.groups.map((g) => surahName(g.surah)).join('، ');
-    final info = '${QuranReaderStrings.juzRange(page.juzFrom, page.juzTo)} · ${QuranReaderStrings.page(number)}';
-    return Scaffold(
-      appBar: AppBar(
-        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(names, style: const TextStyle(fontSize: 18), overflow: TextOverflow.ellipsis),
-          Text(info, style: const TextStyle(fontSize: 13)),
-        ]),
-        actions: [
-          IconButton(tooltip: QuranReaderStrings.index, icon: const Icon(Icons.list), onPressed: () => setState(() => _page = null)),
-          IconButton(tooltip: QuranReaderStrings.goToPage, icon: const Icon(Icons.pin_outlined), onPressed: _askPage),
-        ],
-        // The controls are at the top: the shell's floating button covers the bottom corner.
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(48),
-          child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-            IconButton(
-              tooltip: QuranReaderStrings.previousPage,
-              icon: const Icon(Icons.arrow_back),
-              onPressed: number > 1 ? () => _open(number - 1) : null,
-            ),
-            IconButton(
-              tooltip: QuranReaderStrings.smaller,
-              icon: const Icon(Icons.text_decrease),
-              onPressed: _font > kFontMin ? () => _setFont(_font - kFontStep) : null,
-            ),
-            IconButton(
-              tooltip: dark ? QuranReaderStrings.lightMode : QuranReaderStrings.darkMode,
-              icon: Icon(dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
-              onPressed: () => _setDark(!dark),
-            ),
-            IconButton(
-              tooltip: QuranReaderStrings.bigger,
-              icon: const Icon(Icons.text_increase),
-              onPressed: _font < kFontMax ? () => _setFont(_font + kFontStep) : null,
-            ),
-            IconButton(
-              tooltip: QuranReaderStrings.nextPage,
-              icon: const Icon(Icons.arrow_forward),
-              onPressed: number < _mushaf.pages.length ? () => _open(number + 1) : null,
-            ),
-          ]),
+  Widget _buildReader(int number, ReaderTheme theme) {
+    final palette = MushafPalette.of(theme);
+    final reciting = _recite != null;
+    // the system back button ends the recitation first
+    return PopScope(
+      canPop: !reciting,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) setState(() => _recite = null);
+      },
+      child: Scaffold(
+        backgroundColor: palette.paper,
+        body: SafeArea(
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    if (_recite == null) setState(() => _tools = !_tools);
+                  },
+                  child: FutureBuilder<QuranText>(
+                    future: _text,
+                    builder: (context, snapshot) {
+                      if (snapshot.hasError) return _view(number, palette, placeholder: _unavailable());
+                      final text = snapshot.data;
+                      if (text == null) return _view(number, palette, placeholder: const CircularProgressIndicator());
+                      // Under RTL the next page is on the left: swiping to the right turns to it, like a printed mushaf.
+                      return PageView.builder(
+                        controller: _controller,
+                        // the page does not turn under a recitation
+                        physics: reciting ? const NeverScrollableScrollPhysics() : null,
+                        itemCount: _mushaf.pages.length,
+                        onPageChanged: _onPageChanged,
+                        itemBuilder: (c, i) => _view(i + 1, palette, text: text, key: ValueKey(i)),
+                      );
+                    },
+                  ),
+                ),
+              ),
+              // above the page: a touch on the bars does not reach it
+              if (_tools)
+                Positioned.fill(
+                  child: MushafTools(
+                    page: _mushaf.page(number),
+                    pageCount: _mushaf.pages.length,
+                    pageAt: _mushaf.page,
+                    theme: theme,
+                    font: _font,
+                    onBack: _showIndex,
+                    onIndex: _showIndex,
+                    onPage: _open,
+                    onFont: _setFont,
+                    onTheme: _setTheme,
+                    onRecite: _startRecite,
+                    onBookmark: _marks == null ? null : _toggleMark,
+                    bookmarked:
+                        _isMarked(_mushaf.page(number).groups.first.surah, _mushaf.page(number).groups.first.ayahFrom),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
-      body: FutureBuilder<QuranText>(
-        future: _text,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) return _unavailable();
-          final text = snapshot.data;
-          if (text == null) return const Center(child: CircularProgressIndicator());
-          // Under RTL the PageView advances like a printed mushaf.
-          return PageView.builder(
-            controller: _controller,
-            itemCount: _mushaf.pages.length,
-            onPageChanged: _onPageChanged,
-            itemBuilder: (c, i) => _PageBody(key: ValueKey(i), page: _mushaf.pages[i], text: text, font: _font),
-          );
-        },
-      ),
+    );
+  }
+
+  Widget _view(int number, MushafPalette palette, {QuranText? text, Widget? placeholder, Key? key}) {
+    final session = _recite?.page == number ? _recite : null;
+    return MushafPageView(
+      key: key,
+      page: _mushaf.page(number),
+      palette: palette,
+      font: _font,
+      pageCount: _mushaf.pages.length,
+      text: text,
+      placeholder: placeholder,
+      selected: _selected,
+      onAyahLongPress: _recite == null ? (ref) => _ayahOptions(ref, palette) : null,
+      recite: session,
+      onReveal: (ref, unit) => setState(() => _recite?.reveal(ref, unit)),
+      banner: session == null ? null : ReciteBanner(session: session, palette: palette),
+      bottom: session == null
+          ? null
+          : ReciteButtons(
+              palette: palette,
+              onShowAyah: session.current == null ? null : () => setState(() => _recite?.revealCurrent()),
+              onDone: () => setState(() => _recite = null),
+            ),
     );
   }
 
@@ -259,94 +332,6 @@ class _QuranReaderPageState extends State<QuranReaderPage> {
           child: const Text(QuranReaderStrings.retry),
         ),
       ]),
-    );
-  }
-}
-
-class _PageBody extends StatelessWidget {
-  const _PageBody({super.key, required this.page, required this.text, required this.font});
-  final MushafPage page;
-  final QuranText text;
-  final double font;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = TextStyle(fontFamily: 'AmiriQuran', fontSize: font, height: 2.0);
-    final children = <Widget>[];
-    try {
-      for (final g in page.groups) {
-        if (g.ayahFrom == 1) {
-          children.add(Card(
-            child: Padding(
-              padding: const EdgeInsets.all(8),
-              child: Text(QuranReaderStrings.surah(surahName(g.surah)), textAlign: TextAlign.center),
-            ),
-          ));
-        }
-        final ayat = text.ayat(g.surah, g.ayahFrom, g.ayahTo);
-        children.add(Text.rich(
-          TextSpan(children: [
-            for (var i = 0; i < ayat.length; i++) ...[
-              TextSpan(text: ayat[i]),
-              // end-of-ayah sign with the number: a separate span, the ayah itself is untouched
-              TextSpan(text: ' \u06DD${arabicDigits(g.ayahFrom + i)} '),
-            ],
-          ]),
-          style: style,
-          textAlign: TextAlign.justify,
-          textDirection: TextDirection.rtl,
-        ));
-      }
-    } on StateError {
-      return const Center(child: Text(QuranReaderStrings.textUnavailable));
-    }
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
-    );
-  }
-}
-
-class _PageDialog extends StatefulWidget {
-  const _PageDialog();
-  @override
-  State<_PageDialog> createState() => _PageDialogState();
-}
-
-class _PageDialogState extends State<_PageDialog> {
-  final _field = TextEditingController();
-  String? _error;
-
-  @override
-  void dispose() {
-    _field.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    final n = parseWholeNumber(_field.text);
-    if (n == null || n < 1 || n > _mushaf.pages.length) {
-      setState(() => _error = QuranReaderStrings.pageInvalid);
-      return;
-    }
-    Navigator.pop(context, n);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text(QuranReaderStrings.goToPage),
-      content: TextField(
-        controller: _field,
-        autofocus: true,
-        keyboardType: TextInputType.number,
-        onSubmitted: (_) => _submit(),
-        decoration: InputDecoration(labelText: QuranReaderStrings.pageField, errorText: _error),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text(QuranReaderStrings.cancel)),
-        FilledButton(onPressed: _submit, child: const Text(QuranReaderStrings.go)),
-      ],
     );
   }
 }

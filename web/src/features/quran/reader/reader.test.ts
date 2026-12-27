@@ -1,7 +1,7 @@
 // Member 3 (phase 4, round H) — the reader with a FAKE text (never real ayat), and the 604 pages.
 import { describe, expect, it } from 'vitest';
 import { QURAN_ROWS } from '@/shared/quran/data';
-import { PAGE_COUNT, firstPageOfJuz, firstPageOfSurah, pageInfo, parsePage, toArabicDigits } from './pages';
+import { PAGE_COUNT, firstPageOfJuz, firstPageOfSurah, pageInfo, pageOfAyah, parsePage, toArabicDigits } from './pages';
 import { createQuranLoader, parseQuranText } from './quranText';
 
 const FAKE = '1|1|نص وهمي أ\r\n\r\n# سطر تعليق\n1|2|  نص وهمي ب  \n#1|3|ليست آية\n1|3|نص|وهمي ج\n\n# إشعار\n';
@@ -56,6 +56,13 @@ describe('mushaf pages', () => {
     expect(firstPageOfSurah(114)).toBe(604);
     expect(firstPageOfSurah(115)).toBeNull();
     for (let j = 1; j <= 30; j++) expect(firstPageOfJuz(j), `juz ${j}`).not.toBeNull();
+  });
+
+  it('knows the page of an ayah', () => {
+    expect(pageOfAyah(1, 1)).toBe(1);
+    expect(pageOfAyah(67, 1)).toBe(562);
+    expect(pageOfAyah(114, 6)).toBe(604);
+    expect(pageOfAyah(1, 8)).toBeNull();
   });
 
   it('reads a page number, Arabic digits included', () => {
