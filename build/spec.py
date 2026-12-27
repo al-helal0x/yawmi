@@ -195,6 +195,17 @@ HABIT_TABLES = {
 }
 E.update(HABIT_TABLES)
 
+# Round M: routine steps (contracts/routine_insights.md). Two NEW tables (0016); not related to `routines`.
+STEP_TABLES = {
+    "step_lists": [
+        ("title", "text", None), ("start_time", "text", None), ("days_mask", "int", "127"),
+        ("steps", "jsonb", "'{\"items\":[]}'"), ("start_date", "date", None), ("sort_order", "int", "0"), ("active", "bool", "true"),
+    ],
+    # list_id is nullable only because of "on delete set null"; the app always writes it.
+    "step_logs": [("list_id", "uuid?", None), ("step_id", "text", None), ("date", "date", None), ("state", "text", "'none'")],
+}
+E.update(STEP_TABLES)
+
 COMMON = [("id", "uuid"), ("user_id", "uuid"), ("created_at", "timestamptz"),
           ("updated_at", "timestamptz"), ("deleted_at", "timestamptz?")]
 
@@ -209,11 +220,12 @@ FK = {("routines", "from_place_id"): "places", ("routines", "to_place_id"): "pla
       ("trips", "from_place_id"): "places", ("trips", "to_place_id"): "places",
       ("activities", "goal_id"): "goals", ("activities", "event_id"): "events",
       ("quran_tests", "segment_id"): "quran_segments",
-      ("habits", "goal_id"): "goals", ("habit_logs", "habit_id"): "habits"}
+      ("habits", "goal_id"): "goals", ("habit_logs", "habit_id"): "habits",
+      ("step_logs", "list_id"): "step_lists"}
 ORDER = ["user_settings", "places", "goals", "routines", "events", "trips", "sleep_logs",
          "activities", "journal_entries", "ideas", "prayer_cache"]
 BASE_ORDER = list(ORDER)                                  # the 11 tables of 0001 / 0012
-ORDER = BASE_ORDER + ["quran_segments", "quran_tests", "habits", "habit_logs"]    # parents before children (sync and import order)
+ORDER = BASE_ORDER + ["quran_segments", "quran_tests", "habits", "habit_logs", "step_lists", "step_logs"]    # parents before children (sync and import order)
 
 
 def camel(s):
@@ -229,7 +241,8 @@ CLASS = {"user_settings": "UserSettings", "places": "Place", "routines": "Routin
          "trips": "Trip", "sleep_logs": "SleepLog", "goals": "Goal", "activities": "Activity",
          "journal_entries": "JournalEntry", "ideas": "Idea", "prayer_cache": "PrayerDay",
          "quran_segments": "QuranSegmentRow", "quran_tests": "QuranTestRow",
-         "habits": "Habit", "habit_logs": "HabitLog"}   # "Row": the engines own QuranSegment / QuranTest
+         "habits": "Habit", "habit_logs": "HabitLog",
+         "step_lists": "StepList", "step_logs": "StepLog"}   # "Row": the engines own QuranSegment / QuranTest
 
 
 def split_type(t):
@@ -720,6 +733,28 @@ def gen_migration_habits():
         "drop trigger if exists habit_logs_same_owner on habit_logs;",
         "create trigger habit_logs_same_owner before insert or update of user_id, habit_id",
         "  on habit_logs for each row execute function enforce_same_owner('habit_id','habits');", ""]
+    return "\n".join(o)
+
+
+def gen_migration_steps():
+    """0016: routine step tables (contracts/routine_insights.md). No unique (list, step, date): the newest row wins."""
+    o = ["-- GENERATED from build/spec.py (round M: routine steps). DO NOT EDIT. Owner: Manager.",
+         "-- Additive only. Safe to re-run.", ""]
+    _new_tables(o, STEP_TABLES)
+    o += [
+        "alter table step_lists drop constraint if exists step_lists_values_check;",
+        "alter table step_lists add constraint step_lists_values_check check (",
+        "  char_length(title) between 1 and 80",
+        "  and start_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' and days_mask between 1 and 127",
+        "  and jsonb_typeof(steps) = 'object' and coalesce(jsonb_typeof(steps -> 'items') = 'array', false));",
+        "alter table step_logs drop constraint if exists step_logs_values_check;",
+        "alter table step_logs add constraint step_logs_values_check check (",
+        "  char_length(step_id) between 1 and 64 and state in ('done', 'skipped', 'none'));",
+        "create index if not exists step_logs_list_date_idx on step_logs (list_id, date);",
+        "",
+        "drop trigger if exists step_logs_same_owner on step_logs;",
+        "create trigger step_logs_same_owner before insert or update of user_id, list_id",
+        "  on step_logs for each row execute function enforce_same_owner('list_id','step_lists');", ""]
     return "\n".join(o)
 
 

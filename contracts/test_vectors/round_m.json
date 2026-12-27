@@ -7,28 +7,35 @@
    "start_date": "2026-12-21",
    "active": true,
    "deleted": false,
-   "steps": [
-    {
-     "id": "fajr",
-     "minutes": 20
-    },
-    {
-     "id": "sport",
-     "minutes": 15
-    },
-    {
-     "id": "quran",
-     "minutes": 20
-    },
-    {
-     "id": "food",
-     "minutes": 10
-    },
-    {
-     "id": "bag",
-     "minutes": 10
-    }
-   ]
+   "steps": {
+    "items": [
+     {
+      "id": "fajr",
+      "title": "fajr",
+      "minutes": 20
+     },
+     {
+      "id": "sport",
+      "title": "sport",
+      "minutes": 15
+     },
+     {
+      "id": "quran",
+      "title": "quran",
+      "minutes": 20
+     },
+     {
+      "id": "food",
+      "title": "food",
+      "minutes": 10
+     },
+     {
+      "id": "bag",
+      "title": "bag",
+      "minutes": 10
+     }
+    ]
+   }
   },
   {
    "id": "n",
@@ -37,28 +44,35 @@
    "start_date": "2026-12-21",
    "active": true,
    "deleted": false,
-   "steps": [
-    {
-     "id": "fajr",
-     "minutes": 20
-    },
-    {
-     "id": "sport",
-     "minutes": 15
-    },
-    {
-     "id": "quran",
-     "minutes": 20
-    },
-    {
-     "id": "food",
-     "minutes": 10
-    },
-    {
-     "id": "bag",
-     "minutes": 10
-    }
-   ]
+   "steps": {
+    "items": [
+     {
+      "id": "fajr",
+      "title": "fajr",
+      "minutes": 20
+     },
+     {
+      "id": "sport",
+      "title": "sport",
+      "minutes": 15
+     },
+     {
+      "id": "quran",
+      "title": "quran",
+      "minutes": 20
+     },
+     {
+      "id": "food",
+      "title": "food",
+      "minutes": 10
+     },
+     {
+      "id": "bag",
+      "title": "bag",
+      "minutes": 10
+     }
+    ]
+   }
   }
  ],
  "step_logs": [

@@ -66,6 +66,8 @@ const T: Record<TableName, Record<string, string>> = {
   quran_tests: { segment_id: 'uuid?', tested_on: 'date!', at: 'ts!', errors: 'int?', start: 'text?', other: 'bool', error_ayat: 'ayat' },
   habits: { title: 'text!', color: 'text?', freq: 'text', days_mask: 'int', weekly_count: 'int', time_mode: 'text', prayer: 'e:prayer_name?', time_of_day: 'text?', measure: 'text', target: 'int', unit: 'text?', goal_id: 'uuid?', start_date: 'date!', sort_order: 'int', active: 'bool' },
   habit_logs: { habit_id: 'uuid?', date: 'date!', value: 'int' },
+  step_lists: { title: 'text!', start_time: 'text!', days_mask: 'int', steps: 'json', start_date: 'date!', sort_order: 'int', active: 'bool' },
+  step_logs: { list_id: 'uuid?', step_id: 'text!', date: 'date!', state: 'text' },
 };
 
 /** Foreign keys: column → referenced table (all `on delete set null`). */
@@ -77,6 +79,7 @@ export const FKS: Partial<Record<TableName, Record<string, TableName>>> = {
   quran_tests: { segment_id: 'quran_segments' },
   habits: { goal_id: 'goals' },
   habit_logs: { habit_id: 'habits' },
+  step_logs: { list_id: 'step_lists' },
 };
 
 export interface ColSpec { name: string; type: string; enumValues?: readonly string[]; required: boolean; nullable: boolean }
@@ -101,5 +104,5 @@ export const TABLE_LABEL_AR: Record<TableName, string> = {
   user_settings: 'الإعدادات', places: 'الأماكن', goals: 'الأهداف', routines: 'الروتين', events: 'الأحداث', trips: 'الرحلات',
   sleep_logs: 'سجلات النوم', activities: 'الأنشطة', journal_entries: 'اليوميات', ideas: 'الأفكار', prayer_cache: 'كاش أوقات الصلاة',
   quran_segments: 'مقاطع الحفظ', quran_tests: 'سجل التسميع',
-  habits: 'العادات', habit_logs: 'سجل العادات',
+  habits: 'العادات', habit_logs: 'سجل العادات', step_lists: 'قوائم الروتين', step_logs: 'سجل الخطوات',
 };

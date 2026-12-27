@@ -228,6 +228,25 @@ Conventions: `day_of_week` is ISO (1=Mon … 7=Sun). Times of day are `'HH:MM'` 
 | `date` | date | required | `date` |
 | `value` | int | 0 | `value` |
 
+## `step_lists`  (TS: `StepList`, Dart: `StepList`)
+| column | type | default | Dart field |
+|---|---|---|---|
+| `title` | text | required | `title` |
+| `start_time` | text | required | `startTime` |
+| `days_mask` | int | 127 | `daysMask` |
+| `steps` | jsonb | '{"items":[]}' | `steps` |
+| `start_date` | date | required | `startDate` |
+| `sort_order` | int | 0 | `sortOrder` |
+| `active` | bool | true | `active` |
+
+## `step_logs`  (TS: `StepLog`, Dart: `StepLog`)
+| column | type | default | Dart field |
+|---|---|---|---|
+| `list_id` | uuid? | — | `listId` |
+| `step_id` | text | required | `stepId` |
+| `date` | date | required | `date` |
+| `state` | text | 'none' | `state` |
+
 ## Enums
 - **block_kind** (TS `BlockKind`, Dart `BlockKind`): `university`, `course`, `commute`, `prayer`, `sleep`, `free`, `work`, `other`
 - **start_mode** (TS `StartMode`, Dart `StartMode`): `fixed`, `prayer_relative`, `after_previous`

@@ -51,5 +51,7 @@ class BackupStrings {
     'quran_tests': 'سجل التسميع',
     'habits': 'العادات',
     'habit_logs': 'سجل العادات',
+    'step_lists': 'قوائم الروتين',
+    'step_logs': 'سجل الخطوات',
   };
 }

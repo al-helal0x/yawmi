@@ -214,6 +214,23 @@ export interface HabitLog extends BaseRow {
   value: number;
 }
 
-export type TableName = 'user_settings' | 'places' | 'goals' | 'routines' | 'events' | 'trips' | 'sleep_logs' | 'activities' | 'journal_entries' | 'ideas' | 'prayer_cache' | 'quran_segments' | 'quran_tests' | 'habits' | 'habit_logs';
-export const TABLES: TableName[] = ['user_settings', 'places', 'goals', 'routines', 'events', 'trips', 'sleep_logs', 'activities', 'journal_entries', 'ideas', 'prayer_cache', 'quran_segments', 'quran_tests', 'habits', 'habit_logs'];
-export interface TableMap { user_settings: UserSettings; places: Place; goals: Goal; routines: Routine; events: CalEvent; trips: Trip; sleep_logs: SleepLog; activities: Activity; journal_entries: JournalEntry; ideas: Idea; prayer_cache: PrayerDay; quran_segments: QuranSegmentRow; quran_tests: QuranTestRow; habits: Habit; habit_logs: HabitLog; }
+export interface StepList extends BaseRow {
+  title: string;
+  start_time: string;
+  days_mask: number;
+  steps: Record<string, unknown>;
+  start_date: string;
+  sort_order: number;
+  active: boolean;
+}
+
+export interface StepLog extends BaseRow {
+  list_id: string | null;
+  step_id: string;
+  date: string;
+  state: string;
+}
+
+export type TableName = 'user_settings' | 'places' | 'goals' | 'routines' | 'events' | 'trips' | 'sleep_logs' | 'activities' | 'journal_entries' | 'ideas' | 'prayer_cache' | 'quran_segments' | 'quran_tests' | 'habits' | 'habit_logs' | 'step_lists' | 'step_logs';
+export const TABLES: TableName[] = ['user_settings', 'places', 'goals', 'routines', 'events', 'trips', 'sleep_logs', 'activities', 'journal_entries', 'ideas', 'prayer_cache', 'quran_segments', 'quran_tests', 'habits', 'habit_logs', 'step_lists', 'step_logs'];
+export interface TableMap { user_settings: UserSettings; places: Place; goals: Goal; routines: Routine; events: CalEvent; trips: Trip; sleep_logs: SleepLog; activities: Activity; journal_entries: JournalEntry; ideas: Idea; prayer_cache: PrayerDay; quran_segments: QuranSegmentRow; quran_tests: QuranTestRow; habits: Habit; habit_logs: HabitLog; step_lists: StepList; step_logs: StepLog; }

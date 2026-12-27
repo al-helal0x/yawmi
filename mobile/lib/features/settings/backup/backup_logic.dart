@@ -21,6 +21,7 @@ const Map<String, Map<String, String>> kForeignKeys = {
   'quran_tests': {'segment_id': 'quran_segments'},
   'habits': {'goal_id': 'goals'},
   'habit_logs': {'habit_id': 'habits'},
+  'step_logs': {'list_id': 'step_lists'},
 };
 
 final RegExp _uuidRe = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');

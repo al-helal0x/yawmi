@@ -172,12 +172,12 @@ void main() {
   });
 
   group('export', () {
-    test('buildBackup has format/version and all 15 tables in order; file names follow the contract', () {
+    test('buildBackup has format/version and all 17 tables in order; file names follow the contract', () {
       final now = DateTime(2026, 12, 2, 10, 5);
       final b = buildBackup({'ideas': [{'id': 'x'}]}, now);
       expect(b['format'], 'yawmi-backup');
       expect(b['version'], 2);
-      expect((b['tables'] as Map).keys.toList(), ['user_settings', 'places', 'goals', 'routines', 'events', 'trips', 'sleep_logs', 'activities', 'journal_entries', 'ideas', 'prayer_cache', 'quran_segments', 'quran_tests', 'habits', 'habit_logs']);
+      expect((b['tables'] as Map).keys.toList(), ['user_settings', 'places', 'goals', 'routines', 'events', 'trips', 'sleep_logs', 'activities', 'journal_entries', 'ideas', 'prayer_cache', 'quran_segments', 'quran_tests', 'habits', 'habit_logs', 'step_lists', 'step_logs']);
       expect(backupFileName(now), 'yawmi-backup-20261202-1005.json');
       expect(csvFileName('ideas', now), 'yawmi-ideas-20261202.csv');
     });

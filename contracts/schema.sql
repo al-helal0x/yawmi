@@ -410,7 +410,48 @@ create policy "habit_logs_insert_own" on habit_logs for insert to authenticated 
 create policy "habit_logs_update_own" on habit_logs for update to authenticated using (user_id = auth.uid());
 create policy "habit_logs_delete_own" on habit_logs for delete to authenticated using (user_id = auth.uid());
 
+create table step_lists (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz,
+  title text not null,
+  start_time text not null,
+  days_mask integer not null default 127,
+  steps jsonb not null default '{"items":[]}',
+  start_date date not null,
+  sort_order integer not null default 0,
+  active boolean not null default true
+);
+create index step_lists_user_updated_idx on step_lists (user_id, updated_at);
+create trigger step_lists_set_updated before update on step_lists for each row execute function set_updated_at();
+alter table step_lists enable row level security;
+create policy "step_lists_select_own" on step_lists for select to authenticated using (user_id = auth.uid());
+create policy "step_lists_insert_own" on step_lists for insert to authenticated with check (user_id = auth.uid());
+create policy "step_lists_update_own" on step_lists for update to authenticated using (user_id = auth.uid());
+create policy "step_lists_delete_own" on step_lists for delete to authenticated using (user_id = auth.uid());
+
+create table step_logs (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz,
+  list_id uuid references step_lists(id) on delete set null,
+  step_id text not null,
+  date date not null,
+  state text not null default 'none'
+);
+create index step_logs_user_updated_idx on step_logs (user_id, updated_at);
+create trigger step_logs_set_updated before update on step_logs for each row execute function set_updated_at();
+alter table step_logs enable row level security;
+create policy "step_logs_select_own" on step_logs for select to authenticated using (user_id = auth.uid());
+create policy "step_logs_insert_own" on step_logs for insert to authenticated with check (user_id = auth.uid());
+create policy "step_logs_update_own" on step_logs for update to authenticated using (user_id = auth.uid());
+create policy "step_logs_delete_own" on step_logs for delete to authenticated using (user_id = auth.uid());
+
 -- full-text search for the ideas inbox (used by rpc search_ideas, implemented by Member 1)
 alter table ideas add column search tsvector generated always as (to_tsvector('simple', coalesce(title,'') || ' ' || coalesce(body,''))) stored;
 create index ideas_search_idx on ideas using gin (search);
-alter publication supabase_realtime add table user_settings, places, goals, routines, events, trips, sleep_logs, activities, journal_entries, ideas, prayer_cache, quran_segments, quran_tests, habits, habit_logs;
+alter publication supabase_realtime add table user_settings, places, goals, routines, events, trips, sleep_logs, activities, journal_entries, ideas, prayer_cache, quran_segments, quran_tests, habits, habit_logs, step_lists, step_logs;

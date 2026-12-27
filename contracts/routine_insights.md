@@ -3,8 +3,8 @@
 قرار المالك (27 ديسمبر 2026): خطوات الروتين تُؤشَّر داخل الروتين **ولا تدخل نسب العادات**.
 المرجع `tools/round_m_reference.py` ومتجهاته `test_vectors/round_m.json` (**المتجه هو الحَكَم**). الشاشات `docs/design/habits/{Routine,Year,Review,Stats}.dc.html` وأرقامها أمثلة.
 
-## 1. البيانات (هجرة 0016، جدولان، بنموذج المزامنة والحذف الناعم وRLS كالبقية)
-- `step_lists`: `title` · `start_time` `HH:mm` · `days_mask` (ISO، 1..127) · `steps` jsonb = `[{id, title, minutes}]` بالترتيب، `minutes` 1..240 · `start_date` · `sort_order` · `active`.
+## 1. البيانات (هجرة `0016_steps.sql`، الأنواع `StepList` و`StepLog`، جدولان، بنموذج المزامنة والحذف الناعم وRLS كالبقية)
+- `step_lists`: `title` · `start_time` `HH:mm` · `days_mask` (ISO، 1..127) · `steps` jsonb = `{items: [{id, title, minutes}]}` بالترتيب، `minutes` 1..240 · `start_date` · `sort_order` · `active`.
 - `step_logs`: `list_id` · `step_id` (نص) · `date` · `state` = `done` | `skipped` | `none`. إن تكرر (قائمة، خطوة، يوم) فالأحدث `updated_at` ثم الأكبر `id`.
 
 لا علاقة لهما بجدول `routines` القائم (كتل اليوم).

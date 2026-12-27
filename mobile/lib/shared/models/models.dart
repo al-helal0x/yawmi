@@ -1288,3 +1288,120 @@ class HabitLog implements Entity {
   /// Patch with JSON keys (snake_case), e.g. item.copyWithJson({'status': 'done'}).
   HabitLog copyWithJson(Map<String, dynamic> patch) => HabitLog.fromJson({...toJson(), ...patch});
 }
+
+class StepList implements Entity {
+  static const table = 'step_lists';
+  final String id;
+  final String userId;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final String title;
+  final String startTime;
+  final int daysMask;
+  final Map<String, dynamic> steps;
+  final String startDate;
+  final int sortOrder;
+  final bool active;
+  const StepList({required this.id, required this.userId, required this.createdAt, required this.updatedAt, this.deletedAt,
+    required this.title,
+    required this.startTime,
+    this.daysMask = 127,
+    this.steps = const {},
+    required this.startDate,
+    this.sortOrder = 0,
+    this.active = true,
+  });
+  /// New local row: id generated here, userId empty (server fills it from auth.uid()).
+  factory StepList.create({
+    required String title,
+    required String startTime,
+    int daysMask = 127,
+    Map<String, dynamic> steps = const {},
+    required String startDate,
+    int sortOrder = 0,
+    bool active = true,
+  }) {
+    final now = DateTime.now().toUtc();
+    return StepList(id: const Uuid().v4(), userId: '', createdAt: now, updatedAt: now,
+      title: title, startTime: startTime, daysMask: daysMask, steps: steps, startDate: startDate, sortOrder: sortOrder, active: active);
+  }
+  factory StepList.fromJson(Map<String, dynamic> j) => StepList(
+    id: j['id'] as String, userId: (j['user_id'] as String?) ?? '',
+    createdAt: DateTime.parse(j['created_at'] as String).toUtc(), updatedAt: DateTime.parse(j['updated_at'] as String).toUtc(),
+    deletedAt: j['deleted_at'] == null ? null : DateTime.parse(j['deleted_at'] as String).toUtc(),
+    title: j['title'] as String,
+    startTime: j['start_time'] as String,
+    daysMask: j['days_mask'] == null ? 127 : (j['days_mask'] as num).toInt(),
+    steps: j['steps'] == null ? const {} : Map<String, dynamic>.from((j['steps'] as Map?) ?? const {}),
+    startDate: j['start_date'] as String,
+    sortOrder: j['sort_order'] == null ? 0 : (j['sort_order'] as num).toInt(),
+    active: j['active'] == null ? true : j['active'] as bool,
+  );
+  @override
+  Map<String, dynamic> toJson() => {
+    'id': id, if (userId.isNotEmpty) 'user_id': userId,
+    'created_at': createdAt.toUtc().toIso8601String(), 'updated_at': updatedAt.toUtc().toIso8601String(),
+    'deleted_at': deletedAt?.toUtc().toIso8601String(),
+    'title': title,
+    'start_time': startTime,
+    'days_mask': daysMask,
+    'steps': steps,
+    'start_date': startDate,
+    'sort_order': sortOrder,
+    'active': active,
+  };
+  /// Patch with JSON keys (snake_case), e.g. item.copyWithJson({'status': 'done'}).
+  StepList copyWithJson(Map<String, dynamic> patch) => StepList.fromJson({...toJson(), ...patch});
+}
+
+class StepLog implements Entity {
+  static const table = 'step_logs';
+  final String id;
+  final String userId;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final String? listId;
+  final String stepId;
+  final String date;
+  final String state;
+  const StepLog({required this.id, required this.userId, required this.createdAt, required this.updatedAt, this.deletedAt,
+    this.listId,
+    required this.stepId,
+    required this.date,
+    this.state = 'none',
+  });
+  /// New local row: id generated here, userId empty (server fills it from auth.uid()).
+  factory StepLog.create({
+    String? listId,
+    required String stepId,
+    required String date,
+    String state = 'none',
+  }) {
+    final now = DateTime.now().toUtc();
+    return StepLog(id: const Uuid().v4(), userId: '', createdAt: now, updatedAt: now,
+      listId: listId, stepId: stepId, date: date, state: state);
+  }
+  factory StepLog.fromJson(Map<String, dynamic> j) => StepLog(
+    id: j['id'] as String, userId: (j['user_id'] as String?) ?? '',
+    createdAt: DateTime.parse(j['created_at'] as String).toUtc(), updatedAt: DateTime.parse(j['updated_at'] as String).toUtc(),
+    deletedAt: j['deleted_at'] == null ? null : DateTime.parse(j['deleted_at'] as String).toUtc(),
+    listId: j['list_id'] as String?,
+    stepId: j['step_id'] as String,
+    date: j['date'] as String,
+    state: j['state'] == null ? 'none' : j['state'] as String,
+  );
+  @override
+  Map<String, dynamic> toJson() => {
+    'id': id, if (userId.isNotEmpty) 'user_id': userId,
+    'created_at': createdAt.toUtc().toIso8601String(), 'updated_at': updatedAt.toUtc().toIso8601String(),
+    'deleted_at': deletedAt?.toUtc().toIso8601String(),
+    'list_id': listId,
+    'step_id': stepId,
+    'date': date,
+    'state': state,
+  };
+  /// Patch with JSON keys (snake_case), e.g. item.copyWithJson({'status': 'done'}).
+  StepLog copyWithJson(Map<String, dynamic> patch) => StepLog.fromJson({...toJson(), ...patch});
+}

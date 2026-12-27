@@ -54,6 +54,10 @@ Future<List<Map<String, dynamic>>> localRows(String table) async {
       return _rowsOf<Habit>();
     case 'habit_logs':
       return _rowsOf<HabitLog>();
+    case 'step_lists':
+      return _rowsOf<StepList>();
+    case 'step_logs':
+      return _rowsOf<StepLog>();
   }
   return const [];
 }

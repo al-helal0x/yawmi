@@ -23,7 +23,7 @@ ImportPlan _import(Map<String, List<Map<String, dynamic>>> tables) => planImport
 
 void main() {
   group('local database v4', () {
-    test('version is 7 (round L raised it from 6)', () => expect(kLocalDbVersion, 7));
+    test('version is 8 (round M raised it from 7)', () => expect(kLocalDbVersion, 8));
 
     test('v3 -> v4 resets the pull cursors once and alters nothing', () {
       final up = upgradeStatements(3, 4);

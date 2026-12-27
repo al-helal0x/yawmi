@@ -86,7 +86,8 @@
     "supabase/migrations/0012_api_grants.sql",
     "supabase/migrations/0013_phase4_field.sql",
     "supabase/migrations/0014_quran.sql",
-    "supabase/migrations/0015_habits.sql"
+    "supabase/migrations/0015_habits.sql",
+    "supabase/migrations/0016_steps.sql"
   ],
   "note": "Everything not listed belongs to the Manager (member 0)."
 }

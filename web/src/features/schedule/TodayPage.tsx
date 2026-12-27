@@ -26,6 +26,7 @@ import FieldQuestionPanel from './field/FieldQuestionPanel';
 import { MomentTasks, UpcomingTasks } from './field/MomentTasks';
 import DayTasksPanel from './DayTasksPanel';
 import HabitsTodaySection from '@/features/habits/HabitsTodaySection';
+import StepsTodayCard from '@/features/habits/StepsTodayCard';
 import WhatNow from './WhatNow';
 import { tk } from './strings.tasks';
 import { addDaysISO, isValidISODate, weekStartISOFor } from './dates';
@@ -299,6 +300,7 @@ export default function TodayPage() {
           <FieldQuestionPanel todayISO={todayISO} day={day} now={now} />
           <MomentTasks todayISO={todayISO} day={day} now={now} />
           <DayRoutine day={day} now={now} onShowAll={full ? undefined : () => setShowAll(true)} />
+          <StepsTodayCard todayISO={todayISO} />
           <HabitsTodaySection todayISO={todayISO} />
           <DayTasksPanel todayISO={todayISO} />
         </>

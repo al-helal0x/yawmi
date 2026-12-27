@@ -36,7 +36,7 @@ def routine_day(lst, logs, date, now):
     """now: 'HH:MM' on that date, or null."""
     st, t = states(lst, logs, date), minutes_of(lst["start_time"])
     steps, current, left = [], None, None
-    for s in lst["steps"]:
+    for s in lst["steps"]["items"]:
         state = st.get(s["id"], "none")
         steps.append({"id": s["id"], "at": hhmm(t), "state": state})
         if state == "none" and current is None:
@@ -122,7 +122,7 @@ def week_stats(activities, today_week_of, ws):
 
 def build():
     lst = dict(id="m", start_time="06:30", days_mask=127 - 32, start_date="2026-12-21", active=True, deleted=False,
-               steps=[dict(id=i, minutes=m) for i, m in (("fajr", 20), ("sport", 15), ("quran", 20), ("food", 10), ("bag", 10))])
+               steps={"items": [dict(id=i, title=i, minutes=m) for i, m in (("fajr", 20), ("sport", 15), ("quran", 20), ("food", 10), ("bag", 10))]})
     night = {**lst, "id": "n", "start_time": "23:50"}
 
     def slog(step, date, state="done", at="06:00:00", suffix="", lid="m"):

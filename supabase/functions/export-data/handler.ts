@@ -8,6 +8,7 @@ export const EXPORT_TABLES = [
   'sleep_logs', 'activities', 'journal_entries', 'ideas', 'prayer_cache',
   'quran_segments', 'quran_tests',
   'habits', 'habit_logs',
+  'step_lists', 'step_logs',
 ] as const;
 export type ExportTable = (typeof EXPORT_TABLES)[number];
 

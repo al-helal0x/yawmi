@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../habits/habits_today_section.dart';
+import '../habits/steps_today_card.dart';
 import '../../core/ui/shell_strings.dart';
 import '../../shared/engine_types.dart';
 import '../../shared/enums.dart';
@@ -190,6 +191,7 @@ class _BodyState extends ConsumerState<_Body> {
           const TimerCard(),
           NowAndNextCard(plan: plan),
           DayStepsCard(key: const ValueKey('steps'), plan: plan),
+          const StepsTodayCard(key: ValueKey('routine-steps')),
           const HabitsTodaySection(key: ValueKey('habits')),
           if (dayTasks != null)
             DayTasksCard(key: const ValueKey('tasks'), dayTasks: dayTasks)
@@ -223,6 +225,7 @@ class _BodyState extends ConsumerState<_Body> {
         const TimerCard(),
         if (isToday) NowAndNextCard(plan: plan),
         if (isToday) DayStepsCard(plan: plan),
+        if (isToday) const StepsTodayCard(),
         if (isToday) const HabitsTodaySection(),
         if (isToday) const QuranWardCard(),
         PrayerStrip(day: plan.prayer, tomorrow: tomorrowPrayer),
