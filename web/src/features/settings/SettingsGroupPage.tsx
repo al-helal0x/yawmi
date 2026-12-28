@@ -12,6 +12,7 @@ import { GROUP_FIELDS, groupDirty, groupErrors, groupPatch, isGroupId, locationN
 import BackupSection from './backup/BackupSection';
 import PrayerSettingsSection from './PrayerSettingsSection';
 import ConnectionSection from './ConnectionSection';
+import SyncConflicts from './SyncConflicts';
 import FieldModeSection from './FieldModeSection';
 import LocationNoticeBox from './LocationNoticeBox';
 import UnsavedDialog from './UnsavedDialog';
@@ -106,7 +107,7 @@ function GroupForm({ group }: { group: GroupId }) {
 
       {group === 'reminders' && <FieldModeSection />}
 
-      {group === 'data' && (<><ConnectionSection /><BackupSection /></>)}
+      {group === 'data' && (<><SyncConflicts /><ConnectionSection /><BackupSection /></>)}
 
       {GROUP_FIELDS[group] && (
         <div className="mt-auto space-y-1">

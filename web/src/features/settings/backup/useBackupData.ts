@@ -18,7 +18,7 @@ function useDemoTables(): Partial<Record<TableName, Row[]>> {
 /** One upsert function for all tables. Runs ≤ 25 requests at a time inside a batch. */
 function useUpsertAll() {
   const m: Record<string, ReturnType<typeof useUpsertRow>> = {};
-  for (const t of TABLES) m[t] = useUpsertRow(t); // eslint-disable-line react-hooks/rules-of-hooks
+  for (const t of TABLES) m[t] = useUpsertRow(t, { overwrite: true }); // eslint-disable-line react-hooks/rules-of-hooks
   return useCallback(async (table: TableName, rows: Row[]) => {
     const LIMIT = 25;
     let i = 0;

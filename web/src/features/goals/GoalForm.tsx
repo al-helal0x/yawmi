@@ -1,4 +1,5 @@
 // Member 3 — create/edit goal dialog.
+import { useOpenedRev } from '@/shared/lib/useOpenedRev';
 import { useState } from 'react';
 import { GoalDomainLabelAr, GoalDomainValues, type GoalDomain } from '@/shared/types/enums';
 import type { Goal } from '@/shared/types/entities';
@@ -13,6 +14,7 @@ const COLORS = ['#0f766e', '#2563eb', '#7c3aed', '#ea580c', '#16a34a', '#f59e0b'
 
 export default function GoalForm({ goal, onClose }: { goal?: Goal; onClose: () => void }) {
   const save = useSaveGoal();
+  const opened = useOpenedRev(goal);
   const [title, setTitle] = useState(goal?.title ?? '');
   const [domain, setDomain] = useState<GoalDomain>(goal?.domain ?? 'other');
   const [target, setTarget] = useState(String(goal?.weekly_target_min ?? 120));
@@ -28,7 +30,7 @@ export default function GoalForm({ goal, onClose }: { goal?: Goal; onClose: () =
     if (!Number.isInteger(t) || t < 0) return setErr(s.targetInvalid);
     if (!Number.isInteger(tp) || tp < 0) return setErr(ps.targetPagesInvalid);
     const row = goal ? goalPayload(goal) : { active: true };
-    save.mutate({ ...row, title: title.trim(), domain, weekly_target_min: t, unit, weekly_target_pages: tp, color }, { onSuccess: onClose, onError: (e) => setErr(e instanceof Error ? e.message : String(e)) });
+    save.mutate({ ...row, ...opened, title: title.trim(), domain, weekly_target_min: t, unit, weekly_target_pages: tp, color }, { onSuccess: onClose, onError: (e) => setErr(e instanceof Error ? e.message : String(e)) });
   };
 
   return (

@@ -1,4 +1,5 @@
 // Member 3 (round M) — add / edit a routine list, with its steps and delete.
+import { useOpenedRev } from '@/shared/lib/useOpenedRev';
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import { useSoftDelete, useUpsertRow } from '@/shared/lib/useTable';
@@ -17,6 +18,7 @@ export default function StepListForm({ list, lists, onClose, onDeleted }: {
 }) {
   const save = useUpsertRow('step_lists');
   const del = useSoftDelete('step_lists');
+  const opened = useOpenedRev(list);
   const [d, setDraft] = useState<ListDraft>(() => draftOf(list));
   const [err, setErr] = useState('');
   const set = (patch: Partial<ListDraft>) => setDraft((old) => ({ ...old, ...patch }));
@@ -28,7 +30,7 @@ export default function StepListForm({ list, lists, onClose, onDeleted }: {
     if ('error' in result) return setErr(result.error);
     setErr('');
     const row = list ? { ...list, ...result.fields } : newListRow(result.fields, lists, toISODate(new Date()));
-    save.mutate(row, { onSuccess: onClose });
+    save.mutate({ ...row, ...opened }, { onSuccess: onClose });
   };
   const remove = () => {
     if (list && window.confirm(s.confirmDelete)) del.mutate(list.id, { onSuccess: () => { onClose(); onDeleted?.(); } });

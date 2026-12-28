@@ -1,4 +1,5 @@
 // Member 3 (round L) — add / edit a habit (design: AddHabit), with delete.
+import { useOpenedRev } from '@/shared/lib/useOpenedRev';
 import { useState, type ReactNode } from 'react';
 import { useSoftDelete, useUpsertRow } from '@/shared/lib/useTable';
 import { toISODate } from '@/shared/lib/time';
@@ -33,6 +34,7 @@ function Group({ title, note, children }: { title: string; note?: string; childr
 export default function HabitForm({ habit, habits, onClose }: { habit?: Habit; habits: readonly Habit[]; onClose: () => void }) {
   const save = useUpsertRow('habits');
   const del = useSoftDelete('habits');
+  const opened = useOpenedRev(habit);
   const [d, setDraft] = useState<Draft>(() => draftOf(habit));
   const [err, setErr] = useState('');
   const set = (patch: Partial<Draft>) => setDraft((old) => ({ ...old, ...patch }));
@@ -41,7 +43,7 @@ export default function HabitForm({ habit, habits, onClose }: { habit?: Habit; h
     const result = fieldsOf(d);
     if ('error' in result) return setErr(result.error);
     const row = habit ? { ...habit, ...result.fields } : newHabitRow(result.fields, habits, toISODate(new Date()));
-    save.mutate(row, { onSuccess: onClose });
+    save.mutate({ ...row, ...opened }, { onSuccess: onClose });
   };
   const remove = () => {
     if (habit && window.confirm(s.confirmDelete)) del.mutate(habit.id, { onSuccess: onClose });

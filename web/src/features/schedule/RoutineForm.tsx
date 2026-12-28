@@ -1,6 +1,7 @@
 // OWNER: Member 2 — create / edit a routine template (all `routines` fields).
 // Phase 3 (half B1): ONE routine over many weekdays, "all days" vs "this weekday only" (writes day_overrides[w]),
 // trip route + margin, and the learning switch. No scheduling maths here: everything comes from the engine (`engine/phase3`).
+import { useOpenedRev } from '@/shared/lib/useOpenedRev';
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { Button, Input } from '@/shared/ui';
 import { useRows, useSoftDelete, useUpsertRow } from '@/shared/lib/useTable';
@@ -73,6 +74,7 @@ export default function RoutineForm({ routine, defaultDay, onClose, mode = 'all'
   const canDayOnly = !!routine && routineDays(routine).includes(dow);
   const [scope, setScope] = useState<'all' | 'dayOnly'>(mode === 'dayOnly' && canDayOnly ? 'dayOnly' : 'all');
   // One draft per scope, so switching back and forth never loses what was typed.
+  const opened = useOpenedRev(routine);
   const [dAll, setDAll] = useState<RoutineDraft>(() => (routine ? draftFromRoutine(routine) : { ...emptyDraft(defaultDay), ...initial }));
   const [dDay, setDDay] = useState<RoutineDraft>(() => (routine && canDayOnly ? draftForWeekday(routine, dow) : emptyDraft(dow)));
   const [errors, setErrors] = useState<ReturnType<typeof validateDraft>>({});
@@ -148,7 +150,7 @@ export default function RoutineForm({ routine, defaultDay, onClose, mode = 'all'
     let mainSaved = false;
     try {
       if (dayOnly && routine) {
-        await patchRow.mutateAsync({ id: routine.id, patch: { day_overrides: draftToDayOverrides(d, routine, dow) } });
+        await patchRow.mutateAsync({ ...opened, id: routine.id, patch: { day_overrides: draftToDayOverrides(d, routine, dow) } });
         mainSaved = true;
         // «لا رحلة عودة اليوم» / «مدة مختلفة اليوم»: written on the legs themselves (only `active` + `duration_min` are honoured there).
         for (const s of LEG_SIDES) {
@@ -162,7 +164,7 @@ export default function RoutineForm({ routine, defaultDay, onClose, mode = 'all'
         const keepsSort = routine && routineDays(routine).includes(lowest) && Math.min(...routineDays(routine)) === lowest;
         sortUsed.current ??= keepsSort ? routine.sort_order : nextSortOrder(all.filter((r) => r.id !== mainId), lowest);
         const payload = draftToPayload(d, sortUsed.current, routine);
-        await upsert.mutateAsync({ id: mainId, ...payload });
+        await upsert.mutateAsync({ ...opened, id: mainId, ...payload });
         mainSaved = true;
         const kept = new Set<string>();
         for (const s of LEG_SIDES) {

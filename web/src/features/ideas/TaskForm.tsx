@@ -1,4 +1,5 @@
 // Member 3 (phase 4, round E) — task details: moment, lead times, group.
+import { useOpenedRev } from '@/shared/lib/useOpenedRev';
 import { useState } from 'react';
 import type { Idea } from '@/shared/types/entities';
 import { Button, Input } from '@/shared/ui';
@@ -13,6 +14,7 @@ const ERR: Record<MomentError, string> = { dateRequired: t.errDate, atInvalid: t
 
 export default function TaskForm({ task, onClose }: { task: Idea; onClose: () => void }) {
   const save = useSaveIdea();
+  const opened = useOpenedRev(task);
   const [draft, setDraft] = useState<MomentDraft>(draftOf(task));
   const [group, setGroup] = useState(task.group_name ?? '');
   const [err, setErr] = useState('');
@@ -20,7 +22,7 @@ export default function TaskForm({ task, onClose }: { task: Idea; onClose: () =>
   const submit = () => {
     const r = patchOfDraft(draft);
     if (!r.ok) return setErr(ERR[r.error]);
-    save.mutate({ ...ideaPayload(task), ...r.patch, group_name: normalizeGroup(group) }, { onSuccess: onClose, onError: (e) => setErr(e instanceof Error ? e.message : String(e)) });
+    save.mutate({ ...opened, ...ideaPayload(task), ...r.patch, group_name: normalizeGroup(group) }, { onSuccess: onClose, onError: (e) => setErr(e instanceof Error ? e.message : String(e)) });
   };
   return (
     <Modal title={t.formTitle} onClose={onClose}>

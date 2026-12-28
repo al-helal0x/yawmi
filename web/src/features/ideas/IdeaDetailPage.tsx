@@ -1,4 +1,5 @@
 // Member 3 — idea details/editing + conversion of the idea into a goal.
+import { useOpenedRev } from '@/shared/lib/useOpenedRev';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { PrayerNameLabelAr, PrayerNameValues, type PrayerName, IdeaKindLabelAr, IdeaKindValues, IdeaStatusLabelAr, IdeaStatusValues, GoalDomainLabelAr, GoalDomainValues, type GoalDomain, type IdeaKind, type IdeaStatus } from '@/shared/types/enums';
@@ -32,6 +33,7 @@ function Editor({ idea, onGone }: { idea: Idea; onGone: () => void }) {
   const saveGoal = useUpsertRow('goals');
   const { data: goals = [] } = useRows('goals');
 
+  const opened = useOpenedRev(idea);
   const [title, setTitle] = useState(idea.title);
   const [body, setBody] = useState(idea.body ?? '');
   const [kind, setKind] = useState<IdeaKind>(idea.kind);
@@ -76,6 +78,7 @@ function Editor({ idea, onGone }: { idea: Idea; onGone: () => void }) {
     if (rPrayer && !/^\d{4}-\d{2}-\d{2}$/.test(rDate)) return setErr(s.remindDateRequired);
     if (rPrayer && (!Number.isInteger(off) || Math.abs(off) > 720)) return setErr(s.remindOffsetInvalid);
     save.mutate({
+      ...opened,
       ...ideaPayload(idea), title: title.trim(), body: body.trim() || null, kind, status, priority, tags: parseTags(tags),
       link_url: link.trim() || null, ...detailRemindColumns(idea, { remindLocal: remind, prayer: rPrayer, offset: off, date: rDate }), meta: buildMeta(), pinned,
     }, { onSuccess: () => setDone(true), onError: (e) => setErr(e instanceof Error ? e.message : String(e)) });
@@ -93,7 +96,7 @@ function Editor({ idea, onGone }: { idea: Idea; onGone: () => void }) {
     try {
       const goalId = crypto.randomUUID();
       await saveGoal.mutateAsync({ id: goalId, title: title.trim() || idea.title, domain, weekly_target_min: Math.round(t), color: null, active: true });
-      await save.mutateAsync({ ...ideaPayload(idea), title: title.trim() || idea.title, meta: buildMeta({ goal_id: goalId }) });
+      await save.mutateAsync({ ...opened, ...ideaPayload(idea), title: title.trim() || idea.title, meta: buildMeta({ goal_id: goalId }) });
       setGoalOpen(false);
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
   };

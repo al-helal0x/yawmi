@@ -54,7 +54,7 @@ export function sanitizeRow(table: TableName, raw: unknown, stripped: string[]):
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const src = raw as Row;
   const known = new Set(SPECS[table].map((c) => c.name));
-  for (const k of Object.keys(src)) if (!known.has(k) && !stripped.includes(k)) stripped.push(k);
+  for (const k of Object.keys(src)) if (!known.has(k) && !['rev', 'base_rev', 'write_id'].includes(k) && !stripped.includes(k)) stripped.push(k);
 
   const out: Row = {};
   for (const c of SPECS[table]) {

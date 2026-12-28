@@ -1,4 +1,5 @@
 // OWNER: Member 2 — one-off event for a specific day, or an exception that replaces a routine block.
+import { useOpenedRev } from '@/shared/lib/useOpenedRev';
 import { useState, type FormEvent } from 'react';
 import { Button, Input } from '@/shared/ui';
 import { useRows, useSoftDelete, useUpsertRow } from '@/shared/lib/useTable';
@@ -28,6 +29,7 @@ interface Props {
 }
 
 export default function EventForm({ dateISO, event, fromBlock, onClose }: Props) {
+  const opened = useOpenedRev(event);
   const [d, setD] = useState<EventDraft>(() => (event ? draftFromEvent(event) : fromBlock ? draftFromBlock(fromBlock) : emptyEventDraft(dateISO)));
   const [errors, setErrors] = useState<ReturnType<typeof validateEventDraft>>({});
   const [failed, setFailed] = useState(false);
@@ -56,7 +58,7 @@ export default function EventForm({ dateISO, event, fromBlock, onClose }: Props)
     setFailed(false);
     if (Object.keys(errs).length) return;
     try {
-      await upsert.mutateAsync({ ...(event ? { id: event.id } : {}), ...eventDraftToPayload(d, prayer) });
+      await upsert.mutateAsync({ ...opened, ...(event ? { id: event.id } : {}), ...eventDraftToPayload(d, prayer) });
       onClose();
     } catch { setFailed(true); }
   };

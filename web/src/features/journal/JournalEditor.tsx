@@ -1,4 +1,5 @@
 // Member 3 — journal editor for one date (one entry per entry_date: edits the existing one if present).
+import { useOpenedRev } from '@/shared/lib/useOpenedRev';
 import { useEffect, useState } from 'react';
 import type { JournalEntry } from '@/shared/types/entities';
 import { Button } from '@/shared/ui';
@@ -24,6 +25,7 @@ function Scale({ label, names, value, onChange }: { label: string; names: readon
 export default function JournalEditor({ date, entry, onClose }: { date: string; entry?: JournalEntry; onClose: () => void }) {
   const save = useSaveJournal();
   const del = useDeleteJournal();
+  const opened = useOpenedRev(entry);
   const [body, setBody] = useState(entry?.body ?? '');
   const [mood, setMood] = useState<number | null>(entry?.mood ?? null);
   const [energy, setEnergy] = useState<number | null>(entry?.energy ?? null);
@@ -64,7 +66,7 @@ export default function JournalEditor({ date, entry, onClose }: { date: string; 
     try {
       let path = audioPath;
       if (newAudio) path = await uploadJournalAudio(entryId, newAudio);
-      await save.mutateAsync({ ...(entry ? journalPayload(entry) : {}), id: entryId, entry_date: date, body, mood, energy, audio_path: path });
+      await save.mutateAsync({ ...opened, ...(entry ? journalPayload(entry) : {}), id: entryId, entry_date: date, body, mood, energy, audio_path: path });
       setAudioPath(path); setNewAudio(null); setDone(true); setTimeout(() => setDone(false), 1800);
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   };

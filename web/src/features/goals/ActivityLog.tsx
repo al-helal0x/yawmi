@@ -1,4 +1,5 @@
 // Member 3 — activity log grouped by day + manual add/edit of achievements.
+import { useOpenedRev } from '@/shared/lib/useOpenedRev';
 import { useEffect, useMemo, useState } from 'react';
 import { GoalDomainLabelAr, ActivityStatusLabelAr, ActivityStatusValues, type ActivityStatus, type GoalDomain } from '@/shared/types/enums';
 import type { Activity } from '@/shared/types/entities';
@@ -65,6 +66,7 @@ export default function ActivityLog({ newRequest = false, onNewOpened }: { newRe
 function ActivityForm({ activity, onClose }: { activity?: Activity; onClose: () => void }) {
   const save = useSaveActivity();
   const { data: goals = [] } = useGoals();
+  const opened = useOpenedRev(activity);
   const [title, setTitle] = useState(activity?.title ?? '');
   const [goalId, setGoalId] = useState(activity?.goal_id ?? '');
   const [domain, setDomain] = useState<GoalDomain>(activity?.domain ?? 'other');
@@ -92,7 +94,7 @@ function ActivityForm({ activity, onClose }: { activity?: Activity; onClose: () 
     const pg = showPages ? parseQuickPages(pages) : { ok: true, pages: activity?.pages ?? null };
     if (!pg.ok) return setErr(ps.pagesInvalid);
     const row = activity ? activityPayload(activity) : { event_id: null };
-    save.mutate({ ...row, title: title.trim(), goal_id: goalId || null, domain, started_at: iso, duration_min: d, status, notes: notes.trim() || null, pages: pg.pages },
+    save.mutate({ ...row, ...opened, title: title.trim(), goal_id: goalId || null, domain, started_at: iso, duration_min: d, status, notes: notes.trim() || null, pages: pg.pages },
       { onSuccess: onClose, onError: (e) => setErr(e instanceof Error ? e.message : String(e)) });
   };
 

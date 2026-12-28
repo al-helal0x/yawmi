@@ -1,4 +1,5 @@
 // Member 3 — place definition form. Coordinates come from the map click (or can be typed).
+import { useOpenedRev } from '@/shared/lib/useOpenedRev';
 import { useEffect, useState } from 'react';
 import { PlaceKindLabelAr, PlaceKindValues, type PlaceKind } from '@/shared/types/enums';
 import type { Place } from '@/shared/types/entities';
@@ -14,6 +15,7 @@ export default function PlaceForm({ place, coords, onCoords, onRadius, onClose }
 }) {
   const save = useSavePlace();
   const del = useDeletePlace();
+  const opened = useOpenedRev(place);
   const [name, setName] = useState(place?.name ?? '');
   const [kind, setKind] = useState<PlaceKind>(place?.kind ?? 'other');
   const [radius, setRadius] = useState(String(place?.radius_m ?? 150));
@@ -37,7 +39,7 @@ export default function PlaceForm({ place, coords, onCoords, onRadius, onClose }
     if (!name.trim()) return setErr(s.nameRequired);
     if (!coords || !Number.isFinite(a) || !Number.isFinite(b) || Math.abs(a) > 90 || Math.abs(b) > 180) return setErr(coords ? s.coordsInvalid : s.pickOnMap);
     if (!Number.isInteger(r) || r < 20 || r > 5000) return setErr(s.radiusInvalid);
-    save.mutate({ ...(place ? placePayload(place) : {}), name: name.trim(), kind, latitude: a, longitude: b, radius_m: r, note: note.trim() || null, prayer_venue: mosqueFromSelect(mosque) },
+    save.mutate({ ...opened, ...(place ? placePayload(place) : {}), name: name.trim(), kind, latitude: a, longitude: b, radius_m: r, note: note.trim() || null, prayer_venue: mosqueFromSelect(mosque) },
       { onSuccess: onClose, onError: (e) => setErr(e instanceof Error ? e.message : String(e)) });
   };
 

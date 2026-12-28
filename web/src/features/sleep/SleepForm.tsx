@@ -1,4 +1,5 @@
 // Member 3 — manual sleep entry (source: 'manual').
+import { useOpenedRev } from '@/shared/lib/useOpenedRev';
 import { useState } from 'react';
 import type { SleepLog } from '@/shared/types/entities';
 import { Button, Input } from '@/shared/ui';
@@ -12,6 +13,7 @@ const defaultEnd = () => { const d = new Date(); d.setHours(6, 30, 0, 0); return
 export default function SleepForm({ log, onClose }: { log?: SleepLog; onClose: () => void }) {
   const save = useSaveSleep();
   const del = useDeleteSleep();
+  const opened = useOpenedRev(log);
   const [start, setStart] = useState(toLocalInput(log?.sleep_start ?? defaultStart()));
   const [end, setEnd] = useState(toLocalInput(log?.sleep_end ?? defaultEnd()));
   const [quality, setQuality] = useState(log?.quality != null ? String(log.quality) : '');
@@ -24,7 +26,7 @@ export default function SleepForm({ log, onClose }: { log?: SleepLog; onClose: (
     const mins = (new Date(b).getTime() - new Date(a).getTime()) / 60000;
     if (mins <= 0) return setErr(s.endBeforeStart);
     if (mins > 24 * 60) return setErr(s.tooLong);
-    save.mutate({ ...(log ? sleepPayload(log) : {}), sleep_start: a, sleep_end: b, source: log?.source ?? 'manual', quality: quality ? Number(quality) : null, notes: notes.trim() || null },
+    save.mutate({ ...opened, ...(log ? sleepPayload(log) : {}), sleep_start: a, sleep_end: b, source: log?.source ?? 'manual', quality: quality ? Number(quality) : null, notes: notes.trim() || null },
       { onSuccess: onClose, onError: (e) => setErr(e instanceof Error ? e.message : String(e)) });
   };
 
