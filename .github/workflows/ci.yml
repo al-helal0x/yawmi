@@ -80,6 +80,10 @@ jobs:
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0016_steps.sql
       - name: Routine step tables tests (round M)
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase4m_test.sql
+      - name: Migration 0017 is re-runnable
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0017_sync_rev.sql
+      - name: Version check for concurrent edits (round R)
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/sync_rev_test.sql
       - name: Grants come only from 0012, 0014, 0015 and 0016 (as on a new cloud project) and the cloud smoke check passes
         run: |
           psql "$DB_URL" -v ON_ERROR_STOP=1 -c "revoke all on public.user_settings, public.places, public.goals, public.routines, public.events, public.trips, public.sleep_logs, public.activities, public.journal_entries, public.ideas, public.prayer_cache, public.quran_segments, public.quran_tests, public.habits, public.habit_logs, public.step_lists, public.step_logs from anon, authenticated;"
