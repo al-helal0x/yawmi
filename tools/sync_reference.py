@@ -131,5 +131,8 @@ def build():
 
 if __name__ == '__main__':
     out = ROOT / 'contracts/test_vectors/sync_v2.json'
-    out.write_text(json.dumps(build(), ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8', newline='\n')
+    text = json.dumps(build(), ensure_ascii=False, separators=(',', ':')) + '\n'
+    # A Windows checkout holds CRLF: rewrite only when the content itself differs, or git shows the file as modified.
+    if not out.exists() or out.read_text(encoding='utf-8') != text:
+        out.write_text(text, encoding='utf-8', newline='\n')
     print('wrote', out.name, out.stat().st_size)
