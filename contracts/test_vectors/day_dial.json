@@ -1,0 +1,7 @@
+{
+  "cases": [
+    { "name": "active block starts the window", "now": "2027-01-04T11:25", "items": [["10:30","12:20"],["13:45","14:30"]], "segments": [[315,370],[52.5,75]] },
+    { "name": "long active block keeps 3 hours of past", "now": "2027-01-04T11:00", "items": [["06:00","13:00"]], "segments": [[240,390]] },
+    { "name": "ended and out-of-window items are dropped", "now": "2027-01-04T11:00", "items": [["08:00","09:00"],["22:00","23:30"],["23:30","23:45"]], "segments": [[300,330]] }
+  ]
+}

@@ -17,6 +17,7 @@ import LateShiftPanel from './LateShiftPanel';
 import DayRoutine from './DayRoutine';
 import QuranTodayCard from './QuranTodayCard';
 import NeedsYou from './NeedsYou';
+import DayDial from './DayDial';
 import { consumeNewParam } from './todayView';
 import StartPicker from './timer/StartPicker';
 import TimerCard from './timer/TimerCard';
@@ -285,6 +286,13 @@ export default function TodayPage() {
   return (
     <div className="space-y-4">
       <DayHeader todayISO={todayISO} dateISO={dateISO} day={day} now={now} />
+
+      {timeline.length > 0 && (
+        <DayDial
+          items={[...day.blocks, ...day.gaps.map((g) => ({ ...g, title: S.free, kind: 'free' }))]}
+          now={isToday ? now : null} dayStart={day.dayStart} centerLabel={formatDayLabel(dateISO, { short: true })} label={S.dayBar}
+        />
+      )}
 
       <TimerCard timer={timer} onStopped={setStopped} />
       {!timer.session && stopped?.ok && stopped.minutes > 0 && <p role="status" className="rounded-xl bg-brand-light px-3 py-2 text-sm text-brand-dark">{TIMER.logged(formatDuration(stopped.minutes))}</p>}
