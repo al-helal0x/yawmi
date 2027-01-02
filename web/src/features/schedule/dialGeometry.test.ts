@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import vectors from '../../../../contracts/test_vectors/day_dial.json';
-import { dialSegments, dialStart } from './dayDial';
+import { dialSegments, dialStart } from './dialGeometry';
 
 describe('day dial (contracts/day_dial.md)', () => {
   for (const c of vectors.cases) {

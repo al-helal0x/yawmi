@@ -1,5 +1,5 @@
 // OWNER: Manager — the day dial (contracts/day_dial.md).
-import { clockAngle, dialSegments, dialStart, type DialItem } from './dayDial';
+import { clockAngle, dialSegments, dialStart, type DialItem } from './dialGeometry';
 import { formatClock } from './format';
 
 const FILL: Record<string, [string, string]> = {
