@@ -1,16 +1,19 @@
 // OWNER: Member 4. Local SQLite database (sqflite).
 //
 // One table per entity: `id` (PK), `json` (the full row exactly as the contract's toJson()), plus the columns
-// the sync engine needs: `updated_at`, `deleted_at`, `dirty`. A `sync_meta` table keeps the pull cursor per table.
+// the sync engine needs: `updated_at`, `deleted_at`, `dirty` and the sync state (`base_rev`, `write_id`, `sent`,
+// `conflict`: contracts/sync_v2.md). A `sync_meta` table keeps the pull cursor per table.
 // Implements [SyncStore] so the pure-Dart [SyncCore] can run on top of it.
 import 'dart:async';
 import 'dart:convert';
 
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../shared/registry.dart';
 import '../sync/sync_core.dart';
+import '../sync/sync_v2.dart';
 import 'local_schema.dart';
 
 class LocalDatabase implements SyncStore {
@@ -19,6 +22,8 @@ class LocalDatabase implements SyncStore {
 
   final StreamController<String> _changes = StreamController<String>.broadcast();
   final StreamController<String> _localWrites = StreamController<String>.broadcast();
+
+  final StreamController<void> _conflictChanges = StreamController<void>.broadcast();
 
   /// Emits the table name after ANY change (local write, push result, pulled row).
   Stream<String> get changes => _changes.stream;
@@ -57,22 +62,6 @@ class LocalDatabase implements SyncStore {
 
   static Map<String, dynamic> _decode(Map<String, Object?> row) => Map<String, dynamic>.from(jsonDecode(row['json'] as String) as Map);
 
-  static Map<String, Object?> _values(String table, Map<String, dynamic> json, {required bool dirty}) {
-    final v = <String, Object?>{
-      'id': json['id'] as String,
-      'json': jsonEncode(json),
-      'updated_at': json['updated_at'] as String,
-      'deleted_at': json['deleted_at'] as String?,
-      'dirty': dirty ? 1 : 0,
-    };
-    if (table == 'routines') {
-      final a = anchorColumnsOf(json);
-      v[kRoutinesAnchorColumn] = a.anchorId;
-      v[kRoutinesAnchorSideColumn] = a.side;
-    }
-    return v;
-  }
-
   /// Update-then-insert keeps `rowid` stable (insertion order) and avoids `ON CONFLICT` (needs SQLite >= 3.24).
   static Future<void> _write(DatabaseExecutor ex, String table, Map<String, Object?> values) async {
     final n = await ex.update('"$table"', values, where: 'id = ?', whereArgs: [values['id']]);
@@ -106,11 +95,11 @@ class LocalDatabase implements SyncStore {
 
   // ---- local writes ----
 
-  /// Writes [json] (must contain id + updated_at) and marks it dirty.
+  /// Writes [json] (must contain id + updated_at) and marks it dirty, with a new write id.
   Future<void> putLocal(String table, Map<String, dynamic> json) async {
     final normalised = {...json, 'updated_at': normalizeTs(json['updated_at'] as String)};
-    await _write(_db, table, _values(table, normalised, dirty: true));
-    _changes.add(table);
+    final writeId = const Uuid().v4();
+    await updateRow(table, normalised['id'] as String, (s) => edit(s, normalised, writeId));
     _localWrites.add(table);
   }
 
@@ -134,6 +123,7 @@ class LocalDatabase implements SyncStore {
     for (final t in kSyncTables) {
       _changes.add(t);
     }
+    _conflictChanges.add(null);
   }
 
   Future<void> close() async {
@@ -143,9 +133,9 @@ class LocalDatabase implements SyncStore {
   // ---- SyncStore ----
 
   @override
-  Future<List<Map<String, dynamic>>> dirtyRows(String table) async {
-    final r = await _db.query('"$table"', where: 'dirty = 1', orderBy: 'updated_at ASC');
-    return [for (final x in r) _decode(x)];
+  Future<List<String>> dirtyIds(String table) async {
+    final r = await _db.query('"$table"', columns: ['id'], where: 'dirty = 1', orderBy: 'updated_at ASC');
+    return [for (final x in r) x['id'] as String];
   }
 
   /// Rows waiting to be sent, per table (only tables with at least one).
@@ -160,35 +150,83 @@ class LocalDatabase implements SyncStore {
   }
 
   @override
-  Future<bool> markPushed(String table, String id, String pushedUpdatedAt, Map<String, dynamic> serverRow) async {
-    final server = {...serverRow, 'updated_at': normalizeTs(serverRow['updated_at'] as String)};
-    final n = await _db.update(
-      '"$table"',
-      _values(table, server, dirty: false),
-      // only if the row was not edited since it was read for pushing
-      where: 'id = ? AND dirty = 1 AND updated_at = ?',
-      whereArgs: [id, normalizeTs(pushedUpdatedAt)],
-    );
-    if (n > 0) _changes.add(table);
-    return n > 0;
+  Future<void> updateRow(String table, String id, SyncRowState? Function(SyncRowState? current) change) async {
+    var conflictTouched = false;
+    final visible = await _db.transaction<bool>((txn) async {
+      final r = await txn.query('"$table"', where: 'id = ?', whereArgs: [id], limit: 1);
+      final current = r.isEmpty ? null : stateFromColumns(r.first);
+      final next = change(current);
+      if (next == null) return false;
+      // identical to what is stored: nothing is written
+      if (current != null && sameJson(current.toJson(), next.toJson())) return false;
+      await _write(txn, table, columnsFromState(table, next));
+      // an edit of a conflicted row changes "my version" on the screen, so that counts too
+      conflictTouched = current?.conflict != null || next.conflict != null;
+      return !sameVisible(current, next);
+    });
+    if (visible) _changes.add(table);
+    if (conflictTouched) _conflictChanges.add(null);
   }
 
-  @override
-  Future<bool> applyRemote(String table, Map<String, dynamic> remoteRow) async {
-    final remote = {...remoteRow, 'updated_at': normalizeTs(remoteRow['updated_at'] as String)};
-    final written = await _db.transaction<bool>((txn) async {
-      final r = await txn.query('"$table"', columns: ['json', 'dirty'], where: 'id = ?', whereArgs: [remote['id']], limit: 1);
-      final decision = decideRemote(
-        local: r.isEmpty ? null : _decode(r.first),
-        localDirty: r.isNotEmpty && (r.first['dirty'] as int) == 1,
-        remote: remote,
-      );
-      if (decision != RemoteDecision.write) return false; // kept local, or identical: nothing changes, nothing is announced
-      await _write(txn, table, _values(table, remote, dirty: false));
-      return true;
+  // ---- conflicts (contracts/sync_v2.md §4) ----
+
+  Future<List<SyncConflict>> conflicts() async {
+    final out = <SyncConflict>[];
+    for (final t in kSyncTables) {
+      final r = await _db.query('"$t"', where: 'conflict IS NOT NULL', orderBy: 'updated_at ASC');
+      for (final x in r) {
+        final s = stateFromColumns(x);
+        out.add(SyncConflict(table: t, id: x['id'] as String, mine: s.data, theirs: s.conflict!));
+      }
+    }
+    return out;
+  }
+
+  /// [conflicts] now, and again after every change to one.
+  Stream<List<SyncConflict>> watchConflicts() {
+    late final StreamController<List<SyncConflict>> controller;
+    StreamSubscription<void>? sub;
+    var seq = 0;
+
+    Future<void> emit() async {
+      final mine = ++seq;
+      try {
+        final list = await conflicts();
+        if (!controller.isClosed && mine == seq) controller.add(list);
+      } catch (e, st) {
+        if (!controller.isClosed) controller.addError(e, st);
+      }
+    }
+
+    controller = StreamController<List<SyncConflict>>(
+      onListen: () {
+        sub = _conflictChanges.stream.listen((_) => emit());
+        emit();
+      },
+      onCancel: () async {
+        await sub?.cancel();
+      },
+    );
+    return controller.stream;
+  }
+
+  /// Applies the person's choice ([kKeepMine] / [kKeepTheirs]). False = the row changed since it was shown.
+  Future<bool> resolveConflict(SyncConflict shown, String choice) async {
+    final writeId = const Uuid().v4();
+    var done = false;
+    await updateRow(shown.table, shown.id, (s) {
+      final next = resolveShown(s, shown, choice, writeId);
+      done = next != null;
+      return next;
     });
-    if (written) _changes.add(table);
-    return written;
+    if (done && choice == kKeepMine) _localWrites.add(shown.table); // send it soon
+    return done;
+  }
+
+  /// Stores a row that is already on the server as clean (the prayer cache, see `prayer_service.dart`).
+  Future<void> applyRemote(String table, Map<String, dynamic> remoteRow) async {
+    final row = {...remoteRow, 'updated_at': normalizeTs(remoteRow['updated_at'] as String)};
+    await updateRow(table, row['id'] as String, (s) => s != null && s.dirty ? null : cleanState(row));
   }
 
   @override

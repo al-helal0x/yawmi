@@ -38,7 +38,7 @@ export function onPull(state: SyncState | null, remote: Row): SyncState {
   if (base !== null && rev < base) return state;
   if (!state.dirty) return clean(remote);
   if (base !== null && rev === base) return state;
-  if (same(content(remote), state.data) || remote.write_id === state.write_id) return clean(remote);
+  if (same(content(remote), state.data) || (remote.write_id != null && remote.write_id === state.write_id)) return clean(remote);   // null never matches null
   if (state.sent.includes(remote.write_id as string)) return { ...state, base_rev: rev, sent: [], conflict: null };
   return { ...state, conflict: remote };
 }

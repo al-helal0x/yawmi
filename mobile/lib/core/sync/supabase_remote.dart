@@ -20,6 +20,12 @@ class SupabaseSyncRemote implements SyncRemote {
       });
 
   @override
+  Future<Map<String, dynamic>?> fetchById(String table, String id) => _guard(table, () async {
+        final res = await _client.from(table).select().eq('id', id).maybeSingle().timeout(timeout);
+        return res == null ? null : Map<String, dynamic>.from(res);
+      });
+
+  @override
   Future<List<Map<String, dynamic>>> fetchSince(String table, String? since, {required int limit}) => _guard(table, () async {
         final base = _client.from(table).select();
         final filtered = since == null ? base : base.gte('updated_at', since);
@@ -39,6 +45,7 @@ class SupabaseSyncRemote implements SyncRemote {
     } on AuthRetryableFetchException catch (e) {
       throw SyncOfflineException(e);
     } on PostgrestException catch (e) {
+      if (e.code == 'PT409' || e.message.contains('sync_conflict')) throw SyncConflictException(table, '${e.code ?? ''} ${e.message}'.trim());
       if (isAuthFailure(code: e.code, message: e.message, status: int.tryParse(e.code ?? ''))) throw SyncAuthException(table, e.message);
       throw SyncRemoteException(table, '${e.code ?? ''} ${e.message}'.trim());
     } on AuthException catch (e) {

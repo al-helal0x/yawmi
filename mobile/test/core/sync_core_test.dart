@@ -3,50 +3,42 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yawmi/core/sync/sync_core.dart';
 import 'package:yawmi/core/sync/sync_reliability.dart';
+import 'package:yawmi/core/sync/sync_v2.dart';
 import 'package:yawmi/shared/models/models.dart';
 import 'package:yawmi/shared/registry.dart';
 
 String _ts(DateTime d) => d.toUtc().toIso8601String();
 String _srv(DateTime d) => _ts(d).replaceFirst('Z', '+00:00'); // Postgres-style offset
 
-class StoreRow {
-  StoreRow(this.json, {this.dirty = false});
-  Map<String, dynamic> json;
-  bool dirty;
-}
-
-/// In-memory SyncStore with the same merge semantics as the SQLite one.
+/// In-memory SyncStore with the same semantics as the SQLite one.
 class MemoryStore implements SyncStore {
-  final Map<String, Map<String, StoreRow>> t = {for (final x in kSyncTables) x: {}};
+  final Map<String, Map<String, SyncRowState>> t = {for (final x in kSyncTables) x: {}};
   final Map<String, String> cursors = {};
+  int _edits = 0;
 
-  void putLocal(String table, Map<String, dynamic> json, {bool dirty = true}) => t[table]![json['id'] as String] = StoreRow(Map.of(json), dirty: dirty);
-  Map<String, dynamic>? row(String table, String id) => t[table]![id]?.json;
+  /// A local edit (`dirty: true`), or a row as already synced at `rev`.
+  void putLocal(String table, Map<String, dynamic> json, {bool dirty = true, int rev = 1}) {
+    final id = json['id'] as String;
+    t[table]![id] = dirty ? edit(t[table]![id], Map.of(json), 'w${++_edits}') : cleanState({...json, 'rev': rev});
+  }
+
+  Map<String, dynamic>? row(String table, String id) => t[table]![id]?.data;
+  SyncRowState state(String table, String id) => t[table]![id]!;
   bool isDirty(String table, String id) => t[table]![id]!.dirty;
 
   @override
-  Future<List<Map<String, dynamic>>> dirtyRows(String table) async =>
-      [for (final r in t[table]!.values) if (r.dirty) Map.of(r.json)];
+  Future<List<String>> dirtyIds(String table) async => [for (final e in t[table]!.entries) if (e.value.dirty) e.key];
 
-  @override
-  Future<bool> markPushed(String table, String id, String pushedUpdatedAt, Map<String, dynamic> serverRow) async {
-    final r = t[table]![id];
-    if (r == null || !r.dirty || r.json['updated_at'] != pushedUpdatedAt) return false;
-    t[table]![id] = StoreRow(Map.of(serverRow));
-    return true;
-  }
-
-  /// How many rows were really written by `applyRemote` (identical rows are not).
+  /// How many times a visible change was really written.
   int applied = 0;
 
   @override
-  Future<bool> applyRemote(String table, Map<String, dynamic> remote) async {
-    final id = remote['id'] as String;
-    final local = t[table]![id];
-    if (decideRemote(local: local?.json, localDirty: local?.dirty ?? false, remote: remote) != RemoteDecision.write) return false;
-    t[table]![id] = StoreRow(Map.of(remote));
-    applied++;
-    return true;
+  Future<void> updateRow(String table, String id, SyncRowState? Function(SyncRowState? current) change) async {
+    final current = t[table]![id];
+    final next = change(current);
+    if (next == null) return;
+    if (!sameVisible(current, next)) applied++;
+    t[table]![id] = next;
   }
 
   @override
@@ -65,12 +57,17 @@ class FakeServer implements SyncRemote {
   bool authFails = false;
   int fetchCalls = 0;
   Future<void> Function(String table, List<Map<String, dynamic>> rows)? onUpsert;
+
+  /// The next write is stored, then the answer is lost.
+  bool loseReply = false;
   DateTime clock = DateTime.utc(2026, 11, 13, 12);
   DateTime tick() => clock = clock.add(const Duration(seconds: 1));
 
-  /// Server-side write (e.g. the web app), with server-set updated_at.
+  /// Server-side write by another v2 client (e.g. the web app): server-set updated_at, rev and a new write id.
   Map<String, dynamic> serverWrite(String table, Map<String, dynamic> json, {DateTime? at}) {
-    final row = {...json, 'updated_at': _srv(at ?? tick())};
+    final old = tables[table]![json['id']];
+    final rev = old == null ? 1 : (old['rev'] as int) + 1;
+    final row = {...json, 'updated_at': _srv(at ?? tick()), 'rev': rev, 'write_id': 'web-${json['id']}-$rev'};
     tables[table]![row['id'] as String] = row;
     return row;
   }
@@ -81,20 +78,48 @@ class FakeServer implements SyncRemote {
     if (authFails) throw SyncAuthException(table);
     upsertOrder.add(table);
     if (onUpsert != null) await onUpsert!(table, rows);
+    // one statement: one bad or stale row refuses the whole batch
     for (final r in rows) {
       if (rejectIds.contains(r['id'])) throw SyncRemoteException(table, 'rejected ${r['id']}');
       expectNoServerOnlyColumns(r);
+      final old = tables[table]![r['id']];
+      final base = r['base_rev'];
+      if (old != null && base != null && r['write_id'] != old['write_id'] && base != old['rev']) {
+        throw SyncConflictException(table, 'PT409 sync_conflict');
+      }
     }
     final out = <Map<String, dynamic>>[];
     for (final r in rows) {
       final id = r['id'] as String;
-      final exists = tables[table]!.containsKey(id);
-      // trigger sets updated_at on UPDATE only; INSERT keeps the client's value
-      final stored = {...r, 'updated_at': exists ? _srv(tick()) : r['updated_at'], 'user_id': 'u1'};
-      tables[table]![id] = stored;
+      final old = tables[table]![id];
+      final Map<String, dynamic> stored;
+      if (old != null && r['base_rev'] != null && r['write_id'] == old['write_id']) {
+        stored = old; // this very write is already stored
+      } else {
+        // trigger sets updated_at on UPDATE only; INSERT keeps the client's value
+        stored = {
+          ...r,
+          'updated_at': old == null ? r['updated_at'] : _srv(tick()),
+          'user_id': 'u1',
+          'rev': old == null ? 1 : (old['rev'] as int) + 1,
+        };
+        stored.remove('base_rev');
+        tables[table]![id] = stored;
+      }
       out.add({...stored, if (table == 'ideas') 'search': "'x':1"});
     }
+    if (loseReply) {
+      loseReply = false;
+      throw SyncOfflineException('reply lost');
+    }
     return out;
+  }
+
+  @override
+  Future<Map<String, dynamic>?> fetchById(String table, String id) async {
+    if (offline) throw SyncOfflineException('no network');
+    final r = tables[table]![id];
+    return r == null ? null : {...r};
   }
 
   void expectNoServerOnlyColumns(Map<String, dynamic> r) {
@@ -242,28 +267,40 @@ void main() {
       expect(store.isDirty('goals', 'g1'), false);
     });
 
-    test('dirty local row newer than remote is kept (local wins) — and then pushed', () async {
+    /// Synced row 'g1', then an edit on the phone and a different one on the web.
+    Future<void> bothEdit({required DateTime phoneAt}) async {
       fresh();
-      final remoteAt = local0;
-      server.serverWrite('goals', _goal('remote', id: 'g1'), at: remoteAt);
-      store.putLocal('goals', _goal('local-edit', id: 'g1', updatedAt: remoteAt.add(const Duration(minutes: 10))));
-      // pull only (no push): local must survive
-      final written = await core.pullTable('goals');
-      expect(written, 0);
-      expect(store.row('goals', 'g1')!['title'], 'local-edit');
-      expect(store.isDirty('goals', 'g1'), true);
-      // full run pushes it
+      store.putLocal('goals', _goal('v1', id: 'g1', updatedAt: local0));
       await core.run();
-      expect(server.tables['goals']!['g1']!['title'], 'local-edit');
+      server.serverWrite('goals', {...server.tables['goals']!['g1']!, 'title': 'web'});
+      store.putLocal('goals', {...store.row('goals', 'g1')!, 'title': 'phone', 'updated_at': _ts(phoneAt)});
+    }
+
+    test('two edits of one row are a conflict whatever the clocks say: neither is lost', () async {
+      for (final phoneAt in [DateTime.utc(2020, 1, 1), DateTime.utc(2030, 1, 1)]) {
+        await bothEdit(phoneAt: phoneAt);
+        await core.run();
+        expect(store.row('goals', 'g1')!['title'], 'phone');
+        expect(store.isDirty('goals', 'g1'), true);
+        expect(store.state('goals', 'g1').conflict!['title'], 'web');
+        expect(server.tables['goals']!['g1']!['title'], 'web');
+      }
     });
 
-    test('dirty local row older than remote loses (server wins)', () async {
-      fresh();
-      store.putLocal('goals', _goal('stale-local', id: 'g1', updatedAt: local0));
-      server.serverWrite('goals', _goal('newer-remote', id: 'g1'), at: local0.add(const Duration(minutes: 10)));
-      await core.pullTable('goals');
-      expect(store.row('goals', 'g1')!['title'], 'newer-remote');
-      expect(store.isDirty('goals', 'g1'), false);
+    test('a pull before the push also keeps both', () async {
+      await bothEdit(phoneAt: local0);
+      expect(await core.pullTable('goals'), 1);
+      expect(store.row('goals', 'g1')!['title'], 'phone');
+      expect(store.state('goals', 'g1').conflict!['title'], 'web');
+      expect(await core.pullTable('goals'), 0); // the same conflict again is not a change
+    });
+
+    test('a conflicted row is not sent again', () async {
+      await bothEdit(phoneAt: local0);
+      await core.run();
+      final sends = server.upsertOrder.length;
+      await core.run();
+      expect(server.upsertOrder.length, sends);
     });
 
     test('remote soft delete arrives with deleted_at', () async {
@@ -308,7 +345,7 @@ void main() {
       expect(store.t['goals']!.length, 11);
     });
 
-    test('two devices converge (last writer wins)', () async {
+    test('two devices converge when their edits are not concurrent', () async {
       fresh();
       // device A (this store) creates and syncs
       store.putLocal('goals', _goal('v1', id: 'g1', updatedAt: local0));
@@ -372,15 +409,81 @@ void main() {
       expect((await core.run()).changedTables, isEmpty);
     });
 
-    test('decideRemote: identical clean row = unchanged, dirty or different = write, newer dirty local = keepLocal', () {
-      final row = {'id': 'a', 'updated_at': '2026-11-13T12:00:00.000Z', 'x': 1, 'l': [1, 2]};
-      expect(decideRemote(local: null, localDirty: false, remote: row), RemoteDecision.write);
-      expect(decideRemote(local: {...row}, localDirty: false, remote: row), RemoteDecision.unchanged);
-      expect(decideRemote(local: {'l': [1, 2], 'x': 1, 'updated_at': row['updated_at'], 'id': 'a'}, localDirty: false, remote: row), RemoteDecision.unchanged);
-      expect(decideRemote(local: {...row, 'x': 2}, localDirty: false, remote: row), RemoteDecision.write);
-      expect(decideRemote(local: {...row, 'new_column': null}, localDirty: false, remote: row), RemoteDecision.write);
-      expect(decideRemote(local: {...row}, localDirty: true, remote: row), RemoteDecision.write);
-      expect(decideRemote(local: {...row, 'updated_at': '2026-11-13T13:00:00.000Z'}, localDirty: true, remote: row), RemoteDecision.keepLocal);
+  });
+
+  group('round R', () {
+    test('lost reply: the same write is sent again and accepted once', () async {
+      fresh();
+      store.putLocal('goals', _goal('x', id: 'g1', updatedAt: local0));
+      server.loseReply = true;
+      await expectLater(core.run(), throwsA(isA<SyncOfflineException>()));
+      expect(store.isDirty('goals', 'g1'), true);
+      expect(store.state('goals', 'g1').sent, isNotEmpty); // recorded before the request left
+      await core.run();
+      expect(store.isDirty('goals', 'g1'), false);
+      expect(server.tables['goals']!['g1']!['rev'], 1);
+    });
+
+    test('lost reply, then another edit: no conflict, the newer edit arrives in the same run', () async {
+      fresh();
+      store.putLocal('goals', _goal('x', id: 'g1', updatedAt: local0));
+      server.loseReply = true;
+      await expectLater(core.run(), throwsA(isA<SyncOfflineException>()));
+      store.putLocal('goals', {...store.row('goals', 'g1')!, 'title': 'y'});
+      await core.run();
+      expect(server.tables['goals']!['g1']!['title'], 'y');
+      expect(store.state('goals', 'g1').conflict, null);
+      expect(store.isDirty('goals', 'g1'), false);
+    });
+
+    test('an edit during the push is sent next time, on the new rev', () async {
+      fresh();
+      store.putLocal('goals', _goal('v1', id: 'g1', updatedAt: local0));
+      server.onUpsert = (table, rows) async {
+        server.onUpsert = null;
+        store.putLocal('goals', {...store.row('goals', 'g1')!, 'title': 'v2'});
+      };
+      await core.run();
+      expect(store.isDirty('goals', 'g1'), true);
+      expect(store.state('goals', 'g1').baseRev, 1);
+      await core.run();
+      expect(server.tables['goals']!['g1']!['title'], 'v2');
+      expect(server.tables['goals']!['g1']!['rev'], 2);
+      expect(store.state('goals', 'g1').conflict, null);
+    });
+
+    test('one conflicted row inside a batch does not stop the others', () async {
+      fresh();
+      for (final id in ['g1', 'g2', 'g3']) {
+        store.putLocal('goals', _goal('v1', id: id, updatedAt: local0));
+      }
+      await core.run();
+      server.serverWrite('goals', {...server.tables['goals']!['g2']!, 'title': 'web'});
+      for (final id in ['g1', 'g2', 'g3']) {
+        store.putLocal('goals', {...store.row('goals', id)!, 'title': 'phone'});
+      }
+      final report = await core.run(); // a conflict is not an error
+      expect(report.errors, isEmpty);
+      expect(server.tables['goals']!['g1']!['title'], 'phone');
+      expect(server.tables['goals']!['g3']!['title'], 'phone');
+      expect(server.tables['goals']!['g2']!['title'], 'web');
+      expect(store.isDirty('goals', 'g2'), true);
+      expect(store.state('goals', 'g2').conflict, isNotNull);
+    });
+
+    test('prayer_cache has no version columns: none are sent', () async {
+      fresh();
+      Map<String, dynamic>? sent;
+      server.onUpsert = (table, rows) async => sent = rows.first;
+      final day = PrayerDay.fromJson({
+        'id': 'p1', 'date': '2026-12-27', 'latitude': 24.7, 'longitude': 46.7, 'method': 4, //
+        'fajr': '05:00', 'sunrise': '06:20', 'dhuhr': '12:00', 'asr': '15:00', 'maghrib': '17:30', 'isha': '19:00',
+        'updated_at': _ts(local0), 'created_at': _ts(local0),
+      });
+      store.putLocal('prayer_cache', day.toJson());
+      await core.run();
+      expect(sent!.containsKey('base_rev') || sent!.containsKey('write_id'), false);
+      expect(store.isDirty('prayer_cache', 'p1'), false);
     });
   });
 
@@ -390,7 +493,7 @@ void main() {
       store.putLocal('goals', _goal('قراءة', id: 'g1', updatedAt: local0));
       server.authFails = true;
       await expectLater(core.run(), throwsA(isA<SyncAuthException>()));
-      expect(await store.dirtyRows('goals'), isNotEmpty);
+      expect(await store.dirtyIds('goals'), isNotEmpty);
     });
 
     test('refresh once, retry once: the second run succeeds and nothing is lost', () async {

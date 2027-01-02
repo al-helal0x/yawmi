@@ -2,6 +2,12 @@
 // fully unit-testable with a fake server (see test/core/sync_core_test.dart).
 import '../../shared/entity.dart';
 import '../../shared/registry.dart';
+import 'sync_v2.dart';
+
+export 'sync_v2.dart' show SyncRowState, sameJson;
+
+/// Tables without the version columns of migration 0017: a cache, where the server row simply wins.
+const Set<String> kUnversionedTables = {'prayer_cache'};
 
 enum SyncStatus { idle, syncing, offline, error }
 
@@ -31,6 +37,11 @@ class SyncRemoteException implements Exception {
   String toString() => 'SyncRemoteException($table): $message';
 }
 
+/// The server refused a write made on an older version of the row (`PT409` / `sync_conflict`).
+class SyncConflictException extends SyncRemoteException {
+  SyncConflictException(super.table, super.message);
+}
+
 /// Thrown at the end of a run when some tables/rows failed for a non-network reason.
 class SyncPartialFailure implements Exception {
   SyncPartialFailure(this.errors);
@@ -40,64 +51,26 @@ class SyncPartialFailure implements Exception {
 }
 
 abstract class SyncRemote {
-  /// `upsert(onConflict: id)`; returns the rows as stored by the server (server-set `updated_at`).
+  /// `upsert(onConflict: id)`; returns the rows as stored by the server (server-set `updated_at`, `rev`).
   Future<List<Map<String, dynamic>>> upsertRows(String table, List<Map<String, dynamic>> rows);
+
+  /// The row with this id, or null. Used after a refused push.
+  Future<Map<String, dynamic>?> fetchById(String table, String id);
 
   /// Rows with `updated_at >= since` (all rows when [since] is null), ordered by (updated_at, id), at most [limit].
   Future<List<Map<String, dynamic>>> fetchSince(String table, String? since, {required int limit});
 }
 
 abstract class SyncStore {
-  /// Rows with dirty=1 (including soft-deleted ones), oldest first.
-  Future<List<Map<String, dynamic>>> dirtyRows(String table);
+  /// Ids of the rows with dirty=1 (including soft-deleted and conflicted ones), oldest first.
+  Future<List<String>> dirtyIds(String table);
 
-  /// After a successful push: store [serverRow] and clear dirty **only if** the local row still has
-  /// `updated_at == pushedUpdatedAt` (nobody edited it meanwhile). Returns whether it was cleaned.
-  Future<bool> markPushed(String table, String id, String pushedUpdatedAt, Map<String, dynamic> serverRow);
-
-  /// Merge a remote row atomically using [decideRemote]. Returns true ONLY if the stored row really changed: a remote
-  /// row identical to the clean local one writes nothing and returns false (nothing must be recomputed because of it).
-  Future<bool> applyRemote(String table, Map<String, dynamic> remoteRow);
+  /// Atomic read-modify-write of one row. [change] gets the stored state (null = no row) and returns the state to
+  /// store, or null to leave the row as it is. A row is never deleted here.
+  Future<void> updateRow(String table, String id, SyncRowState? Function(SyncRowState? current) change);
 
   Future<String?> lastPulledAt(String table);
   Future<void> setLastPulledAt(String table, String value);
-}
-
-/// Pull conflict rule: a dirty local row that is strictly newer than the remote one wins; otherwise remote wins.
-bool shouldKeepLocal({required bool localDirty, required DateTime localUpdatedAt, required DateTime remoteUpdatedAt}) =>
-    localDirty && localUpdatedAt.isAfter(remoteUpdatedAt);
-
-enum RemoteDecision { keepLocal, unchanged, write }
-
-/// What to do with a pulled row. [local] = the stored row (null = none), [localDirty] = it has unsent edits.
-/// The pull window includes the boundary timestamp, so the newest rows come back on every pull: when they equal the
-/// clean local copy they must not count as a change.
-RemoteDecision decideRemote({required Map<String, dynamic>? local, required bool localDirty, required Map<String, dynamic> remote}) {
-  if (local == null) return RemoteDecision.write;
-  if (shouldKeepLocal(localDirty: localDirty, localUpdatedAt: DateTime.parse(local['updated_at'] as String), remoteUpdatedAt: DateTime.parse(remote['updated_at'] as String))) {
-    return RemoteDecision.keepLocal;
-  }
-  if (!localDirty && sameJson(local, remote)) return RemoteDecision.unchanged;
-  return RemoteDecision.write;
-}
-
-/// Deep equality of two decoded JSON values (map key order does not matter).
-bool sameJson(Object? a, Object? b) {
-  if (a is Map && b is Map) {
-    if (a.length != b.length) return false;
-    for (final k in a.keys) {
-      if (!b.containsKey(k) || !sameJson(a[k], b[k])) return false;
-    }
-    return true;
-  }
-  if (a is List && b is List) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (!sameJson(a[i], b[i])) return false;
-    }
-    return true;
-  }
-  return a == b;
 }
 
 /// Normalises a timestamp string to UTC ISO-8601 (stable for comparisons and for PostgREST filters).
@@ -113,6 +86,14 @@ class SyncReport {
   final Set<String> changedTables = {};
   @override
   String toString() => 'SyncReport(pushed: $pushed, pulled: $pulled, changed: $changedTables, errors: $errors)';
+}
+
+/// One row on its way to the server.
+class _Outgoing {
+  _Outgoing(this.id, this.writeId, this.row);
+  final String id;
+  final String? writeId;
+  final Map<String, dynamic> row;
 }
 
 class SyncCore {
@@ -175,42 +156,115 @@ class SyncCore {
 
   /// Pushes dirty rows of [table]. Returns the number of rows cleaned.
   Future<int> pushTable(String table) async {
-    final dirty = await store.dirtyRows(table);
-    if (dirty.isEmpty) return 0;
+    final ids = await store.dirtyIds(table);
     var cleaned = 0;
-    for (var i = 0; i < dirty.length; i += pushBatchSize) {
-      final batch = dirty.sublist(i, i + pushBatchSize > dirty.length ? dirty.length : i + pushBatchSize);
+    String? firstError;
+    for (var i = 0; i < ids.length; i += pushBatchSize) {
+      final batch = <_Outgoing>[];
+      for (final id in ids.sublist(i, i + pushBatchSize > ids.length ? ids.length : i + pushBatchSize)) {
+        final out = await _prepare(table, id);
+        if (out != null) batch.add(out);
+      }
+      if (batch.isEmpty) continue;
       try {
-        cleaned += await _pushBatch(table, batch);
+        cleaned += await _send(table, batch);
       } on SyncRemoteException {
-        // One bad row must not block the others: retry row by row; failures stay dirty.
-        String? firstError;
-        for (final row in batch) {
+        // One refused or bad row must not block the others: resend row by row; failures stay dirty.
+        for (final out in batch) {
           try {
-            cleaned += await _pushBatch(table, [row]);
+            cleaned += await _sendOne(table, out);
           } on SyncRemoteException catch (e) {
             firstError ??= e.message;
           }
         }
-        if (firstError != null) throw SyncRemoteException(table, firstError);
       }
+    }
+    if (firstError != null) throw SyncRemoteException(table, firstError);
+    return cleaned;
+  }
+
+  /// Marks the row as sent, BEFORE the request leaves, and returns what to send (null = nothing may be sent).
+  Future<_Outgoing?> _prepare(String table, String id) async {
+    _Outgoing? out;
+    await store.updateRow(table, id, (s) {
+      final p = payload(s);
+      if (s == null || p == null) return null;
+      final row = canonical(table, s.data);
+      if (!kUnversionedTables.contains(table)) {
+        row['base_rev'] = p['base_rev'];
+        row['write_id'] = p['write_id'];
+      }
+      out = _Outgoing(id, s.writeId, row);
+      return markSent(s);
+    });
+    return out;
+  }
+
+  Future<int> _send(String table, List<_Outgoing> batch) async {
+    final returned = await remote.upsertRows(table, [for (final o in batch) o.row]);
+    final byId = {for (final r in returned) r['id'] as String: r};
+    var cleaned = 0;
+    for (final out in batch) {
+      final raw = byId[out.id];
+      if (raw == null) continue; // not acknowledged: stays dirty
+      final server = _remoteRow(table, raw);
+      await store.updateRow(table, out.id, (s) {
+        if (s == null || !s.dirty) return null; // signed out, or already settled by a pull
+        final rev = server['rev'] as int?;
+        final base = s.baseRev;
+        if (rev != null && base != null && rev < base) return null; // an older answer
+        final next = afterPush(s, out.writeId, server);
+        if (!next.dirty) cleaned++;
+        return next;
+      });
     }
     return cleaned;
   }
 
-  Future<int> _pushBatch(String table, List<Map<String, dynamic>> batch) async {
-    final payload = [for (final r in batch) canonical(table, r)];
-    final returned = await remote.upsertRows(table, payload);
-    final byId = {for (final r in returned) r['id'] as String: r};
-    var cleaned = 0;
-    for (final sent in payload) {
-      final id = sent['id'] as String;
-      final server = byId[id];
-      if (server == null) continue; // not acknowledged: stays dirty
-      final ok = await store.markPushed(table, id, sent['updated_at'] as String, canonical(table, server));
-      if (ok) cleaned++;
+  /// One row. A refused write is merged with the server row; if that leaves no conflict (an earlier write of this
+  /// device had arrived), it is sent once more.
+  Future<int> _sendOne(String table, _Outgoing out) async {
+    try {
+      return await _send(table, [out]);
+    } on SyncConflictException {
+      await _mergeRefused(table, out.id);
     }
-    return cleaned;
+    final again = await _prepare(table, out.id);
+    if (again == null) return 0;
+    try {
+      return await _send(table, [again]);
+    } on SyncConflictException {
+      await _mergeRefused(table, out.id); // it changed again: the next run continues
+      return 0;
+    }
+  }
+
+  Future<void> _mergeRefused(String table, String id) async {
+    final raw = await remote.fetchById(table, id);
+    if (raw == null) throw SyncRemoteException(table, 'PT409 the refused row could not be read');
+    await _merge(table, _remoteRow(table, raw));
+  }
+
+  /// The canonical server row, plus the two version fields that [canonical] drops.
+  Map<String, dynamic> _remoteRow(String table, Map<String, dynamic> raw) {
+    final row = canonical(table, raw);
+    row['updated_at'] = normalizeTs(row['updated_at'] as String);
+    if (!kUnversionedTables.contains(table)) {
+      row['rev'] = (raw['rev'] as num).toInt();
+      row['write_id'] = raw['write_id'];
+    }
+    return row;
+  }
+
+  /// Applies one server row. Returns true only if something visible changed.
+  Future<bool> _merge(String table, Map<String, dynamic> row) async {
+    var changed = false;
+    await store.updateRow(table, row['id'] as String, (s) {
+      final next = kUnversionedTables.contains(table) ? cleanState(row) : onPull(s, row);
+      changed = !sameVisible(s, next);
+      return next;
+    });
+    return changed;
   }
 
   /// Pulls rows changed since the stored cursor and merges them. Returns the number of rows that really changed locally.
@@ -227,8 +281,7 @@ class SyncCore {
         final ts = normalizeTs(raw['updated_at'] as String);
         final id = raw['id'] as String;
         if (ts == since && seen.contains(id)) continue; // boundary row already applied
-        final row = canonical(table, raw);
-        if (await store.applyRemote(table, row)) {
+        if (await _merge(table, _remoteRow(table, raw))) {
           written++;
           pulledTables.add(table);
         }

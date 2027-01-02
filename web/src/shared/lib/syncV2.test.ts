@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest';
 import vectors from '../../../../contracts/test_vectors/sync_v2.json';
 import { afterPush, edit, markSent, onPull, payload, resolve, type Row, type SyncState } from './syncV2';
 
+describe('a row without a write id', () => {
+  it('null never matches null: the unsent edit is kept as a conflict', () => {
+    const state: SyncState = { data: { id: 'r1', title: 'mine' }, dirty: true, base_rev: null, write_id: null, sent: [], conflict: null };
+    expect(onPull(state, { id: 'r1', title: 'theirs', rev: 2, write_id: null }).conflict).not.toBeNull();
+  });
+});
+
 describe('sync_v2 vectors (device functions)', () => {
   for (const v of vectors as any[]) {
     it(v.name, () => {

@@ -1,6 +1,7 @@
 // OWNER: Member 4. Local SQLite schema + migration statements (pure SQL strings; the real database needs a device).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yawmi/core/db/local_schema.dart';
+import 'package:yawmi/core/sync/sync_v2.dart';
 import 'package:yawmi/shared/registry.dart';
 
 void main() {
@@ -23,7 +24,7 @@ void main() {
       expect(s.contains('anchor_'), false);
     }
     expect(create.contains('CREATE INDEX IF NOT EXISTS routines_anchor_idx ON routines (anchor_routine_id)'), true);
-    expect(kLocalDbVersion, 8); // raised in phase 4, round E and round G
+    expect(kLocalDbVersion, 9); // raised in phase 4, round E, round G and round R
   });
 
   test('v2 -> v3 adds the two columns BEFORE creating their index, then asks for a backfill', () {
@@ -59,6 +60,29 @@ void main() {
         if (!sql.startsWith('DELETE') && !sql.startsWith('ALTER')) expect(sql.contains('IF NOT EXISTS'), true);
       }
     }
+  });
+
+  test('v8 -> v9 only adds the sync columns and resets the pull cursors: unsent rows are untouched', () {
+    final up = upgradeStatements(8, 9);
+    for (final t in kSyncTables) {
+      for (final c in kSyncStateColumns) {
+        expect(up.contains('ALTER TABLE "$t" ADD COLUMN $c'), true);
+      }
+    }
+    expect(up.where((s) => s.startsWith('DELETE')).toList(), ['DELETE FROM sync_meta']);
+    expect(up.any((s) => s.toUpperCase().contains('DROP ') || s.startsWith('UPDATE')), false);
+  });
+
+  test('a v8 dirty row reads as unknown base_rev, and the state survives a round trip through the columns', () {
+    final old = stateFromColumns({'json': '{"id":"g1","updated_at":"2026-12-01T00:00:00.000Z","deleted_at":null}', 'dirty': 1});
+    expect(old.dirty, true);
+    expect(old.baseRev, null);
+    expect(old.writeId, null);
+    expect(old.sent, isEmpty);
+    expect(old.conflict, null);
+
+    final state = SyncRowState(data: old.data, dirty: true, baseRev: 2, writeId: 'w2', sent: const ['w1'], conflict: const {'id': 'g1', 'rev': 3});
+    expect(stateFromColumns(columnsFromState('goals', state)).toJson(), state.toJson());
   });
 
   test('anchorColumnsOf copies the two json fields (null for an ordinary routine)', () {

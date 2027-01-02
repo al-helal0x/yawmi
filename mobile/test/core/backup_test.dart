@@ -505,4 +505,15 @@ void main() {
     expect(describeWarning('unknown_table:x'), contains('x'));
     expect(describeWarning('fk_nulled:routines.place_id:1'), contains('routines.place_id'));
   });
+
+  test('the sync version columns are dropped without a notice', () {
+    final row = {...Goal.create(title: 'g').toJson(), 'rev': 3, 'base_rev': null, 'write_id': 'w', 'extra': 1};
+    final doc = buildBackup({'goals': [row]}, DateTime.utc(2027, 1, 2));
+    final plan = planImport(parseBackup(utf8.encode(jsonEncode(doc))), local: const {}, includeSettings: false);
+    expect(plan.strippedColumns, contains('extra'));
+    for (final k in ['rev', 'base_rev', 'write_id']) {
+      expect(plan.strippedColumns.contains(k), false);
+      expect(plan.writes.single.entity.toJson().containsKey(k), false);
+    }
+  });
 }

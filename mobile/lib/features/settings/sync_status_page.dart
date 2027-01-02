@@ -9,6 +9,7 @@ import 'settings_logic.dart' show syncReasonText;
 
 import '../../app/env.dart';
 import '../../core/sync/sync_engine.dart';
+import 'sync_conflicts_section.dart';
 import 'sync_status_logic.dart';
 import 'sync_status_strings.dart';
 
@@ -38,6 +39,7 @@ class _SyncStatusPageState extends ConsumerState<SyncStatusPage> {
     final status = ref.watch(syncStatusProvider).valueOrNull ?? SyncStatus.idle;
     final engine = SyncEngine.instance;
     final theme = Theme.of(context);
+    final conflicts = ref.watch(syncConflictsProvider).valueOrNull?.length ?? 0;
     final last = engine.lastSyncedAt;
     final events = eventsNewestFirst(engine.eventLog.events);
 
@@ -49,12 +51,13 @@ class _SyncStatusPageState extends ConsumerState<SyncStatusPage> {
           if (kIsDemo)
             const Text(SyncStatusStrings.demo)
           else ...[
-            Text(syncStatusWord(status, needsSignIn: engine.needsSignIn), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+            Text(syncStatusWord(status, needsSignIn: engine.needsSignIn, conflicts: conflicts), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
             Builder(builder: (_) {
               final reason = syncReasonText(engine.lastError);
               if (reason == null || status == SyncStatus.idle || status == SyncStatus.syncing) return const SizedBox.shrink();
               return Padding(padding: const EdgeInsets.only(top: 6), child: SelectableText(reason, textDirection: TextDirection.ltr, style: theme.textTheme.bodySmall));
             }),
+            const SyncConflictsSection(),
             const SizedBox(height: 6),
             Text('${SyncStatusStrings.lastSuccess}: ${last == null ? SyncStatusStrings.never : clockOf(last)}'),
             const SizedBox(height: 16),

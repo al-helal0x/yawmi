@@ -55,7 +55,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final s = stored.valueOrNull ?? kDefaultSettings;
     final email = kIsDemo ? null : ref.watch(authControllerProvider).currentEmail;
     final status = ref.watch(syncStatusProvider).valueOrNull ?? SyncStatus.idle;
-    final data = kIsDemo ? SettingsStrings.backupShort : '${syncStatusWord(status, needsSignIn: false)} · ${SettingsStrings.backupShort}';
+    final conflicts = ref.watch(syncConflictsProvider).valueOrNull?.length ?? 0;
+    final data = kIsDemo ? SettingsStrings.backupShort : '${syncStatusWord(status, needsSignIn: false, conflicts: conflicts)} · ${SettingsStrings.backupShort}';
 
     // screen 06: one white card per group
     Widget tile(SettingsGroup group, String title, String summary) {

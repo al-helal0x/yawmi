@@ -23,6 +23,7 @@ import 'settings_groups.dart';
 import 'settings_logic.dart';
 import 'settings_providers.dart';
 import 'settings_strings.dart';
+import 'sync_status_strings.dart';
 
 Widget _title(BuildContext context, String t) => Padding(
       padding: const EdgeInsets.only(top: 22, bottom: 6),
@@ -277,17 +278,18 @@ class _Sync extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final status = ref.watch(syncStatusProvider).valueOrNull ?? SyncStatus.idle;
     final theme = Theme.of(context);
+    final waiting = (ref.watch(syncConflictsProvider).valueOrNull?.isNotEmpty ?? false) && status == SyncStatus.idle;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _title(context, SettingsStrings.sync),
       ListTile(
         contentPadding: EdgeInsets.zero,
-        leading: Icon(switch (status) {
+        leading: Icon(waiting ? Icons.call_split : switch (status) {
           SyncStatus.idle => Icons.cloud_done_outlined,
           SyncStatus.syncing => Icons.cloud_sync_outlined,
           SyncStatus.offline => Icons.cloud_off_outlined,
           SyncStatus.error => Icons.error_outline,
         }),
-        title: Text(switch (status) {
+        title: Text(waiting ? SyncStatusStrings.conflictWaiting : switch (status) {
           SyncStatus.idle => 'تمت المزامنة',
           SyncStatus.syncing => 'جارٍ المزامنة…',
           SyncStatus.offline => 'لا يوجد اتصال',

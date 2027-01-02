@@ -44,7 +44,7 @@ def on_pull(state, remote):
         return clean(remote)
     if base is not None and remote['rev'] == base:
         return state                                   # nothing new on the server
-    if content(remote) == state['data'] or remote['write_id'] == state['write_id']:
+    if content(remote) == state['data'] or (remote['write_id'] is not None and remote['write_id'] == state['write_id']):
         return clean(remote)
     if remote['write_id'] in state['sent']:                     # an earlier write of this device arrived
         return {**state, 'base_rev': remote['rev'], 'sent': [], 'conflict': None}

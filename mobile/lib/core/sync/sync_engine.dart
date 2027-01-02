@@ -26,9 +26,11 @@ import 'after_ideas_pull.dart';
 import 'supabase_remote.dart';
 import 'sync_core.dart';
 import 'sync_reliability.dart';
+import 'sync_v2.dart';
 
 export 'sync_core.dart' show SyncStatus;
 export 'sync_reliability.dart' show SyncEvent, SyncEventLog;
+export 'sync_v2.dart' show SyncConflict, kKeepMine, kKeepTheirs;
 
 const _kBackgroundTask = 'yawmiSync';
 
@@ -76,6 +78,12 @@ final syncStatusProvider = StreamProvider<SyncStatus>((ref) async* {
   yield* SyncEngine.instance.statusStream;
 });
 
+/// Rows waiting for the person's choice. Read again on app resume: the background run does not notify this isolate.
+final syncConflictsProvider = StreamProvider<List<SyncConflict>>((ref) {
+  final db = localDatabase;
+  return db == null ? Stream.value(const <SyncConflict>[]) : db.watchConflicts();
+});
+
 /// Called once by `bootstrapApp()`. Does nothing in Demo mode.
 void startSyncEngine() => SyncEngine.instance.start();
 
@@ -105,6 +113,14 @@ class SyncEngine with WidgetsBindingObserver {
 
   /// Rows waiting to be sent, per table (only tables with something).
   Future<Map<String, int>> unsentCounts() async => await localDatabase?.dirtyCounts() ?? const <String, int>{};
+
+  /// Applies the person's choice. False = the row changed since it was shown: nothing was done.
+  Future<bool> resolveConflict(SyncConflict shown, String choice) async {
+    final done = await localDatabase?.resolveConflict(shown, choice) ?? false;
+    // the server's version of an idea may carry another reminder time
+    if (done && shown.table == 'ideas' && choice == kKeepTheirs) unawaited(_afterIdeasPull.run({'ideas'}));
+    return done;
+  }
 
   SyncCore? _core;
   final AfterIdeasPull _afterIdeasPull = AfterIdeasPull(rescheduleIdeaReminders);

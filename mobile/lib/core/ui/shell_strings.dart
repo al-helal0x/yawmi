@@ -45,4 +45,6 @@ class ShellStrings {
   static const syncOffline = 'لا يوجد اتصال — ستُحفظ تغييراتك وتُرسل لاحقاً';
   static const syncError = 'تعذّرت المزامنة';
   static const syncNow = 'مزامنة الآن';
+  static const syncConflict = 'يوجد تعارض بانتظار اختيارك';
+  static const showConflicts = 'عرض';
 }

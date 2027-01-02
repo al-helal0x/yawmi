@@ -82,6 +82,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       ref.invalidate(reminderSyncProvider); // new day => fresh reminders
+      ref.invalidate(syncConflictsProvider); // the background run may have found one
       _warmUp();
     }
   }
@@ -147,6 +148,8 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
       _ => null,
     };
     final showBanner = banner != null && !onboarding;
+    final hasConflict = ref.watch(syncConflictsProvider).valueOrNull?.isNotEmpty ?? false;
+    final showConflict = hasConflict && !onboarding && path != '/quran/read' && path != '/settings/sync-status';
     final tabs = section == null ? const <String>[] : kSectionTabs[section]!;
     // the recitation session and the surah page have their own title and no section tabs (screens 09, 10)
     // the mushaf (contracts/mushaf.md) draws its own bars: no section tabs or bottom bar
@@ -154,7 +157,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
     // contracts/hifz_daily.md §0: these screens have their own title and back button
     final hifz = const ['/quran/add', '/quran/mistakes', '/quran/quiz'].contains(path);
     final showTabs = !reading && !hifz && tabs.length > 1 && path != '/quran/today' && !path.startsWith('/quran/surah/');
-    final hasHeader = showBanner || showTabs;
+    final hasHeader = showBanner || showConflict || showTabs;
     // the header already names the tab: the title of the tab's own page is not drawn a second time
     final hidePageTitle = showTabs && path == tab && !_onSubPage;
     final pageTheme = hidePageTitle
@@ -186,6 +189,19 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
                           const SizedBox(width: 8),
                           Expanded(child: Text(banner.$1, style: theme.textTheme.bodySmall)),
                           if (status == SyncStatus.error) TextButton(onPressed: syncNow, child: const Text(ShellStrings.syncNow)),
+                        ]),
+                      ),
+                    ),
+                  if (showConflict)
+                    Material(
+                      color: scheme.surfaceContainerHighest,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                        child: Row(children: [
+                          const Icon(Icons.call_split, size: 16),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text(ShellStrings.syncConflict, style: theme.textTheme.bodySmall)),
+                          TextButton(onPressed: () => context.push('/settings/sync-status'), child: const Text(ShellStrings.showConflicts)),
                         ]),
                       ),
                     ),

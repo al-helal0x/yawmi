@@ -212,8 +212,10 @@ ImportPlan planImport(
       }
 
       // stripped columns = file columns that do not exist in the contract (+ user_id / search)
+      // The sync version columns are dropped too, but they are not the person's data: no notice (sync_v2.md).
       final known = entity.toJson().keys.toSet();
       for (final k in row.keys) {
+        if (k == 'rev' || k == 'base_rev' || k == 'write_id') continue;
         if ((!known.contains(k) || k == 'user_id' || k == 'search') && !plan.strippedColumns.contains(k)) {
           plan.strippedColumns.add(k);
         }
