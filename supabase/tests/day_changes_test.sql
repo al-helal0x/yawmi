@@ -9,6 +9,10 @@ update day_changes set kind = 'done' where id = '18000000-0000-0000-0000-0000000
 do $$ begin
   begin update day_changes set kind = 'cancelled'; raise exception 'FAIL: history changed';
   exception when others then if sqlerrm not like '%append only%' then raise; end if; end;
+  begin update day_changes set created_at = created_at - interval '1 day'; raise exception 'FAIL: add time changed';
+  exception when others then if sqlerrm not like '%append only%' then raise; end if; end;
+  begin update day_changes set id = gen_random_uuid() where reverses_id is not null; raise exception 'FAIL: id changed';
+  exception when others then if sqlerrm not like '%append only%' then raise; end if; end;
   begin delete from day_changes; raise exception 'FAIL: history deleted';
   exception when insufficient_privilege then null; end;
 end $$;

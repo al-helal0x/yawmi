@@ -25,9 +25,9 @@ create index if not exists day_changes_user_updated_idx on day_changes (user_id,
 
 create or replace function public.day_changes_append_only() returns trigger language plpgsql as $$
 begin
-  if row(new.user_id, new.date, new.recorded_at, new.kind, new.target_type, new.target_id, new.happening, new.minutes, new.note, new.reverses_id, new.deleted_at)
+  if row(new.id, new.created_at, new.user_id, new.date, new.recorded_at, new.kind, new.target_type, new.target_id, new.happening, new.minutes, new.note, new.reverses_id, new.deleted_at)
      is distinct from
-     row(old.user_id, old.date, old.recorded_at, old.kind, old.target_type, old.target_id, old.happening, old.minutes, old.note, old.reverses_id, old.deleted_at) then
+     row(old.id, old.created_at, old.user_id, old.date, old.recorded_at, old.kind, old.target_type, old.target_id, old.happening, old.minutes, old.note, old.reverses_id, old.deleted_at) then
     raise exception 'day_changes is append only';
   end if;
   return new;

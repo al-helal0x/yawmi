@@ -131,7 +131,7 @@ begin
 
   checks := checks + 1;
   select count(*) into n from pg_trigger where tgname like '%\_same\_owner' and not tgisinternal and tgenabled = 'O';
-  if n <> 8 then problems := array_append(problems, (format('مشغّلات *_same_owner: وُجد %s من 8 (الهجرات 0010 و0014 و0015 و0016)', n))::text); end if;
+  if n <> 9 then problems := array_append(problems, (format('مشغّلات *_same_owner: وُجد %s من 9 (الهجرات 0010 و0014 و0015 و0016 و0018)', n))::text); end if;
 
   checks := checks + 1;
   select count(*) into n from pg_trigger g join pg_class c on c.oid = g.tgrelid join pg_namespace s on s.oid = c.relnamespace
